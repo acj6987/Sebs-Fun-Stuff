@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bolt's Speed World</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#1b1464; --bg2:#5b2bd9; --gold:#ffd23f; --pink:#ff4fa3; --green:#3ddc84;
+    --card:#ffffff; --ink:#1a1033; --soft:#efe9ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:'Nunito',system-ui,sans-serif;color:var(--ink);
+    background:radial-gradient(circle at 20% 10%,#7a4dff 0,transparent 40%),
+               radial-gradient(circle at 80% 30%,#ff4fa3 0,transparent 35%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));
+    background-color:var(--bg1);
+    min-height:100vh;overflow-x:hidden;
+  }
+  header{text-align:center;padding:28px 16px 8px;color:#fff}
+  h1{font-family:'Bungee',cursive;font-size:clamp(30px,7vw,64px);margin:0;line-height:1.05;
+     text-shadow:0 4px 0 #ff4fa3,0 8px 0 #1b1464;letter-spacing:1px}
+  h1 .bolt{color:var(--gold)}
+  .tag{font-weight:900;font-size:clamp(15px,3vw,20px);opacity:.95;margin-top:10px}
+  .tag b{color:var(--gold)}
+  main{max-width:1060px;margin:0 auto;padding:8px 16px 40px}
+  .zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:20px 0}
+  .zone{border:0;cursor:pointer;border-radius:22px;padding:20px 18px;text-align:left;color:#fff;
+        font-family:inherit;box-shadow:0 8px 0 rgba(0,0,0,.25);transition:transform .12s}
+  .zone:hover{transform:translateY(-4px) rotate(-1deg)}
+  .zone:active{transform:translateY(3px)}
+  .zone .ico{font-size:48px;display:block}
+  .zone h2{font-family:'Bungee',cursive;font-size:24px;margin:6px 0 4px}
+  .zone p{margin:0;font-weight:700;font-size:15px;opacity:.95}
+  .z1{background:linear-gradient(135deg,#1fa84a,#0b6e2c)}
+  .z2{background:linear-gradient(135deg,#ff7a1a,#d9361b)}
+  .z3{background:linear-gradient(135deg,#ff4fa3,#8f2bd9)}
+  .cast h3{font-family:'Bungee',cursive;color:#fff;font-size:26px;text-align:center;margin:30px 0 12px}
+  .castgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .who{background:var(--card);border-radius:18px;padding:14px;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+  .who .face{font-size:42px}
+  .who b{display:block;font-family:'Bungee',cursive;font-size:18px;margin:4px 0}
+  .who span{font-size:14px;font-weight:700;color:#4b3d73}
+  /* game screen */
+  #game{display:none;max-width:1060px;margin:0 auto;padding:10px 16px 30px}
+  .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .back{border:0;background:var(--gold);color:var(--ink);font-family:'Bungee',cursive;font-size:16px;
+        padding:10px 16px;border-radius:14px;cursor:pointer;box-shadow:0 4px 0 #b88f00}
+  .back:active{transform:translateY(3px);box-shadow:none}
+  #zoneTitle{font-family:'Bungee',cursive;color:#fff;font-size:clamp(18px,4vw,28px);flex:1}
+  .help{color:#fff;font-weight:800;font-size:14px;opacity:.9;width:100%}
+  canvas{width:100%;height:auto;display:block;border-radius:18px;background:#000;
+         box-shadow:0 10px 0 rgba(0,0,0,.3);touch-action:none}
+  .pad{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;user-select:none;-webkit-user-select:none}
+  .dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:4px}
+  .pbtn{border:0;border-radius:16px;background:rgba(255,255,255,.9);font-size:26px;font-weight:900;
+        color:var(--ink);touch-action:none;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .pbtn.on{background:var(--gold);transform:translateY(3px);box-shadow:none}
+  .act{width:120px;height:120px;border-radius:50%;background:var(--pink);color:#fff;font-family:'Bungee',cursive;font-size:20px}
+  .funbtns{display:none;flex-wrap:wrap;gap:10px;margin-top:14px;justify-content:center}
+  .funbtns button{border:0;border-radius:16px;padding:12px 16px;font-family:'Bungee',cursive;font-size:16px;
+        cursor:pointer;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .funbtns button:active{transform:translateY(3px);box-shadow:none}
+  footer{text-align:center;color:#fff;font-weight:800;padding:10px 16px 30px;opacity:.9}
+  @media (max-width:560px){
+    .dpad{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
+    .act{width:96px;height:96px;font-size:16px}
+  }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <header>
+    <h1><span class="bolt">⚡BOLT'S⚡</span><br>SPEED WORLD</h1>
+    <div class="tag">The fastest hero ever! A game made by <b>SAM</b> 🛠️</div>
+  </header>
+  <main>
+    <div class="zones">
+      <button class="zone z1" data-zone="football">
+        <span class="ico">⚽</span><h2>Football Stadium</h2>
+        <p>Henry vs Bolt! Score 5 goals to win. Lucas is in goal!</p>
+      </button>
+      <button class="zone z2" data-zone="moto">
+        <span class="ico">🏍️</span><h2>Motorbike Race</h2>
+        <p>Lori goes ZOOM! Grab the boost arrows and beat Bolt to the finish!</p>
+      </button>
+      <button class="zone z3" data-zone="fun">
+        <span class="ico">🎉</span><h2>Fun Zone</h2>
+        <p>Bolt does LOADS of things! Dance, trampoline, ice cream, fireworks…</p>
+      </button>
+    </div>
+
+    <section class="cast">
+      <h3>Meet The Gang</h3>
+      <div class="castgrid">
+        <div class="who"><div class="face">⚡</div><b>Bolt</b><span>The super fast lightning cheetah. Nobody is faster… or are they?</span></div>
+        <div class="who"><div class="face">⚽</div><b>Henry</b><span>The football boy. Takes on Bolt in the big match!</span></div>
+        <div class="who"><div class="face">🏍️</div><b>Lori</b><span>The boy who goes ZOOM on his motorbike!</span></div>
+        <div class="who"><div class="face">🙋</div><b>Lucas</b><span>The boy who says "Can I be in it?" (Yes, Lucas! You're in it!)</span></div>
+        <div class="who"><div class="face">🛠️</div><b>Sam</b><span>The boy who MADE this whole game. Legend!</span></div>
+      </div>
+    </section>
+  </main>
+  <footer>Made by Sam ⭐ Starring Bolt, Henry, Lori &amp; Lucas</footer>
+</div>
+
+<div id="game">
+  <div class="bar">
+    <button class="back" id="backBtn">⬅ Back</button>
+    <div id="zoneTitle"></div>
+    <div class="help" id="help"></div>
+  </div>
+  <canvas id="c" width="960" height="540"></canvas>
+  <div class="pad" id="pad">
+    <div class="dpad">
+      <span></span><button class="pbtn" data-k="up">▲</button><span></span>
+      <button class="pbtn" data-k="left">◀</button><span></span><button class="pbtn" data-k="right">▶</button>
+      <span></span><button class="pbtn" data-k="down">▼</button><span></span>
+    </div>
+    <button class="pbtn act" data-k="act" id="actBtn">KICK!</button>
+  </div>
+  <div class="funbtns" id="funbtns">
+    <button style="background:#ff4fa3" data-a="dance">💃 Dance</button>
+    <button style="background:#1fa84a" data-a="jump">🤸 Trampoline</button>
+    <button style="background:#ff7a1a" data-a="icecream">🍦 Ice Cream</button>
+    <button style="background:#2b8cff" data-a="skate">🛹 Skateboard</button>
+    <button style="background:#8f2bd9" data-a="fireworks">🎆 Fireworks</button>
+    <button style="background:#e0a800" data-a="zoom">⚡ Super Speed</button>
+    <button style="background:#1fa84a" data-a="henry">⚽ Henry</button>
+    <button style="background:#d9361b" data-a="lori">🏍️ Lori</button>
+    <button style="background:#0b8f8f" data-a="lucas">🙋 Lucas</button>
+    <button style="background:#4b3d73" data-a="sam">🛠️ Sam</button>
+  </div>
+</div>
+
+<script>
+(() => {
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = 960, H = 540;
+
+/* ---------- input ---------- */
+const keys = {up:false,down:false,left:false,right:false,act:false};
+let actPressed = false;
+const keyMap = {ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'act',Enter:'act'};
+addEventListener('keydown', e => { const k = keyMap[e.code]; if (k && current){ if(k==='act'&&!keys.act) actPressed=true; keys[k]=true; e.preventDefault(); } });
+addEventListener('keyup', e => { const k = keyMap[e.code]; if (k){ keys[k]=false; } });
+document.querySelectorAll('.pbtn').forEach(b => {
+  const k = b.dataset.k;
+  const on = e => { e.preventDefault(); if(k==='act'&&!keys.act) actPressed=true; keys[k]=true; b.classList.add('on'); };
+  const off = e => { e.preventDefault(); keys[k]=false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
+  b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+});
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  if (current && current.tap) current.tap(x, y); else actPressed = true;
+});
+function takeAct(){ const a = actPressed; actPressed = false; return a; }
+
+/* ---------- drawing helpers ---------- */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function txt(s,x,y,size,col='#fff',align='center',stroke='#1a1033'){
+  ctx.font = `${size}px Bungee, Impact, sans-serif`; ctx.textAlign = align; ctx.textBaseline='middle';
+  if (stroke){ ctx.lineWidth = Math.max(3,size/7); ctx.strokeStyle = stroke; ctx.lineJoin='round'; ctx.strokeText(s,x,y); }
+  ctx.fillStyle = col; ctx.fillText(s,x,y);
+}
+function bubble(s,x,y){
+  ctx.font = '800 18px Nunito, sans-serif';
+  const w = ctx.measureText(s).width + 26, h = 36;
+  let bx = Math.min(Math.max(x - w/2, 6), W - w - 6), by = y - h - 14;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a1033'; ctx.lineWidth = 3;
+  rr(bx,by,w,h,14); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-8,by+h-1); ctx.lineTo(x,by+h+12); ctx.lineTo(x+8,by+h-1); ctx.fill();
+  ctx.fillStyle = '#1a1033'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(s,bx+w/2,by+h/2+1);
+}
+function bolt(x,y,s){ // lightning symbol
+  ctx.beginPath(); ctx.moveTo(x+2*s,y-10*s); ctx.lineTo(x-5*s,y+1*s); ctx.lineTo(x,y+1*s);
+  ctx.lineTo(x-2*s,y+10*s); ctx.lineTo(x+5*s,y-1*s); ctx.lineTo(x,y-1*s); ctx.closePath(); ctx.fill();
+}
+
+// Original hero: Bolt the purple lightning cheetah
+function drawBolt(x,y,sc=1,t=0,face=1,opts={}){
+  ctx.save(); ctx.translate(x,y); ctx.scale(sc*face,sc);
+  const run = opts.run ? Math.sin(t*0.6) : 0;
+  // tail
+  ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=7; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-14,10); ctx.quadraticCurveTo(-34,0+Math.sin(t*0.2)*6,-30,-16); ctx.stroke();
+  ctx.strokeStyle='#ffd23f'; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-30,-14); ctx.lineTo(-30,-18); ctx.stroke();
+  // legs
+  ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=8;
+  ctx.beginPath(); ctx.moveTo(-6,22); ctx.lineTo(-6+run*10,40); ctx.moveTo(6,22); ctx.lineTo(6-run*10,40); ctx.stroke();
+  // shoes (green with white stripe)
+  ctx.fillStyle='#22c55e';
+  rr(-14+run*10,37,16,9,4); ctx.fill(); rr(-2-run*10,37,16,9,4); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.fillRect(-10+run*10,40,8,2); ctx.fillRect(2-run*10,40,8,2);
+  // body
+  ctx.fillStyle='#7b3fe4'; ctx.beginPath(); ctx.ellipse(0,10,17,16,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.ellipse(3,13,10,11,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#ffb300'; bolt(3,12,1);
+  // arms
+  ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=7;
+  const arm = opts.wave ? Math.sin(t*0.4)*10 : run*8;
+  ctx.beginPath(); ctx.moveTo(-12,4); ctx.lineTo(-20-arm*0.3,16+arm); ctx.moveTo(12,4);
+  if (opts.wave) ctx.lineTo(24,-14+arm); else ctx.lineTo(20+arm*0.3,16-arm); ctx.stroke();
+  // head
+  ctx.fillStyle='#7b3fe4'; ctx.beginPath(); ctx.arc(2,-16,17,0,Math.PI*2); ctx.fill();
+  // ears
+  ctx.beginPath(); ctx.moveTo(-12,-26); ctx.lineTo(-10,-40); ctx.lineTo(-2,-30); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(6,-31); ctx.lineTo(14,-41); ctx.lineTo(16,-26); ctx.fill();
+  ctx.fillStyle='#ff9ad5'; ctx.beginPath(); ctx.moveTo(-9,-29); ctx.lineTo(-9,-36); ctx.lineTo(-5,-31); ctx.fill();
+  // spots
+  ctx.fillStyle='#4c1fa8';
+  [[-8,-22],[-4,-29],[10,-27],[-10,8],[-12,16],[-4,22]].forEach(([a,b])=>{ctx.beginPath();ctx.arc(a,b,2.2,0,7);ctx.fill();});
+  // muzzle + face
+  ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.ellipse(10,-10,9,7,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(8,-20,5,6,0,0,7); ctx.ellipse(16,-20,4,5.5,0,0,7); ctx.fill();
+  ctx.fillStyle='#1a1033'; ctx.beginPath(); ctx.arc(9,-19,2.4,0,7); ctx.arc(17,-19,2.2,0,7); ctx.fill();
+  ctx.fillStyle='#ff4fa3'; ctx.beginPath(); ctx.arc(15,-12,2.5,0,7); ctx.fill();
+  ctx.strokeStyle='#1a1033'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(11,-9,4,0.2,Math.PI-0.4); ctx.stroke();
+  // lightning streak on forehead
+  ctx.fillStyle='#ffd23f'; bolt(-2,-25,0.6);
+  ctx.restore();
+}
+
+// Kids: Henry, Lori, Lucas, Sam
+const KIDS = {
+  henry:{shirt:'#e11d48',shorts:'#fff',hair:'#6b3e1e',skin:'#f6c9a4',num:'9'},
+  lori: {shirt:'#2563eb',shorts:'#1f2937',hair:'#1f1307',skin:'#e8b58e',num:''},
+  lucas:{shirt:'#10b981',shorts:'#1e3a8a',hair:'#e8b23a',skin:'#f8d2b4',num:'1'},
+  sam:  {shirt:'#f59e0b',shorts:'#374151',hair:'#3b2412',skin:'#d9a07a',num:''},
+};
+function drawKid(name,x,y,sc=1,t=0,face=1,opts={}){
+  const k = KIDS[name];
+  ctx.save(); ctx.translate(x,y); ctx.scale(sc*face,sc);
+  const run = opts.run ? Math.sin(t*0.5) : 0;
+  ctx.strokeStyle=k.skin; ctx.lineWidth=7; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-6,20); ctx.lineTo(-6+run*9,38); ctx.moveTo(6,20); ctx.lineTo(6-run*9,38); ctx.stroke();
+  ctx.fillStyle='#111'; rr(-12+run*9,36,13,7,3); ctx.fill(); rr(0-run*9,36,13,7,3); ctx.fill();
+  ctx.fillStyle=k.shorts; rr(-12,14,24,12,4); ctx.fill();
+  ctx.fillStyle=k.shirt; rr(-14,-6,28,24,8); ctx.fill();
+  if (k.num){ ctx.fillStyle='#fff'; ctx.font='bold 13px Nunito'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(k.num,0,6); }
+  ctx.strokeStyle=k.skin; ctx.lineWidth=6;
+  const arm = opts.wave ? Math.sin(t*0.4)*10 : run*7;
+  ctx.beginPath(); ctx.moveTo(-13,0); ctx.lineTo(-19,14+arm); ctx.moveTo(13,0);
+  if (opts.wave) ctx.lineTo(22,-16+arm); else ctx.lineTo(19,14-arm); ctx.stroke();
+  ctx.fillStyle=k.skin; ctx.beginPath(); ctx.arc(0,-18,14,0,7); ctx.fill();
+  ctx.fillStyle=k.hair; ctx.beginPath(); ctx.arc(0,-21,14,Math.PI*1.05,Math.PI*1.95); ctx.fill();
+  ctx.fillRect(-14,-24,28,5);
+  if (opts.helmet){ ctx.fillStyle='#ff7a1a'; ctx.beginPath(); ctx.arc(0,-20,16,Math.PI,0); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(-16,-22,32,4); }
+  ctx.fillStyle='#1a1033'; ctx.beginPath(); ctx.arc(4,-18,2,0,7); ctx.arc(10,-18,2,0,7); ctx.fill();
+  ctx.strokeStyle='#1a1033'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(7,-13,4,0.2,Math.PI-0.2); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- particles ---------- */
+let parts = [];
+function burst(x,y,n,cols,spd=5){
+  for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=Math.random()*spd+1;
+    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:50+Math.random()*30,c:cols[i%cols.length],s:3+Math.random()*4}); }
+}
+function stepParts(grav=0.12){
+  parts = parts.filter(p => p.life-- > 0);
+  parts.forEach(p => { p.x+=p.vx; p.y+=p.vy; p.vy+=grav; p.vx*=0.98;
+    ctx.globalAlpha=Math.min(1,p.life/30); ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); });
+  ctx.globalAlpha=1;
+}
+const CONFETTI = ['#ffd23f','#ff4fa3','#3ddc84','#2b8cff','#fff','#ff7a1a'];
+
+/* =====================================================
+   ZONE 1: FOOTBALL — Henry vs Bolt, Lucas in goal
+   ===================================================== */
+const FIELD = {x1:40,y1:40,x2:920,y2:500,gTop:195,gBot:345};
+const football = {
+  title:'⚽ Football Stadium',
+  help:'Move Henry with arrows / WASD. Press SPACE or KICK to shoot! First to 5 wins. Lucas is your goalie!',
+  actLabel:'KICK!',
+  start(){
+    this.score=[0,0]; this.t=0; this.over=false; this.reset(); this.say('Lucas: Can I be in it?! … I\'m GOALIE!',150);
+  },
+  reset(){
+    this.h={x:320,y:270,face:1}; this.b={x:640,y:270,face:-1,cool:0,dash:0,dashT:180};
+    this.l={x:72,y:270}; this.ball={x:480,y:270,vx:0,vy:0}; this.pause=60;
+  },
+  say(s,n=100){ this.msg=s; this.msgT=n; },
+  update(){
+    this.t++;
+    const {h,b,l,ball} = this;
+    if (this.over){ if (takeAct()) this.start(); return; }
+    if (this.pause>0){ this.pause--; takeAct(); return; }
+    // Henry
+    const sp = 4.3; let dx=(keys.right-keys.left), dy=(keys.down-keys.up);
+    if (dx&&dy){ dx*=0.71; dy*=0.71; }
+    h.x+=dx*sp; h.y+=dy*sp; if(dx) h.face=Math.sign(dx); h.moving = dx||dy;
+    h.x=Math.max(FIELD.x1+15,Math.min(FIELD.x2-15,h.x)); h.y=Math.max(FIELD.y1+15,Math.min(FIELD.y2-15,h.y));
+    const hd = Math.hypot(ball.x-h.x, ball.y-h.y);
+    if (takeAct() && hd<46){
+      const gx=FIELD.x2+20, gy=270+(Math.random()-0.5)*110; const a=Math.atan2(gy-ball.y,gx-ball.x);
+      ball.vx=Math.cos(a)*12.5; ball.vy=Math.sin(a)*12.5; burst(ball.x,ball.y,12,['#fff','#ffd23f'],3);
+      b.cool = Math.max(b.cool,25);
+    } else if (hd<28){
+      const a=Math.atan2(ball.y-h.y,ball.x-h.x); ball.vx=Math.cos(a)*5.5+dx*1.5; ball.vy=Math.sin(a)*5.5+dy*1.5;
+      b.cool = Math.max(b.cool,12);
+    }
+    // Bolt AI — super fast, but sometimes a bit show-offy
+    b.dashT--; if (b.dashT<=0){ b.dash=35; b.dashT=200+Math.random()*160; }
+    if (b.dash>0) b.dash--;
+    if (b.cool>0) b.cool--;
+    const tx = ball.x+22, ty = ball.y;
+    const bd = Math.hypot(tx-b.x,ty-b.y), bsp = b.dash>0 ? 6.5 : 3.25;
+    if (bd>2){ b.x+=(tx-b.x)/bd*Math.min(bsp,bd); b.y+=(ty-b.y)/bd*Math.min(bsp,bd); b.face = tx<b.x?-1:1; }
+    b.moving = bd>2;
+    if (Math.hypot(ball.x-b.x,ball.y-b.y)<30 && b.cool===0){
+      const gy=270+(Math.random()-0.5)*160, a=Math.atan2(gy-ball.y,FIELD.x1-20-ball.x);
+      const pw = 8.5+Math.random()*2.5; ball.vx=Math.cos(a)*pw; ball.vy=Math.sin(a)*pw; b.cool=55;
+      if (Math.random()<0.25) this.say('Bolt: Too fast for you!',60);
+    }
+    // Lucas goalie
+    const ly = Math.max(FIELD.gTop+10,Math.min(FIELD.gBot-10,ball.y));
+    l.y += Math.sign(ly-l.y)*Math.min(2.4,Math.abs(ly-l.y));
+    if (Math.hypot(ball.x-l.x,ball.y-l.y)<30 && ball.vx<0){
+      ball.vx=Math.abs(ball.vx)*0.8+4; ball.vy=(ball.y-l.y)*0.2; this.say('Lucas: SAVED IT!!',70); burst(l.x,l.y,14,CONFETTI,3);
+    }
+    // Ball physics
+    ball.x+=ball.vx; ball.y+=ball.vy; ball.vx*=0.985; ball.vy*=0.985;
+    if (ball.y<FIELD.y1+10){ball.y=FIELD.y1+10;ball.vy*=-0.8;}
+    if (ball.y>FIELD.y2-10){ball.y=FIELD.y2-10;ball.vy*=-0.8;}
+    const inMouth = ball.y>FIELD.gTop && ball.y<FIELD.gBot;
+    if (ball.x<FIELD.x1+10 && !inMouth){ball.x=FIELD.x1+10;ball.vx*=-0.8;}
+    if (ball.x>FIELD.x2-10 && !inMouth){ball.x=FIELD.x2-10;ball.vx*=-0.8;}
+    if (ball.x<FIELD.x1-6){ this.goal(1); }
+    else if (ball.x>FIELD.x2+6){ this.goal(0); }
+  },
+  goal(who){
+    this.score[who]++;
+    burst(who===0?FIELD.x2:FIELD.x1,270,80,CONFETTI,8);
+    if (this.score[who]>=5){ this.over=true; this.winner=who; burst(480,200,150,CONFETTI,10); return; }
+    this.say(who===0 ? 'HENRY SCORES!! What a goal!' : 'Bolt scores! Zoom zoom!',110);
+    this.reset(); this.pause=90;
+  },
+  draw(){
+    const {h,b,l,ball,t} = this;
+    // pitch stripes
+    for(let i=0;i<12;i++){ ctx.fillStyle = i%2?'#2fa64a':'#38b955'; ctx.fillRect(i*80,0,80,H); }
+    // crowd
+    ctx.fillStyle='#1b1464'; ctx.fillRect(0,0,W,28);
+    for(let i=0;i<64;i++){ ctx.fillStyle=CONFETTI[i%6]; ctx.beginPath(); ctx.arc(8+i*15,16+Math.sin(t*0.2+i)*3,6,0,7); ctx.fill(); }
+    ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=4;
+    ctx.strokeRect(FIELD.x1,FIELD.y1,FIELD.x2-FIELD.x1,FIELD.y2-FIELD.y1);
+    ctx.beginPath(); ctx.moveTo(480,FIELD.y1); ctx.lineTo(480,FIELD.y2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(480,270,70,0,7); ctx.stroke();
+    ctx.strokeRect(FIELD.x1,150,110,240); ctx.strokeRect(FIELD.x2-110,150,110,240);
+    // goals
+    [[FIELD.x1-34,1],[FIELD.x2,-1]].forEach(([gx])=>{
+      ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(gx,FIELD.gTop,34,FIELD.gBot-FIELD.gTop);
+      ctx.strokeStyle='#fff'; ctx.lineWidth=6; ctx.strokeRect(gx,FIELD.gTop,34,FIELD.gBot-FIELD.gTop);
+      ctx.lineWidth=1; for(let y=FIELD.gTop;y<FIELD.gBot;y+=12){ctx.beginPath();ctx.moveTo(gx,y);ctx.lineTo(gx+34,y);ctx.stroke();}
+    });
+    // shadows + players sorted by y
+    const ents = [
+      {y:l.y,d:()=>drawKid('lucas',l.x,l.y-22,0.9,t,1,{wave:Math.abs(ball.y-l.y)<20})},
+      {y:h.y,d:()=>drawKid('henry',h.x,h.y-22,1,t,h.face,{run:h.moving})},
+      {y:b.y,d:()=>{ if(b.dash>0){ ctx.fillStyle='rgba(255,210,63,.5)'; for(let i=1;i<5;i++){ctx.globalAlpha=0.5-i*0.1; drawBolt(b.x-b.face*i*14,b.y-26,0.95,t,b.face,{run:true});} ctx.globalAlpha=1;} drawBolt(b.x,b.y-26,0.95,t,b.face,{run:b.moving}); }},
+      {y:ball.y,d:()=>{ ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ball.x,ball.y,10,0,7); ctx.fill();
+        ctx.fillStyle='#1a1033'; ctx.beginPath(); ctx.arc(ball.x+Math.sin(ball.x*0.1)*3,ball.y+Math.cos(ball.y*0.1)*3,4,0,7); ctx.fill();
+        ctx.strokeStyle='#1a1033'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(ball.x,ball.y,10,0,7); ctx.stroke(); }},
+    ].sort((a,b)=>a.y-b.y);
+    ents.forEach(e=>e.d());
+    // name tags
+    ctx.font='900 13px Nunito'; ctx.textAlign='center'; ctx.fillStyle='#fff';
+    ctx.fillText('HENRY',h.x,h.y+30); ctx.fillText('BOLT',b.x,b.y+30); ctx.fillText('LUCAS',l.x,l.y+30);
+    stepParts(0.05);
+    // scoreboard
+    ctx.fillStyle='rgba(26,16,51,.85)'; rr(330,32,300,46,14); ctx.fill();
+    txt(`HENRY ${this.score[0]} - ${this.score[1]} BOLT`,480,56,22,'#ffd23f');
+    if (this.msgT>0){ this.msgT--; bubble(this.msg,480,140); }
+    if (this.pause>60) txt('GOAL!!!',480,270,80,'#ffd23f');
+    if (this.over){
+      ctx.fillStyle='rgba(26,16,51,.7)'; ctx.fillRect(0,0,W,H);
+      txt(this.winner===0?'HENRY WINS!!':'BOLT WINS!',480,220,64,'#ffd23f');
+      txt(this.winner===0?'Even Bolt couldn\'t stop him!':'Too fast! Try again, Henry!',480,290,24,'#fff');
+      txt('Press SPACE / KICK to play again',480,350,20,'#3ddc84');
+      if (t%8===0) burst(Math.random()*W,Math.random()*200,10,CONFETTI,5);
+    }
+  }
+};
+
+/* =====================================================
+   ZONE 2: MOTORBIKE RACE — Lori goes ZOOM vs Bolt
+   ===================================================== */
+const ROAD = {x1:260,x2:700}; const FINISH = 16000; const LY = 430;
+const moto = {
+  title:'🏍️ Motorbike Race',
+  help:'Steer Lori with ◀ ▶. Hold ▲ to go faster, ▼ to brake. Hit the yellow ⚡ arrows to ZOOM! Dodge cones & oil. Press SPACE / ZOOM to use a star boost.',
+  actLabel:'ZOOM!',
+  start(){
+    this.t=0; this.d=0; this.spd=0; this.x=420; this.boost=0; this.stars=0; this.wob=0; this.shake=0;
+    this.rd=0; this.rx=560; this.rpause=0; this.items=[]; this.next=600; this.over=false; this.count=180;
+    this.trees=[]; for(let i=0;i<14;i++) this.trees.push({d:i*90,side:i%2,o:Math.random()*60});
+    this.selfie=false; this.say('Lori: Get ready to go ZOOM!',150);
+  },
+  say(s,n=100){ this.msg=s; this.msgT=n; },
+  update(){
+    this.t++;
+    if (this.over){ if (takeAct()) this.start(); return; }
+    if (this.count>0){ this.count--; takeAct(); return; }
+    // Lori
+    let target = keys.up?9:keys.down?3.5:7.6;
+    if (this.boost>0){ this.boost--; target = 14; }
+    this.spd += (target-this.spd)*0.05;
+    let steer = (keys.right-keys.left)*6.5;
+    if (this.wob>0){ this.wob--; steer += Math.sin(this.t*0.5)*6; }
+    this.x = Math.max(ROAD.x1+24,Math.min(ROAD.x2-24,this.x+steer));
+    this.d += this.spd;
+    if (takeAct() && this.stars>0 && this.boost<=0){ this.stars--; this.boost=70; this.say('Lori: ZOOOOOOM!!',80); burst(this.x,LY+30,30,['#ffd23f','#ff7a1a'],5); }
+    // Bolt rival
+    if (!this.selfie && this.rd>FINISH*0.45){ this.selfie=true; this.rpause=110; }
+    if (this.rpause>0){ this.rpause--; }
+    else { this.rd += 8.0 + Math.sin(this.t*0.02)*0.6; }
+    this.rx += Math.sin(this.t*0.015)*1.8; this.rx=Math.max(ROAD.x1+30,Math.min(ROAD.x2-30,this.rx));
+    // spawn items
+    while (this.next < this.d + 900){
+      const r = Math.random();
+      const type = r<0.42?'cone':r<0.58?'oil':r<0.8?'boost':'star';
+      this.items.push({d:this.next,x:ROAD.x1+40+Math.random()*(ROAD.x2-ROAD.x1-80),type,hit:false});
+      this.next += 140+Math.random()*160;
+    }
+    this.items = this.items.filter(it => it.d > this.d - 200);
+    for (const it of this.items){
+      if (it.hit) continue;
+      const sy = LY-(it.d-this.d);
+      if (Math.abs(sy-LY)<30 && Math.abs(it.x-this.x)<32){
+        it.hit=true;
+        if (it.type==='cone'){ if(this.boost>0){burst(it.x,sy,15,['#ff7a1a','#fff'],6);} else {this.spd=2.5; this.shake=20; this.say('Lori: Oops! A cone!',60);} }
+        if (it.type==='oil' && this.boost<=0){ this.wob=50; this.say('Lori: Slippy!! Wooah!',60); }
+        if (it.type==='boost'){ this.boost=80; this.say('Lori: ZOOOOOM!!',80); burst(this.x,LY+30,30,['#ffd23f','#ff7a1a'],5); }
+        if (it.type==='star'){ this.stars++; burst(it.x,sy,16,['#ffd23f','#fff'],4); }
+      }
+    }
+    for (const tr of this.trees){ if (tr.d < this.d-150) tr.d += 14*90; }
+    if (this.d>=FINISH || this.rd>=FINISH){
+      this.over=true; this.win = this.d>=FINISH && this.d-FINISH >= this.rd-FINISH;
+      burst(480,200,150,CONFETTI,10);
+    }
+  },
+  draw(){
+    const t=this.t; ctx.save();
+    if (this.shake>0){ this.shake--; ctx.translate((Math.random()-0.5)*10,(Math.random()-0.5)*10); }
+    // grass
+    ctx.fillStyle='#4fbf4f'; ctx.fillRect(-10,-10,W+20,H+20);
+    for(let i=0;i<14;i++){ const y=((i*60+this.d*1)%840)-150; ctx.fillStyle='#45ad45'; ctx.fillRect(0,y,ROAD.x1,30); ctx.fillRect(ROAD.x2,y,W-ROAD.x2,30); }
+    // road
+    ctx.fillStyle='#3b3b4f'; ctx.fillRect(ROAD.x1,0,ROAD.x2-ROAD.x1,H);
+    ctx.fillStyle='#fff'; for(let i=0;i<12;i++){ const y=((i*80+this.d)%960)-120; ctx.fillRect(ROAD.x1+ (i%2?0:0),y,10,40); ctx.fillRect(ROAD.x2-10,y+40,10,40); }
+    ctx.fillStyle='#ffd23f'; for(let i=0;i<12;i++){ const y=((i*70+this.d)%840)-100; ctx.fillRect(478,y,6,36); }
+    // finish line
+    const fy = LY-(FINISH-this.d);
+    if (fy>-40 && fy<H+40){ for(let i=0;i<22;i++) for(let j=0;j<2;j++){ ctx.fillStyle=(i+j)%2?'#fff':'#111'; ctx.fillRect(ROAD.x1+i*20,fy+j*20,20,20);} txt('FINISH',480,fy-30,30,'#ffd23f'); }
+    // Lucas sign by the road
+    [2600,7600,12600].forEach(dd=>{ const y=LY-(dd-this.d); if(y>-80&&y<H+80){ drawKid('lucas',150,y,1,t,1,{wave:true}); ctx.fillStyle='#fff'; rr(70,y-110,170,40,8); ctx.fill(); ctx.strokeStyle='#1a1033'; ctx.lineWidth=3; ctx.stroke(); ctx.fillStyle='#1a1033'; ctx.font='900 16px Nunito'; ctx.textAlign='center'; ctx.fillText('CAN I BE IN IT?',155,y-89); } });
+    // Sam's banner
+    { const y=LY-(9800-this.d); if(y>-80&&y<H+80){ drawKid('sam',800,y,1,t,-1,{wave:true}); ctx.fillStyle='#ffd23f'; rr(720,y-110,180,40,8); ctx.fill(); ctx.fillStyle='#1a1033'; ctx.font='900 16px Nunito'; ctx.textAlign='center'; ctx.fillText('GO LORI! - SAM',810,y-89);} }
+    // trees
+    for (const tr of this.trees){ const y=LY-(tr.d-this.d); const x = tr.side? ROAD.x2+60+tr.o : ROAD.x1-60-tr.o;
+      ctx.fillStyle='#7a4a1e'; ctx.fillRect(x-5,y,10,20); ctx.fillStyle='#1e8f3a'; ctx.beginPath(); ctx.arc(x,y-4,24,0,7); ctx.fill(); ctx.fillStyle='#2bb34f'; ctx.beginPath(); ctx.arc(x-6,y-10,12,0,7); ctx.fill(); }
+    // items
+    for (const it of this.items){ if (it.hit && it.type!=='oil') continue; const y=LY-(it.d-this.d); if(y<-40||y>H+40) continue;
+      if (it.type==='cone'){ ctx.fillStyle='#ff7a1a'; ctx.beginPath(); ctx.moveTo(it.x,y-22); ctx.lineTo(it.x-16,y+14); ctx.lineTo(it.x+16,y+14); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(it.x-9,y-4,18,6); }
+      if (it.type==='oil'){ ctx.fillStyle='rgba(20,10,40,.8)'; ctx.beginPath(); ctx.ellipse(it.x,y,30,16,0,0,7); ctx.fill(); ctx.fillStyle='rgba(150,100,255,.5)'; ctx.beginPath(); ctx.ellipse(it.x-8,y-4,10,4,0,0,7); ctx.fill(); }
+      if (it.type==='boost'){ ctx.fillStyle='#ffd23f'; rr(it.x-26,y-24,52,48,8); ctx.fill(); ctx.fillStyle='#ff7a1a'; for(let k=0;k<2;k++){ ctx.beginPath(); ctx.moveTo(it.x-16,y+10-k*16); ctx.lineTo(it.x,y-6-k*16); ctx.lineTo(it.x+16,y+10-k*16); ctx.lineTo(it.x+16,y+2-k*16+8); ctx.lineTo(it.x,y-k*16+4); ctx.lineTo(it.x-16,y+18-k*16); ctx.fill(); } }
+      if (it.type==='star'){ ctx.save(); ctx.translate(it.x,y); ctx.rotate(t*0.05); ctx.fillStyle='#ffd23f'; ctx.beginPath(); for(let k=0;k<10;k++){ const r=k%2?8:18, a=k*Math.PI/5; ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);} ctx.fill(); ctx.restore(); }
+    }
+    // rival Bolt on bike
+    const ry = LY-(this.rd-this.d);
+    if (ry>-60 && ry<H+60){ this.drawBike(this.rx,ry,'#7b3fe4',()=>drawBolt(0,-30,0.75,t,1,{}));
+      if (this.rpause>0) bubble('Bolt: Selfie time! 📸',this.rx,ry-60);
+    } else { const up = ry<0; ctx.fillStyle='#7b3fe4'; const ax = Math.max(ROAD.x1+20,Math.min(ROAD.x2-20,this.rx)); const ay = up?24:H-24;
+      ctx.beginPath(); if(up){ctx.moveTo(ax,ay-14);ctx.lineTo(ax-14,ay+8);ctx.lineTo(ax+14,ay+8);} else {ctx.moveTo(ax,ay+14);ctx.lineTo(ax-14,ay-8);ctx.lineTo(ax+14,ay-8);} ctx.fill();
+      txt(`BOLT ${Math.round(Math.abs(this.rd-this.d)/10)}m`,ax,up?ay+24:ay-24,14,'#fff'); }
+    // Lori
+    if (this.boost>0){ for(let i=0;i<6;i++){ ctx.fillStyle=i%2?'#ffd23f':'#ff7a1a'; ctx.beginPath(); ctx.moveTo(this.x-10,LY+40); ctx.lineTo(this.x,LY+70+Math.random()*50); ctx.lineTo(this.x+10,LY+40); ctx.fill(); } }
+    this.drawBike(this.x,LY,'#2563eb',()=>drawKid('lori',0,-30,0.8,t,1,{helmet:true}));
+    stepParts(0.1);
+    ctx.restore();
+    // HUD
+    ctx.fillStyle='rgba(26,16,51,.85)'; rr(16,16,220,96,14); ctx.fill();
+    txt(`${Math.round(this.spd*12)} mph`,126,42,24,this.boost>0?'#ff7a1a':'#ffd23f');
+    txt(`⭐ x ${this.stars}`,126,80,22,'#fff');
+    // progress bar
+    ctx.fillStyle='rgba(26,16,51,.85)'; rr(W-60,20,36,500,12); ctx.fill();
+    const py = d => 510 - Math.min(1,d/FINISH)*480;
+    ctx.fillStyle='#7b3fe4'; ctx.beginPath(); ctx.arc(W-42,py(this.rd),10,0,7); ctx.fill();
+    ctx.fillStyle='#2563eb'; ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(W-42,py(this.d),10,0,7); ctx.fill(); ctx.stroke();
+    ctx.font='900 11px Nunito'; ctx.textAlign='center'; ctx.fillStyle='#fff'; ctx.fillText('🏁',W-42,30);
+    if (this.msgT>0){ this.msgT--; bubble(this.msg,this.x,LY-70); }
+    if (this.count>0){ const n=Math.ceil(this.count/60); txt(n>0?String(n):'GO!',480,240,110,'#ffd23f'); }
+    if (this.count===0 && this.t<220) txt('GO!',480,240,110,'#3ddc84');
+    if (this.over){
+      ctx.fillStyle='rgba(26,16,51,.7)'; ctx.fillRect(0,0,W,H);
+      txt(this.win?'LORI WINS!!':'BOLT WINS!',480,210,64,'#ffd23f');
+      txt(this.win?'Lori went ZOOM faster than Bolt!':'So close! Grab more ⚡ arrows next time!',480,280,24,'#fff');
+      txt('Press SPACE / ZOOM to race again',480,340,20,'#3ddc84');
+      if (t%8===0) burst(Math.random()*W,Math.random()*200,10,CONFETTI,5);
+    }
+  },
+  drawBike(x,y,col,rider){
+    ctx.save(); ctx.translate(x,y);
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(4,40,22,10,0,0,7); ctx.fill();
+    ctx.fillStyle='#111'; rr(-8,-26,16,24,6); ctx.fill(); rr(-8,22,16,26,6); ctx.fill();
+    ctx.fillStyle=col; rr(-14,-14,28,48,10); ctx.fill();
+    ctx.fillStyle='#ddd'; ctx.fillRect(-22,-18,44,5);
+    ctx.fillStyle='#ffd23f'; ctx.beginPath(); ctx.arc(0,-26,5,0,7); ctx.fill();
+    rider();
+    ctx.restore();
+  }
+};
+
+/* =====================================================
+   ZONE 3: FUN ZONE — Bolt does loads of things
+   ===================================================== */
+const fun = {
+  title:'🎉 Fun Zone',
+  help:'Press the buttons below to make Bolt do LOADS of things! Tap the screen for confetti!',
+  start(){ this.t=0; this.a='idle'; this.at=0; this.bx=480; this.by=380; this.guests=[]; this.rockets=[]; this.say('Bolt: Welcome to my Fun Zone!',140); },
+  say(s,n=100){ this.msg=s; this.msgT=n; },
+  tap(x,y){ burst(x,y,40,CONFETTI,6); },
+  act(a){
+    this.at=0;
+    const lines = {
+      dance:'Bolt: Look at my moves!', jump:'Bolt: Boing! Boing! BOING!', icecream:'Bolt: Mmm… lightning flavour!',
+      skate:'Bolt: Check out this trick!', fireworks:'Bolt: Kaboom! So pretty!', zoom:'Bolt: SUPER SPEED!!!',
+    };
+    if (lines[a]){ this.a=a; this.say(lines[a],120); }
+    if (a==='fireworks'){ for(let i=0;i<6;i++) this.rockets.push({x:150+Math.random()*660,y:H,vy:-8-Math.random()*3,boom:110+Math.random()*120,c:CONFETTI[i%6],d:i*15}); }
+    if (a==='henry') this.guests.push({who:'henry',x:-40,t:0,line:'Henry: Bet I can score past you, Bolt!'});
+    if (a==='lori')  this.guests.push({who:'lori',x:-60,t:0,line:'Lori: ZOOOOOM! Out the way!'});
+    if (a==='lucas') { this.guests.push({who:'lucas',x:-40,t:0,line:'Lucas: Can I be in it?'}); }
+    if (a==='sam')   { this.guests.push({who:'sam',x:-40,t:0,line:'Sam: I made this whole game!'}); }
+  },
+  update(){ this.t++; this.at++; if (this.a!=='idle' && this.at>240 && this.a!=='zoom') this.a='idle'; takeAct(); },
+  draw(){
+    const t=this.t, at=this.at;
+    // sky + sun + clouds
+    const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#5ec8ff'); g.addColorStop(1,'#c7f0ff');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    if (this.a==='fireworks'){ ctx.fillStyle='rgba(20,10,60,.75)'; ctx.fillRect(0,0,W,H); }
+    ctx.fillStyle='#ffd23f'; ctx.beginPath(); ctx.arc(840,80,46,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; [[120,80],[400,60],[650,110]].forEach(([x,y],i)=>{ const cx=(x+t*0.3*(i+1))%(W+200)-100; ctx.beginPath(); ctx.arc(cx,y,26,0,7); ctx.arc(cx+30,y-10,30,0,7); ctx.arc(cx+60,y,24,0,7); ctx.fill(); });
+    // hills + ground
+    ctx.fillStyle='#3ddc84'; ctx.beginPath(); ctx.ellipse(200,470,360,140,0,0,7); ctx.ellipse(760,480,380,150,0,0,7); ctx.fill();
+    ctx.fillStyle='#2fb36a'; ctx.fillRect(0,430,W,110);
+    // funfair bits
+    ctx.strokeStyle='#ff4fa3'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(130,300,90,0,7); ctx.stroke();
+    for(let i=0;i<8;i++){ const a=i*Math.PI/4+t*0.01; ctx.beginPath(); ctx.moveTo(130,300); ctx.lineTo(130+Math.cos(a)*90,300+Math.sin(a)*90); ctx.stroke();
+      ctx.fillStyle=CONFETTI[i%6]; rr(130+Math.cos(a)*90-12,300+Math.sin(a)*90,24,18,4); ctx.fill(); }
+    ctx.strokeStyle='#7b3fe4'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(130,300); ctx.lineTo(90,430); ctx.moveTo(130,300); ctx.lineTo(170,430); ctx.stroke();
+    // sign
+    ctx.fillStyle='#7b3fe4'; rr(640,170,260,60,14); ctx.fill(); ctx.fillStyle='#7a4a1e'; ctx.fillRect(765,230,10,200);
+    txt("BOLT'S FUN ZONE",770,200,20,'#ffd23f');
+
+    // Bolt actions
+    let bx=this.bx, by=this.by, face=1, opts={};
+    if (this.a==='idle'){ opts.wave = (t%200)<60; by += Math.sin(t*0.08)*2; }
+    if (this.a==='dance'){ by += -Math.abs(Math.sin(at*0.18))*30; face = Math.floor(at/15)%2?1:-1; opts.wave=true; opts.run=true; ctx.save(); }
+    if (this.a==='jump'){
+      ctx.fillStyle='#111'; rr(bx-70,by+44,140,14,7); ctx.fill(); ctx.fillStyle='#2b8cff'; rr(bx-60,by+38,120,10,5); ctx.fill();
+      ctx.strokeStyle='#111'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(bx-55,by+56); ctx.lineTo(bx-62,by+80); ctx.moveTo(bx+55,by+56); ctx.lineTo(bx+62,by+80); ctx.stroke();
+      by -= Math.abs(Math.sin(at*0.07))*200;
+    }
+    if (this.a==='skate'){ bx = 480 + Math.sin(at*0.03)*300; face = Math.cos(at*0.03)>0?1:-1; opts.run=false; }
+    if (this.a==='zoom'){ const p = at*22; bx = (p % (W+300)) - 150; face=1; opts.run=true; if (at>200){ this.a='idle'; bx=this.bx; }
+      ctx.globalAlpha=0.35; for(let i=1;i<7;i++) drawBolt(bx-i*28,by,1.6,t,1,{run:true}); ctx.globalAlpha=1;
+      ctx.strokeStyle='rgba(255,210,63,.9)'; ctx.lineWidth=4; for(let i=0;i<5;i++){ ctx.beginPath(); ctx.moveTo(bx-60-i*30,by-40+i*18); ctx.lineTo(bx-200-i*40,by-40+i*18); ctx.stroke(); }
+    }
+    let rot = 0;
+    if (this.a==='jump' && Math.floor(at/45)%3===2) rot = at*0.14;
+    if (this.a==='skate' && at%120>80) { rot = (at%120-80)/40*Math.PI*2; }
+    ctx.save(); ctx.translate(bx,by); ctx.rotate(rot*face);
+    if (this.a==='skate'){ ctx.fillStyle='#ff4fa3'; rr(-40,60,80,10,5); ctx.fill(); ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(-26,74,6,0,7); ctx.arc(26,74,6,0,7); ctx.fill(); }
+    drawBolt(0,0,1.6,t,face,opts);
+    if (this.a==='icecream'){
+      const bites = Math.min(3,Math.floor(at/50));
+      ctx.save(); ctx.translate(face*34, -8);
+      ctx.fillStyle='#e0a45a'; ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(12,0); ctx.lineTo(0,34); ctx.fill();
+      ['#ff9ad5','#fff3c4','#7b3fe4'].slice(0,3-bites).forEach((c,i)=>{ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(0,-8-i*16,14,0,7); ctx.fill(); });
+      ctx.restore();
+      if (at===160) this.say('Bolt: All gone! Brain freeze! 🥶',90);
+    }
+    ctx.restore();
+    if (this.a==='dance') { ctx.restore(); if (at%20===0) burst(bx,by-40,12,['#ff4fa3','#ffd23f'],4); }
+
+    // guests run across
+    this.guests = this.guests.filter(gu => gu.x < W+80);
+    for (const gu of this.guests){
+      gu.t++;
+      const stop = 300;
+      if (gu.who==='lori'){ gu.x += 12; moto.drawBike.call(moto, gu.x, 470, '#2563eb', ()=>drawKid('lori',0,-30,0.8,t,1,{helmet:true})); if(gu.t<50) bubble(gu.line,Math.max(160,gu.x),410); if(gu.t%3===0) burst(gu.x-10,500,3,['#ccc','#fff'],2); continue; }
+      const waiting = gu.x>=stop && gu.t<200;
+      if (!waiting) gu.x += 4; else if (gu.x<stop) gu.x=stop;
+      if (gu.who==='henry'){
+        const ballX = gu.x+30 + (gu.t>120 && gu.t<200 ? (gu.t-120)*10 : 0);
+        ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ballX,452,10,0,7); ctx.fill(); ctx.strokeStyle='#111'; ctx.lineWidth=2; ctx.stroke();
+      }
+      drawKid(gu.who,gu.x,415,1.3,t,1,{run:!waiting,wave:waiting});
+      if (waiting) bubble(gu.line,gu.x,340);
+      if (gu.who==='lucas' && gu.t>120 && gu.t<200) bubble('Bolt: YES Lucas! You\'re in it! 🎉',bx,by-150);
+      if (gu.who==='lucas' && gu.t===120) burst(gu.x,360,60,CONFETTI,7);
+      if (gu.who==='sam' && gu.t>110 && gu.t<200) bubble('Everyone: THANK YOU SAM!! 🙌',480,120);
+      if (gu.who==='sam' && gu.t%10===0 && gu.t<200) burst(Math.random()*W,80,15,CONFETTI,5);
+    }
+
+    // fireworks
+    this.rockets = this.rockets.filter(r => r.boom > -1);
+    for (const r of this.rockets){
+      if (r.d>0){ r.d--; continue; }
+      if (H - r.y < r.boom + 260 && r.boom>0){ r.y += r.vy; ctx.fillStyle='#fff'; ctx.fillRect(r.x-2,r.y,4,12); if (H-r.y>=r.boom+250){ burst(r.x,r.y,70,[r.c,'#fff',r.c],6); r.boom=-1; } }
+    }
+    stepParts(0.08);
+    if (this.msgT>0){ this.msgT--; bubble(this.msg,bx,by-80); }
+    txt('Made by Sam ⭐',90,515,16,'#fff');
+  }
+};
+
+/* ---------- loop / navigation ---------- */
+const zones = {football, moto, fun};
+let current = null, raf = 0;
+function loop(){
+  if (!current) return;
+  current.update(); ctx.clearRect(0,0,W,H); current.draw();
+  raf = requestAnimationFrame(loop);
+}
+function open(name){
+  current = zones[name]; parts = [];
+  document.getElementById('menu').style.display='none';
+  document.getElementById('game').style.display='block';
+  document.getElementById('zoneTitle').textContent = current.title;
+  document.getElementById('help').textContent = current.help;
+  const isFun = name==='fun';
+  document.getElementById('pad').style.display = isFun?'none':'flex';
+  document.getElementById('funbtns').style.display = isFun?'flex':'none';
+  document.getElementById('actBtn').textContent = current.actLabel || 'GO!';
+  current.start(); cancelAnimationFrame(raf); loop();
+  scrollTo({top:0});
+}
+document.querySelectorAll('.zone').forEach(b => b.addEventListener('click', () => open(b.dataset.zone)));
+document.querySelectorAll('#funbtns button').forEach(b => b.addEventListener('click', () => fun.act(b.dataset.a)));
+document.getElementById('backBtn').addEventListener('click', () => {
+  current = null; cancelAnimationFrame(raf);
+  document.getElementById('game').style.display='none';
+  document.getElementById('menu').style.display='block';
+});
+})();
+</script>
+</body>
+</html>
