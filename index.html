@@ -114,6 +114,7 @@ input[type=text]{font:inherit;font-weight:800;font-size:16px;padding:8px 10px;bo
 #joy{position:fixed;left:24px;bottom:30px;width:130px;height:130px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff44;touch-action:none}
 #joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffffffaa}
 #actBtn{position:fixed;right:22px;bottom:30px;min-width:96px;height:96px;border-radius:48px;font-family:Bungee,sans-serif;font-size:16px;background:linear-gradient(#ffe14a,#f0a800);color:#3a2400}
+#panel:not(.hidden) ~ #joy,#panel:not(.hidden) ~ #dashBtn,#panel:not(.hidden) ~ #bquit{display:none!important}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s}
 #confetti{position:fixed;inset:0;pointer-events:none}
 </style>
@@ -222,8 +223,14 @@ const COLORS = ['#ff3b1f','#ff7a00','#ffd000','#b4ff3a','#1fbf4a','#00ffd0','#7f
    ========================================================= */
 const SAVE_KEY='spinblade_world_v1';
 let save=null;
-function loadSave(){ try{ const s=localStorage.getItem(SAVE_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
-function writeSave(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+function loadAll(){
+  try{ const raw=localStorage.getItem(SAVE_KEY); const o=raw?JSON.parse(raw):null;
+    if(o&&o.char) return {last:o.char, chars:{[o.char]:o}}; // older single-save format
+    if(o&&o.chars) return o; }catch(e){}
+  return {last:null, chars:{}};
+}
+function loadSave(id){ const all=loadAll(); return all.chars[id||all.last]||null; }
+function writeSave(){ if(!save) return; try{ const all=loadAll(); all.chars[save.char]=save; all.last=save.char; localStorage.setItem(SAVE_KEY, JSON.stringify(all)); }catch(e){} }
 function newSave(charId){
   const c=CHARS[charId];
   return {char:charId, coins:100, blades:[c.blade], bits:[...new Set(['flat','ball',c.bit])],
@@ -582,7 +589,7 @@ function doLaunch(){
   if(!battle||battle.phase!=='launch'||$('launch').classList.contains('hidden')) return;
   const p=battle.meter; battle.power=p; $('launch').classList.add('hidden'); battle.phase='count'; battle.t=0;
   const perfect=p>.9;
-  let n=3; const tick=()=>{ if(!battle) return; if(n>0){ showBanner(String(n),n===3&&perfect?'PERFECT LAUNCH!':'',.5); sfx.count(); n--; setTimeout(tick,520); } else { showBanner('LET IT SPIN!','',.8); sfx.go(); sfx.launch(); go(); } };
+  const b=battle; let n=3; const tick=()=>{ if(battle!==b) return; if(n>0){ showBanner(String(n),n===3&&perfect?'PERFECT LAUNCH!':'',.5); sfx.count(); n--; setTimeout(tick,520); } else { showBanner('LET IT SPIN!','',.8); sfx.go(); sfx.launch(); go(); } };
   tick();
 }
 function go(){
@@ -733,7 +740,7 @@ function endRound(){
   const b=battle; b.phase='finish'; b.t=0; $('dashBtn').classList.add('hidden');
   const [p,o]=b.f;
   let msg, sub='';
-  if(!p.alive && !o.alive && p.lost===o.lost){ msg='DRAW!'; sub='No points – go again!'; }
+  if(!p.alive && !o.alive){ msg='DRAW!'; sub='No points – go again!'; }
   else {
     const loser=!p.alive?p:o, wi=loser===p?1:0, pts=PTS[loser.lost];
     b.score[wi]+=pts; msg=FIN[loser.lost]+'!'; sub=`${wi===0?'You':b.opp.name} +${pts} point${pts>1?'s':''}`;
@@ -741,7 +748,7 @@ function endRound(){
   }
   renderPts(); showBanner(msg,sub,2.2);
   setTimeout(()=>{
-    if(!battle) return;
+    if(battle!==b) return;
     if(b.score[0]>=4||b.score[1]>=4) endBattle(b.score[0]>=4);
     else newRound();
   },2600);
@@ -759,7 +766,7 @@ function endBattle(won){
     <div class="row" style="justify-content:flex-end"><button class="gold" data-a="afterBattle">Continue</button></div>`);
   panelHandlers.afterBattle=()=>{ const cb=b.opts.onEnd; battle=null; closePanel(); fadeTo(()=>{ setMode('hub'); cb&&cb(won); }); };
 }
-function quitBattle(){ if(!battle) return; const cb=battle.opts.onEnd; battle=null; fadeTo(()=>{ setMode('hub'); cb&&cb(false,true); }); }
+function quitBattle(){ if(!battle||battle.phase==='done') return; const cb=battle.opts.onEnd; battle=null; fadeTo(()=>{ setMode('hub'); cb&&cb(false,true); }); }
 
 /* =========================================================
    UI HELPERS
@@ -894,7 +901,7 @@ function openHall(){
     <p class="muted" style="font-size:13px">Earn 10 points for every win, plus bonus points for each tournament you win. Win the World Championship to reach #1!</p>
     <div class="label">The Crew</div>
     ${Object.entries(CHARS).map(([k,ch])=>`<div class="match"><span class="dot" style="background:${ch.shirt}"></span><b>${ch.name}</b> <span class="muted">${ch.title} · ${BLADES[ch.blade].name}</span>${k===save.char?' <span class="chip" style="font-size:12px;padding:2px 8px">YOU</span>':''}</div>`).join('')}
-    <div class="row" style="justify-content:space-between;margin-top:14px"><button class="ghost" data-a="switchChar">Change blader</button><button class="ghost" data-a="reset" style="background:#ff3b1f44">Reset game</button></div>`);
+    <div class="row" style="justify-content:space-between;margin-top:14px"><button class="ghost" data-a="switchChar">Change blader</button><button class="ghost" data-a="reset" style="background:#ff3b1f44">Reset all saves</button></div>`);
 }
 panelHandlers.switchChar=()=>{ closePanel(); showTitle(); };
 panelHandlers.reset=(v,el)=>{ if(el.dataset.sure){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} save=null; closePanel(); showTitle(); } else { el.dataset.sure=1; el.textContent='Tap again to reset!'; } };
@@ -1009,7 +1016,7 @@ $('charCards').innerHTML=Object.entries(CHARS).map(([k,c])=>`<div class="charCar
   <div class="blade"><span class="dot" style="background:${BLADES[c.blade].color}"></span>${BLADES[c.blade].name}</div>
   <p>${BLADES[c.blade].desc}</p></div>`).join('');
 $('charCards').addEventListener('click',e=>{ const c=e.target.closest('[data-c]'); if(!c) return; audio(); sfx.go();
-  const old=loadSave(); save = old && old.char===c.dataset.c ? old : newSave(c.dataset.c); writeSave(); enterHub(true); });
+  const old=loadSave(c.dataset.c); save = old || newSave(c.dataset.c); writeSave(); enterHub(!old); });
 $('continueBtn').addEventListener('click',()=>{ audio(); sfx.go(); save=loadSave(); enterHub(false); });
 function enterHub(first){
   $('title').classList.add('hidden'); buildPeople(); setMode('hub');
