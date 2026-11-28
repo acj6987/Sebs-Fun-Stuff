@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seb's Space Explorer</title>
+  <meta name="description" content="Fly your spaceship up close to every planet, moon and deep-space discovery — moon counts, facts, and which places animals could live.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚀%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <header class="hero">
+    <div class="hero-stars">
+      <span style="top:12%;left:8%;animation-delay:0s"></span>
+      <span style="top:30%;left:22%;animation-delay:0.6s"></span>
+      <span style="top:18%;left:45%;animation-delay:1.2s"></span>
+      <span style="top:40%;left:60%;animation-delay:0.3s"></span>
+      <span style="top:10%;left:74%;animation-delay:1.8s"></span>
+      <span style="top:34%;left:88%;animation-delay:0.9s"></span>
+      <span style="top:58%;left:14%;animation-delay:1.5s"></span>
+      <span style="top:64%;left:80%;animation-delay:2.1s"></span>
+      <span style="top:70%;left:40%;animation-delay:0.4s"></span>
+      <span style="top:50%;left:33%;animation-delay:2.4s"></span>
+    </div>
+    <div class="hero-rocket">🚀</div>
+    <h1>Seb's <em>Space Explorer</em></h1>
+    <p class="sub">
+      Climb aboard! Fly up close to every planet, moon and deep-space discovery —
+      see how many moons each world has, load up on amazing facts, and find out
+      where animals live (and which animals have already been to space!).
+      Click anything to zoom in.
+    </p>
+    <p class="stats-line"><span id="body-total">…</span> places to explore · 8 zones · animal astronauts included</p>
+  </header>
+
+  <nav class="controls" aria-label="Search and filter">
+    <div class="controls-inner">
+      <input id="search" type="search" placeholder="Search planets, moons, animals, black holes…"
+             aria-label="Search space">
+      <div id="chips" role="group" aria-label="Filter by zone"></div>
+      <div id="result-count" aria-live="polite"></div>
+    </div>
+  </nav>
+
+  <main>
+    <div id="sections"></div>
+  </main>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Up close view">
+    <div class="modal-card">
+      <button class="modal-close" aria-label="Close">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p class="toast">“The universe is under no obligation to make sense to you… but it sure is fun to explore.”</p>
+    <p>Built for Seb's Fun Stuff · All illustrations hand-drawn in SVG · Keep looking up! 🔭</p>
+  </footer>
+
+  <script src="js/bodies.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
