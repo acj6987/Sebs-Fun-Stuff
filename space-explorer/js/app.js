@@ -18,7 +18,8 @@
     let out = "";
     for (let i = 0; i < n; i++) {
       const x = 8 + r() * 214, y = 8 + r() * 234, rad = 0.5 + r() * 1.2, o = 0.3 + r() * 0.6;
-      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="#fff" opacity="${o.toFixed(2)}"/>`;
+      const blink = i % 3 === 0 ? ` class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s"` : "";
+      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="#fff" opacity="${o.toFixed(2)}"${blink}/>`;
     }
     return out;
   }
@@ -29,8 +30,8 @@
       <circle cx="0" cy="-22" r="3.4" fill="#5ad0e8" stroke="#2a6a88" stroke-width="1"/>
       <path d="M-5 -8 L -11 2 L -4 -1 Z" fill="#d04a5a"/>
       <path d="M5 -8 L 11 2 L 4 -1 Z" fill="#d04a5a"/>
-      <path d="M0 0 C 2.5 5, -2.5 5, 0 11 C 1.5 7, -1.5 4, 0 0 Z" fill="#ffb347"/>
-      <path d="M0 1 C 1.4 4, -1.4 4, 0 7 Z" fill="#ffe28a"/>
+      <path d="M0 0 C 2.5 5, -2.5 5, 0 11 C 1.5 7, -1.5 4, 0 0 Z" fill="#ffb347" class="flame"/>
+      <path d="M0 1 C 1.4 4, -1.4 4, 0 7 Z" fill="#ffe28a" class="flame" style="animation-delay:0.15s"/>
     </g>`;
 
   function planetArt(b, uid, cx, cy, R) {
@@ -193,7 +194,7 @@
                  <g stroke="#7a5a1a" stroke-width="1">${[0,1,2,3].map(i=>`<line x1="${cx-86+i*40+8}" y1="${cy-26}" x2="${cx-86+i*40+8}" y2="${cy+26}"/><line x1="${cx-86+i*40+17}" y1="${cy-26}" x2="${cx-86+i*40+17}" y2="${cy+26}"/><line x1="${cx-86+i*40+26}" y1="${cy-26}" x2="${cx-86+i*40+26}" y2="${cy+26}"/>`).join("")}</g>
                  <rect x="${cx - 90}" y="${cy - 2.5}" width="180" height="5" rx="2.5" fill="#dde2ea"/>
                  <rect x="${cx - 30}" y="${cy - 9}" width="60" height="18" rx="8" fill="url(#g-${uid})" stroke="#8a94a8"/>
-                 <circle cx="${cx - 18}" cy="${cy}" r="3" fill="#5ad0e8"/><circle cx="${cx}" cy="${cy}" r="3" fill="#5ad0e8"/><circle cx="${cx + 18}" cy="${cy}" r="3" fill="#5ad0e8"/>
+                 <circle cx="${cx - 18}" cy="${cy}" r="3" fill="#5ad0e8" class="tw"/><circle cx="${cx}" cy="${cy}" r="3" fill="#5ad0e8" class="tw" style="animation-delay:0.8s"/><circle cx="${cx + 18}" cy="${cy}" r="3" fill="#5ad0e8" class="tw" style="animation-delay:1.6s"/>
                </g>`;
     } else if (a.kind === "probe") {
       inner = `<g transform="rotate(8 ${cx} ${cy})">
