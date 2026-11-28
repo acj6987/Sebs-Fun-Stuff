@@ -32,6 +32,7 @@
       Click anything to zoom in.
     </p>
     <p class="stats-line"><span id="body-total">…</span> places to explore · 8 zones · animal astronauts included</p>
+    <button id="adventure-start" class="adventure-btn">🚀 Start Adventure — fly the rocket yourself!</button>
   </header>
 
   <nav class="controls" aria-label="Search and filter">
@@ -47,6 +48,21 @@
     <div id="sections"></div>
   </main>
 
+  <div id="adventure" aria-label="Adventure mode — fly the rocket">
+    <canvas id="adventure-canvas"></canvas>
+    <button id="adventure-exit" aria-label="Exit adventure">✕ Exit</button>
+    <div id="adventure-hint">Use the arrow keys (or the buttons) to fly your rocket.<br>Fly close to any world and press <strong>E</strong> or tap <strong>Explore</strong>!</div>
+    <button id="adventure-visit" hidden>🔭 Explore</button>
+    <div class="dpad" aria-label="Touch controls">
+      <button data-key="ArrowUp" aria-label="Up">▲</button>
+      <div class="dpad-mid">
+        <button data-key="ArrowLeft" aria-label="Left">◀</button>
+        <button data-key="ArrowDown" aria-label="Down">▼</button>
+        <button data-key="ArrowRight" aria-label="Right">▶</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Up close view">
     <div class="modal-card">
       <button class="modal-close" aria-label="Close">✕</button>
@@ -61,5 +77,6 @@
 
   <script src="js/bodies.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/adventure.js"></script>
 </body>
 </html>

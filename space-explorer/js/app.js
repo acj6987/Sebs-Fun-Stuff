@@ -367,4 +367,7 @@
     Object.entries(CATEGORIES).map(([id, c]) => `<button data-cat="${id}">${esc(c.label)}</button>`).join("");
   document.getElementById("body-total").textContent = BODIES.length;
   render();
+
+  // Let Adventure Mode open the fact panels
+  window.SpaceApp = { openModal: (id) => { const b = BODIES.find((x) => x.id === id); if (b) openModal(b); } };
 })();
