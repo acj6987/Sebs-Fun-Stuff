@@ -1,0 +1,735 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Monster Live</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
+<style>
+/* Layout: a full-screen live map with a floating top bar and a bottom tab bar; collection, book and team slide over it as sheets; catching and battles take the whole screen. One bright outdoor look in every theme. */
+:root{
+  --ink:#1c2245; --ink-soft:#5b6390; --paper:#ffffff; --paper-2:#eef1fb; --line:#d9ddf0;
+  --accent:#ff5a3c; --accent-ink:#ffffff; --blue:#2f6bff; --good:#1f9d57; --gold:#e9a400;
+  --grass:#a6dc7a;
+  --display:'Baloo 2','Trebuchet MS',system-ui,sans-serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --gl:max(16px,env(safe-area-inset-left,0px)); --gr:max(16px,env(safe-area-inset-right,0px));
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--grass);color:var(--ink);font:15px/1.4 var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#map{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+/* top bar */
+.top{position:fixed;left:0;right:0;top:0;padding:calc(var(--st) + 10px) var(--gr) 0 var(--gl);display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none;z-index:5}
+.top > *{pointer-events:auto}
+.brand{font:800 22px/1 var(--display);background:var(--paper);padding:8px 14px 6px;border-radius:14px;box-shadow:0 3px 0 rgba(28,34,69,.18);letter-spacing:.2px}
+.brand b{color:var(--accent)}
+.right{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.pill{background:var(--paper);border-radius:999px;padding:7px 12px;font-weight:800;box-shadow:0 3px 0 rgba(28,34,69,.18);font-variant-numeric:tabular-nums;white-space:nowrap}
+.locbtn{background:var(--ink);color:#fff}
+.locbtn.on{background:var(--good)}
+
+/* bottom area */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--paper);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px var(--gr) calc(var(--sb) + 6px) var(--gl);box-shadow:0 -2px 0 rgba(28,34,69,.08)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:12px;font-weight:800;font-size:12.5px;color:var(--ink-soft)}
+.tab .ic{font-size:22px;line-height:1.1}
+.tab.on{background:var(--paper-2);color:var(--ink)}
+.hud-bottom{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 76px);padding:0 var(--gr) 0 var(--gl);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none;z-index:4}
+.hud-bottom > *{pointer-events:auto}
+.near{background:var(--paper);border-radius:14px;padding:8px 12px;font-weight:800;box-shadow:0 3px 0 rgba(28,34,69,.18);max-width:60%}
+.near small{display:block;font-weight:700;color:var(--ink-soft);font-size:12px}
+.dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px}
+.dpad button{background:rgba(255,255,255,.92);border-radius:12px;font-size:22px;font-weight:800;box-shadow:0 3px 0 rgba(28,34,69,.2);touch-action:none}
+.dpad button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(28,34,69,.2)}
+.dpad .c{background:transparent;box-shadow:none}
+
+/* toasts */
+#toast{position:fixed;left:50%;top:calc(var(--st) + 110px);transform:translateX(-50%);z-index:60;background:var(--ink);color:#fff;padding:10px 16px;border-radius:14px;font-weight:800;max-width:calc(100% - 40px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .25s;pointer-events:none}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--paper-2);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 16px) var(--gr) calc(var(--sb) + 96px) var(--gl)}
+.sheet h2{font:800 30px/1.05 var(--display);margin:0;text-wrap:balance}
+.sub{color:var(--ink-soft);font-weight:700;margin:4px 0 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--paper);border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.card{background:var(--paper);border-radius:16px;padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;box-shadow:0 3px 0 rgba(28,34,69,.1);position:relative;min-width:0}
+.card img{width:84px;height:84px}
+.card .nm{font-weight:800;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
+.card .lv{font-size:12px;color:var(--ink-soft);font-weight:700}
+.card .star{position:absolute;top:6px;right:8px;font-size:16px}
+.dex{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.dex .card img{width:64px;height:64px}
+.dex .card .nm{font-size:12px}
+.num{font-size:11px;color:var(--ink-soft);font-weight:800;font-variant-numeric:tabular-nums}
+.tbadge{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:800;color:#fff}
+.empty{background:var(--paper);border-radius:16px;padding:20px;text-align:center;font-weight:700;color:var(--ink-soft)}
+.big{background:var(--accent);color:var(--accent-ink);font:800 20px/1 var(--display);padding:14px 22px 11px;border-radius:16px;box-shadow:0 4px 0 #c63a20}
+.big:active{transform:translateY(3px);box-shadow:0 1px 0 #c63a20}
+.big:disabled{background:#b9bdd3;box-shadow:0 4px 0 #9096b3}
+.soft{background:var(--paper);color:var(--ink);font-weight:800;padding:12px 18px;border-radius:14px;box-shadow:0 3px 0 rgba(28,34,69,.15)}
+.close{position:sticky;top:0;float:right;background:var(--paper);border-radius:999px;width:42px;height:42px;font-size:20px;font-weight:800;box-shadow:0 3px 0 rgba(28,34,69,.15);z-index:2}
+.team{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 18px}
+.slot{background:var(--paper);border:3px dashed var(--line);border-radius:18px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;text-align:center;font-weight:800;color:var(--ink-soft);min-width:0}
+.slot.full{border-style:solid;border-color:var(--gold);color:var(--ink)}
+.slot img{width:90px;height:90px}
+.note{background:var(--paper);border-radius:14px;padding:12px 14px;font-weight:700;color:var(--ink-soft);margin-top:18px}
+
+/* detail */
+#detail{z-index:40;background:rgba(28,34,69,.55);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.dcard{background:var(--paper);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:18px var(--gr) calc(var(--sb) + 22px) var(--gl);max-height:92%;overflow-y:auto}
+.dhead{display:flex;gap:14px;align-items:center}
+.dhead img{width:130px;height:130px;background:var(--paper-2);border-radius:20px;flex:none}
+.dhead h3{font:800 28px/1 var(--display);margin:0 0 4px;overflow-wrap:anywhere}
+.stat{display:grid;grid-template-columns:80px 1fr 36px;gap:8px;align-items:center;font-weight:800;font-size:13px;margin:6px 0}
+.bar{height:10px;background:var(--paper-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.moves{display:grid;gap:6px;margin:12px 0}
+.move{background:var(--paper-2);border-radius:12px;padding:8px 12px;font-weight:800;display:flex;justify-content:space-between;gap:8px}
+.move span{color:var(--ink-soft);font-weight:700}
+.dbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+
+/* full-screen overlays */
+.overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;padding:calc(var(--st) + 14px) var(--gr) calc(var(--sb) + 18px) var(--gl)}
+#catch{background:linear-gradient(#8fd0ff 0%,#cdeeff 52%,#9bd873 52.2%,#7cc35a 100%)}
+#catch.water{background:linear-gradient(#8fd0ff 0%,#cdeeff 52%,#6fc0f0 52.2%,#3f98d8 100%)}
+#catch.town{background:linear-gradient(#8fd0ff 0%,#cdeeff 52%,#e4ddc9 52.2%,#cfc6ad 100%)}
+.ctop{background:rgba(255,255,255,.9);border-radius:16px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ctop b{font:800 24px/1 var(--display);overflow-wrap:anywhere}
+#cCanvas,#bCanvas{flex:1;width:100%;min-height:0;display:block}
+.cmsg{text-align:center;font:800 22px/1.1 var(--display);min-height:26px;color:var(--ink);text-shadow:0 2px 0 rgba(255,255,255,.7)}
+.cbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#battle{background:linear-gradient(#ffe2b8 0%,#ffd08a 45%,#9bd873 45.2%,#6fb850 100%)}
+.bhud{display:flex;justify-content:space-between;gap:10px}
+.hp{background:rgba(255,255,255,.95);border-radius:14px;padding:8px 12px;width:min(48%,240px);box-shadow:0 3px 0 rgba(28,34,69,.15);min-width:0}
+.hp b{font-weight:800;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp .bar{height:12px;margin-top:4px}
+.hp .bar i{transition:width .45s ease,background .45s}
+.hp small{font-weight:800;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bbox{background:rgba(255,255,255,.96);border-radius:18px;padding:12px;box-shadow:0 3px 0 rgba(28,34,69,.15)}
+#bMsg{font:800 20px/1.15 var(--display);min-height:46px}
+#bMoves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mv{background:var(--paper-2);border-radius:12px;padding:10px;font-weight:800;text-align:left;border:2px solid transparent;min-width:0}
+.mv small{display:block;font-weight:700;color:var(--ink-soft);font-size:12px}
+.mv:disabled{opacity:.5}
+.mv.run{background:#fff;border-color:var(--line)}
+
+/* starter */
+#starter{background:linear-gradient(160deg,#ffd36b,#ff8a5b 55%,#ff5a3c);overflow-y:auto;align-items:center}
+#starter h1{font:800 clamp(34px,9vw,54px)/1 var(--display);color:#fff;text-align:center;margin:10px 0 4px;text-shadow:0 3px 0 rgba(120,30,10,.35);text-wrap:balance}
+#starter p{color:#fff;font-weight:800;text-align:center;margin:0 0 16px;max-width:30em}
+.starters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:560px}
+.starters button{background:#fff;border-radius:20px;padding:10px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 5px 0 rgba(120,30,10,.3);font-weight:800;min-width:0}
+.starters img{width:100%;max-width:120px;aspect-ratio:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<canvas id="map" aria-label="Map of monsters near you"></canvas>
+
+<div class="top">
+  <div class="brand">Monster <b>Live</b></div>
+  <div class="right">
+    <div class="pill" id="counts">0 caught · Book 0/300</div>
+    <button class="pill locbtn" id="locBtn">📍 Use my real location</button>
+  </div>
+</div>
+
+<div class="hud-bottom" id="hudBottom">
+  <div class="near" id="near">Looking for monsters…</div>
+  <div class="dpad" id="dpad" aria-label="Walk buttons">
+    <span class="c"></span><button data-d="0,-1" aria-label="Walk up">▲</button><span class="c"></span>
+    <button data-d="-1,0" aria-label="Walk left">◀</button><span class="c"></span><button data-d="1,0" aria-label="Walk right">▶</button>
+    <span class="c"></span><button data-d="0,1" aria-label="Walk down">▼</button><span class="c"></span>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="map"><span class="ic">🗺️</span>Map</button>
+  <button class="tab" data-tab="mine"><span class="ic">🎒</span>My Monsters</button>
+  <button class="tab" data-tab="book"><span class="ic">📖</span>Book</button>
+  <button class="tab" data-tab="team"><span class="ic">⚔️</span>Team</button>
+</nav>
+
+<section class="sheet" id="sheet-mine" hidden>
+  <h2>My Monsters</h2>
+  <p class="sub" id="mineSub"></p>
+  <div class="row" id="sortRow">
+    <button class="chip on" data-sort="new">Newest</button>
+    <button class="chip" data-sort="lv">Strongest</button>
+    <button class="chip" data-sort="num">Number</button>
+    <button class="chip" data-sort="type">Type</button>
+  </div>
+  <div class="grid" id="mineGrid"></div>
+  <div class="note" id="saveNote">Your monsters are saved on this device, and a spare copy is kept too.
+    <div class="dbtns" id="restoreWrap" hidden><button class="soft" id="restoreBtn">Get my old monsters back</button></div>
+    <div id="restoreAsk" hidden style="margin-top:10px">
+      <div id="restoreText"></div>
+      <div class="dbtns"><button class="big" id="restoreYes">Yes, bring them back</button><button class="soft" id="restoreNo">No</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sheet-book" hidden>
+  <h2>Monster Book</h2>
+  <p class="sub" id="bookSub"></p>
+  <div class="row" id="typeRow"></div>
+  <div class="grid dex" id="bookGrid"></div>
+</section>
+
+<section class="sheet" id="sheet-team" hidden>
+  <h2>My Team</h2>
+  <p class="sub">Pick your 3 best monsters. They fight together in battles.</p>
+  <div class="team" id="teamSlots"></div>
+  <button class="big" id="battleBtn" style="width:100%">Start a battle!</button>
+  <p class="sub" id="teamStats" style="margin-top:12px"></p>
+  <div class="note">To change your team, open <b>My Monsters</b>, tap a monster and press <b>Put in my team</b>.</div>
+</section>
+
+<section class="sheet" id="detail" hidden>
+  <div class="dcard" id="dcard"></div>
+</section>
+
+<section class="overlay" id="catch" hidden>
+  <div class="ctop"><div><b id="cName"></b><div id="cInfo" style="font-weight:800;color:var(--ink-soft);font-size:13px"></div></div><div id="cTries" class="pill" style="box-shadow:none;background:var(--paper-2)"></div></div>
+  <canvas id="cCanvas"></canvas>
+  <div class="cmsg" id="cMsg"></div>
+  <div class="cbtns" id="cBtns"></div>
+</section>
+
+<section class="overlay" id="battle" hidden>
+  <div class="bhud"><span></span><div class="hp" id="foeHp"></div></div>
+  <canvas id="bCanvas"></canvas>
+  <div class="bhud" style="margin-bottom:8px"><div class="hp" id="meHp"></div><span></span></div>
+  <div class="bbox"><div id="bMsg"></div><div id="bMoves"></div></div>
+</section>
+
+<section class="overlay" id="starter" hidden>
+  <h1>Welcome to Monster Live!</h1>
+  <p>Walk around to find monsters. When one is close, tap it to catch it. There are 300 to collect! First, pick a buddy:</p>
+  <div class="starters" id="starterBtns"></div>
+</section>
+
+<div id="toast" style="opacity:0"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- random helpers ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(){let h=2166136261;for(let i=0;i<arguments.length;i++){h^=arguments[i]|0;h=Math.imul(h,16777619);h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15}return h>>>0}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+
+/* ---------- types ---------- */
+const TYPES={
+  Fire:{hue:14,sat:88,move:'Flame Puff',big:'Blaze Storm',icon:'🔥',col:'#f0562e'},
+  Water:{hue:205,sat:80,move:'Bubble Blast',big:'Tidal Crash',icon:'💧',col:'#2b8fe0'},
+  Leaf:{hue:105,sat:60,move:'Leaf Swirl',big:'Jungle Slam',icon:'🍃',col:'#3ea83a'},
+  Rock:{hue:32,sat:32,move:'Pebble Smash',big:'Boulder Drop',icon:'🪨',col:'#9a7b55'},
+  Spark:{hue:48,sat:95,move:'Zap Bolt',big:'Thunder Zoom',icon:'⚡',col:'#d9a400'},
+  Ghost:{hue:268,sat:50,move:'Spooky Shade',big:'Phantom Wail',icon:'👻',col:'#7b55c9'},
+  Ice:{hue:190,sat:70,move:'Frost Bite',big:'Blizzard Blast',icon:'❄️',col:'#2fb3cf'},
+  Wind:{hue:158,sat:45,move:'Gust Spin',big:'Cyclone Dash',icon:'🌪️',col:'#3aa58a'}
+};
+const TYPE_NAMES=Object.keys(TYPES);
+const STRONG={Fire:['Leaf','Ice'],Water:['Fire','Rock'],Leaf:['Water','Rock'],Rock:['Fire','Ice','Wind'],Spark:['Water','Wind'],Ghost:['Ghost','Spark'],Ice:['Leaf','Wind'],Wind:['Leaf','Ghost']};
+function eff(a,d){if(!STRONG[a])return 1;if(STRONG[a].includes(d))return 2;if(STRONG[d]&&STRONG[d].includes(a))return .5;return 1}
+const TIER_LABEL={common:'Common',uncommon:'Uncommon',rare:'Rare',legend:'Legendary'};
+const HOME={Water:'ponds',Ice:'ponds',Leaf:'parks',Wind:'parks',Spark:'parks and streets',Rock:'streets',Fire:'streets',Ghost:'streets'};
+
+/* ---------- 300 original monsters ---------- */
+const PRE={Fire:['Pyr','Ember','Blaz','Cind','Flar','Scorch','Sizz','Kindl','Smold','Torch'],Water:['Aqu','Splash','Tid','Ripp','Bubb','Drizz','Puddl','Surf','Brin','Gurgl'],Leaf:['Fern','Sprig','Moss','Bram','Thorn','Bud','Ivy','Petl','Clov','Sapp'],Rock:['Pebb','Bould','Crag','Grav','Slat','Clod','Rubb','Flint','Cobbl','Grit'],Spark:['Zap','Volt','Buzz','Fizz','Jolt','Stat','Blitz','Glim','Crackl','Ohm'],Ghost:['Spook','Wisp','Gloom','Shad','Haunt','Murk','Boo','Phant','Eer','Mist'],Ice:['Frost','Chill','Sleet','Glaci','Flurr','Brr','Icic','Snowb','Rime','Hail'],Wind:['Gust','Breez','Swoop','Whirl','Zeph','Puff','Draft','Squall','Flutt','Hoot']};
+const SUF=['ling','dor','pup','fin','bat','roo','kit','snout','ox','gon','by','ix','oo','let','ra','quill','fang','paw','wing','tail','bean','horn','moth','ster','ito','ump','wick','nub'];
+const SPECIES=[];
+(function(){
+  const used=new Set(), r=mulberry32(20261129);
+  for(let i=0;i<300;i++){
+    const type=TYPE_NAMES[i%8];
+    let name,tries=0;
+    do{name=pick(r,PRE[type])+(tries>12?pick(r,['a','o','i','u']):'')+pick(r,SUF);tries++}while(used.has(name));
+    used.add(name);
+    const tier=i>=290?'legend':(r()<.55?'common':(r()<.65?'uncommon':'rare'));
+    const mult={common:1,uncommon:1.12,rare:1.28,legend:1.6}[tier];
+    const st=()=>Math.round((40+r()*45)*mult);
+    const spiky=(type==='Rock'||type==='Fire'||type==='Ice')?r()<.55:r()<.1;
+    const look={hueShift:(r()-.5)*36,rx:24+r()*10,ry:22+r()*12,pear:(r()-.4)*.5,
+      spikes:spiky?5+Math.floor(r()*5):0,spikeD:.12+r()*.14,
+      ears:pick(r,['pointy','round','horns','antenna','none','pointy','horns']),
+      eyes:r()<.12?1:(r()<.88?2:3),eyeSize:5+r()*4,brows:r()<.3,
+      mouth:pick(r,['smile','open','fang','smile','w']),cheeks:r()<.45,
+      pattern:pick(r,['spots','stripes','none','belly','belly']),arms:r()<.6,
+      wings:(type==='Wind'||type==='Ghost')?r()<.7:r()<.12,tail:type!=='Ghost'&&r()<.6,tuft:r()<.6||tier==='legend',
+      phase:r()*10,accentShift:pick(r,[150,180,40,-40])};
+    SPECIES.push({id:i+1,name,type,tier,hp:st(),atk:st(),def:st(),spd:st(),look,seed:hash(i,99)});
+  }
+})();
+const POOL={};
+for(const t of ['common','uncommon','rare','legend']){POOL[t]={};for(const ty of TYPE_NAMES)POOL[t][ty]=SPECIES.filter(s=>s.tier===t&&s.type===ty)}
+
+/* ---------- drawing monsters ---------- */
+function pal(sp){const T=TYPES[sp.type],h=T.hue+sp.look.hueShift,s=T.sat;
+  return{main:`hsl(${h},${s}%,56%)`,light:`hsl(${h},${s}%,80%)`,dark:`hsl(${h},${Math.min(100,s+5)}%,32%)`,belly:`hsl(${h+10},${Math.round(s*.6)}%,88%)`,accent:`hsl(${h+sp.look.accentShift},${Math.max(55,s)}%,58%)`,line:`hsl(${h},${Math.round(s*.6)}%,17%)`}}
+function bodyPath(L,rx,ry,cy,t,ghost){
+  const N=84,pts=[];
+  for(let i=0;i<N;i++){const a=i/N*Math.PI*2,sa=Math.sin(a),ca=Math.cos(a);let f=1;
+    if(L.spikes&&sa<.25)f+=L.spikeD*Math.pow(Math.max(0,Math.cos(L.spikes*a)),3);
+    if(ghost&&sa>.35)f+=.08*Math.sin(a*7+t*5);
+    pts.push([rx*f*ca*(1+L.pear*sa),cy+ry*f*sa])}
+  const p=new Path2D(),m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const s=m(pts[N-1],pts[0]);p.moveTo(s[0],s[1]);
+  for(let i=0;i<N;i++){const c=pts[i],q=m(c,pts[(i+1)%N]);p.quadraticCurveTo(c[0],c[1],q[0],q[1])}
+  p.closePath();return p}
+function flame(ctx,x,y,s,t){
+  const w=Math.sin(t*9)*s*.18;
+  const g=ctx.createLinearGradient(x,y,x,y-s*1.9);g.addColorStop(0,'#ff5a1f');g.addColorStop(.6,'#ffb11f');g.addColorStop(1,'#fff07a');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x-s*.65,y);
+  ctx.bezierCurveTo(x-s*.9,y-s*.9,x-s*.1+w,y-s*1.2,x+w,y-s*1.9);
+  ctx.bezierCurveTo(x+s*.3+w,y-s*1.1,x+s*.95,y-s*.8,x+s*.65,y);ctx.closePath();ctx.fill();ctx.stroke()}
+function leaf(ctx,x,y,s,rot,col){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(s*.6,-s*.5,0,-s*1.4);ctx.quadraticCurveTo(-s*.6,-s*.5,0,0);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(0,-s*1.1);ctx.stroke();ctx.restore()}
+function bolt(ctx,x,y,s){ctx.fillStyle='#ffe14a';ctx.beginPath();ctx.moveTo(x+s*.2,y);ctx.lineTo(x-s*.5,y-s*.9);ctx.lineTo(x,y-s*.9);ctx.lineTo(x-s*.3,y-s*1.8);ctx.lineTo(x+s*.6,y-s*.7);ctx.lineTo(x+s*.1,y-s*.7);ctx.closePath();ctx.fill();ctx.stroke()}
+function tip(ctx,sp,P,x,y,t){
+  ctx.lineWidth=2.4;
+  if(sp.type==='Fire')flame(ctx,x,y+4,8,t);
+  else if(sp.type==='Leaf')leaf(ctx,x,y+2,10,.5,'#5cc24a');
+  else if(sp.type==='Spark')bolt(ctx,x,y+6,9);
+  else{ctx.fillStyle=P.accent;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke()}}
+function tuft(ctx,sp,P,y,t){
+  ctx.lineWidth=2.4;
+  switch(sp.type){
+    case'Fire':flame(ctx,0,y+4,13,t);break;
+    case'Leaf':ctx.beginPath();ctx.moveTo(0,y+4);ctx.lineTo(0,y-8);ctx.stroke();leaf(ctx,0,y-6,11,-.7,'#66cc4f');leaf(ctx,0,y-6,11,.7,'#3fa83a');break;
+    case'Water':ctx.fillStyle=P.light;ctx.beginPath();ctx.moveTo(-9,y+5);ctx.quadraticCurveTo(-4,y-16,10,y-20);ctx.quadraticCurveTo(4,y-6,9,y+5);ctx.closePath();ctx.fill();ctx.stroke();break;
+    case'Ice':ctx.fillStyle='#e8fbff';for(const[dx,h]of[[-8,14],[0,22],[8,14]]){ctx.beginPath();ctx.moveTo(dx-4,y+5);ctx.lineTo(dx,y+5-h);ctx.lineTo(dx+4,y+5);ctx.closePath();ctx.fill();ctx.stroke()}break;
+    case'Spark':bolt(ctx,2,y+5,14);break;
+    case'Ghost':ctx.fillStyle=P.light;ctx.beginPath();ctx.moveTo(-6,y+5);ctx.quadraticCurveTo(-10,y-10,2,y-16+Math.sin(t*3)*2);ctx.quadraticCurveTo(-2,y-6,8,y+5);ctx.closePath();ctx.fill();ctx.stroke();break;
+    case'Rock':ctx.fillStyle=P.accent;ctx.beginPath();ctx.moveTo(-8,y+5);ctx.lineTo(-5,y-9);ctx.lineTo(2,y-16);ctx.lineTo(8,y-6);ctx.lineTo(8,y+5);ctx.closePath();ctx.fill();ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.moveTo(-3,y-6);ctx.lineTo(1,y-11);ctx.stroke();ctx.strokeStyle=P.line;break;
+    case'Wind':ctx.lineWidth=4;ctx.strokeStyle=P.light;ctx.beginPath();ctx.moveTo(0,y+4);ctx.bezierCurveTo(-2,y-12,14,y-16,12,y-6);ctx.bezierCurveTo(10,y,3,y-2,5,y-7);ctx.stroke();ctx.strokeStyle=P.line;ctx.lineWidth=2.4;break}}
+function drawMonster(ctx,sp,x,y,size,t,flip){
+  t=t||0;const L=sp.look,P=sp.pal||(sp.pal=pal(sp)),ghost=sp.type==='Ghost';
+  ctx.save();ctx.translate(x,y);const k=size/100;ctx.scale(flip?-k:k,k);
+  const rx=L.rx,ry=L.ry,cy=8,bob=Math.sin(t*3+L.phase)*(ghost?3:1.2);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.fillStyle='rgba(20,30,50,.18)';ctx.beginPath();ctx.ellipse(0,cy+ry+7,rx*.9,5,0,0,7);ctx.fill();
+  ctx.translate(0,bob);
+  if(sp.tier==='legend'){const g=ctx.createRadialGradient(0,cy,8,0,cy,62);g.addColorStop(0,'rgba(255,214,80,.6)');g.addColorStop(1,'rgba(255,214,80,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,cy,62,0,7);ctx.fill()}
+  ctx.lineWidth=2.6;ctx.strokeStyle=P.line;
+  if(L.wings)for(const s of[-1,1]){ctx.save();ctx.translate(s*rx*.75,cy-ry*.3);ctx.rotate(s*(-.45+Math.sin(t*6+L.phase)*.15));ctx.fillStyle=P.light;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(s*30,-30,s*38,-6);ctx.quadraticCurveTo(s*27,-4,s*29,6);ctx.quadraticCurveTo(s*16,2,0,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+  if(L.tail){const sw=Math.sin(t*4+L.phase)*4,tx=rx+13+sw*.5,ty=cy-6+sw;ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(rx*.5,cy+ry*.5);ctx.quadraticCurveTo(rx+16,cy+ry*.6,tx,ty);ctx.stroke();ctx.strokeStyle=P.main;ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle=P.line;tip(ctx,sp,P,tx,ty,t);ctx.lineWidth=2.6}
+  const ex=rx*.55,ey=cy-ry*.78;
+  for(const s of[-1,1]){ctx.fillStyle=P.main;
+    if(L.ears==='pointy'){ctx.beginPath();ctx.moveTo(s*(ex-9),ey+6);ctx.lineTo(s*(ex+4),ey-20);ctx.lineTo(s*(ex+10),ey+8);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle=P.accent;ctx.beginPath();ctx.moveTo(s*(ex-4),ey+4);ctx.lineTo(s*(ex+3),ey-11);ctx.lineTo(s*(ex+6),ey+5);ctx.closePath();ctx.fill()}
+    else if(L.ears==='round'){ctx.beginPath();ctx.arc(s*ex,ey,9,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=P.accent;ctx.beginPath();ctx.arc(s*ex,ey,4.5,0,7);ctx.fill()}
+    else if(L.ears==='horns'){ctx.fillStyle=P.belly;ctx.beginPath();ctx.moveTo(s*(ex-6),ey+6);ctx.quadraticCurveTo(s*(ex-2),ey-14,s*(ex+12),ey-22);ctx.quadraticCurveTo(s*(ex+4),ey-6,s*(ex+7),ey+6);ctx.closePath();ctx.fill();ctx.stroke()}
+    else if(L.ears==='antenna'){ctx.beginPath();ctx.moveTo(s*ex*.6,ey+4);ctx.quadraticCurveTo(s*ex*.7,ey-14,s*(ex+6),ey-20);ctx.stroke();ctx.fillStyle=P.accent;ctx.beginPath();ctx.arc(s*(ex+6),ey-20,4.5,0,7);ctx.fill();ctx.stroke()}}
+  if(!ghost)for(const s of[-1,1]){ctx.fillStyle=P.dark;ctx.beginPath();ctx.ellipse(s*rx*.48,cy+ry*.92,9,6,0,0,7);ctx.fill();ctx.stroke()}
+  const path=bodyPath(L,rx,ry,cy,t,ghost);
+  const g=ctx.createRadialGradient(-rx*.35,cy-ry*.45,3,0,cy,Math.max(rx,ry)*1.25);g.addColorStop(0,P.light);g.addColorStop(.5,P.main);g.addColorStop(1,P.dark);
+  ctx.fillStyle=g;ctx.globalAlpha=ghost?.93:1;ctx.fill(path);ctx.globalAlpha=1;
+  ctx.save();ctx.clip(path);
+  const pr=mulberry32(sp.seed);
+  if(L.pattern==='belly'||L.pattern==='spots'){ctx.fillStyle=P.belly;ctx.beginPath();ctx.ellipse(0,cy+ry*.45,rx*.62,ry*.52,0,0,7);ctx.fill()}
+  if(L.pattern==='spots'){ctx.fillStyle=P.dark;ctx.globalAlpha=.32;for(let i=0;i<6;i++){ctx.beginPath();ctx.arc((pr()-.5)*rx*1.9,cy+(pr()-.65)*ry*1.5,3+pr()*5,0,7);ctx.fill()}ctx.globalAlpha=1}
+  if(L.pattern==='stripes'){ctx.strokeStyle=P.dark;ctx.globalAlpha=.32;ctx.lineWidth=5;for(let i=0;i<3;i++){const yy=cy-ry*.95+i*8;ctx.beginPath();ctx.moveTo(-rx*1.2,yy+6);ctx.quadraticCurveTo(0,yy-2,rx*1.2,yy+6);ctx.stroke()}ctx.globalAlpha=1;ctx.strokeStyle=P.line;ctx.lineWidth=2.6}
+  ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-rx*.4,cy-ry*.55,rx*.22,ry*.12,-.5,0,7);ctx.fill();
+  ctx.restore();ctx.stroke(path);
+  if(L.arms)for(const s of[-1,1]){ctx.save();ctx.translate(s*rx*.92,cy+ry*.15);ctx.rotate(s*(.5+Math.sin(t*3+L.phase)*.14));ctx.fillStyle=P.main;ctx.beginPath();ctx.ellipse(0,0,6,11,0,0,7);ctx.fill();ctx.stroke();ctx.restore()}
+  if(L.tuft)tuft(ctx,sp,P,cy-ry*(1+(L.spikes?L.spikeD*.3:0))+3,t);
+  ctx.lineWidth=2.6;ctx.strokeStyle=P.line;
+  const fy=cy-ry*.18,es=L.eyeSize,blink=((t+L.phase)%4)<.13;
+  const xs=L.eyes===1?[0]:L.eyes===2?[-rx*.36,rx*.36]:[-rx*.42,0,rx*.42];
+  xs.forEach((x2,i)=>{const mid=L.eyes===3&&i===1,sz=L.eyes===1?es*1.5:(mid?es*.85:es),y2=fy-(mid?7:0);
+    if(blink){ctx.beginPath();ctx.moveTo(x2-sz,y2);ctx.quadraticCurveTo(x2,y2+3,x2+sz,y2);ctx.stroke();return}
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(x2,y2,sz,sz*1.15,0,0,7);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#1b1d2e';ctx.beginPath();ctx.arc(x2+(x2<0?1:x2>0?-1:0)*sz*.15,y2+sz*.15,sz*.62,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x2-sz*.25,y2-sz*.22,sz*.24,0,7);ctx.fill();
+    if(L.brows){const d=x2<0?1:x2>0?-1:0;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x2-sz,y2-sz*1.55-d*2);ctx.lineTo(x2+sz,y2-sz*1.55+d*2);ctx.stroke();ctx.lineWidth=2.6}});
+  const my=fy+es+7;
+  if(L.mouth==='open'){ctx.fillStyle='#5a1a2a';ctx.beginPath();ctx.moveTo(-7,my);ctx.quadraticCurveTo(0,my+13,7,my);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#ff7c93';ctx.beginPath();ctx.ellipse(0,my+6,3.5,2.2,0,0,7);ctx.fill()}
+  else if(L.mouth==='w'){ctx.beginPath();ctx.moveTo(-7,my);ctx.quadraticCurveTo(-3.5,my+5,0,my);ctx.quadraticCurveTo(3.5,my+5,7,my);ctx.stroke()}
+  else{ctx.beginPath();ctx.moveTo(-7,my);ctx.quadraticCurveTo(0,my+7,7,my);ctx.stroke();if(L.mouth==='fang'){ctx.fillStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(2,my+2.6);ctx.lineTo(4.5,my+8);ctx.lineTo(6.5,my+1.6);ctx.closePath();ctx.fill();ctx.stroke();ctx.lineWidth=2.6}}
+  if(L.cheeks){ctx.fillStyle='rgba(255,110,140,.45)';for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*rx*.62,my-2,5,3.2,0,0,7);ctx.fill()}}
+  ctx.restore()}
+const urlCache=new Map();
+function portrait(id,size,sil){
+  const key=id+':'+size+':'+(sil?1:0);let u=urlCache.get(key);if(u)return u;
+  const c=document.createElement('canvas'),d=2;c.width=c.height=size*d;const x=c.getContext('2d');x.scale(d,d);
+  drawMonster(x,SPECIES[id-1],size/2,size/2-1,size*.74,0);
+  if(sil){x.globalCompositeOperation='source-in';x.fillStyle='#3b4372';x.fillRect(0,0,size,size)}
+  u=c.toDataURL();urlCache.set(key,u);return u}
+const iconCache=new Map();
+function icon(id){let c=iconCache.get(id);if(c)return c;c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');drawMonster(x,SPECIES[id-1],64,62,96,0);iconCache.set(id,c);return c}
+function tbadge(type){return`<span class="tbadge" style="background:${TYPES[type].col}">${TYPES[type].icon} ${type}</span>`}
+
+/* ---------- saving (never lose monsters) ---------- */
+const SAVE_KEY='monsterLive_v1',BACKUP_KEY='monsterLive_v1_backup';
+function fresh(){return{v:1,caught:[],team:[],seen:[],nextUid:1,walk:{x:5000,y:5000},caughtKeys:[],started:false,wins:0,battles:0}}
+function readKey(k){try{const raw=localStorage.getItem(k);if(!raw)return null;const d=JSON.parse(raw);return d&&Array.isArray(d.caught)?d:null}catch(e){return null}}
+let S=Object.assign(fresh(),readKey(SAVE_KEY)||readKey(BACKUP_KEY)||{});
+let caughtSet=new Set(S.caughtKeys);
+function save(){
+  S.caughtKeys=[...caughtSet];
+  try{const prev=readKey(SAVE_KEY),bk=readKey(BACKUP_KEY);
+    if(prev&&prev.caught.length>0&&(!bk||prev.caught.length>=bk.caught.length))localStorage.setItem(BACKUP_KEY,JSON.stringify(prev));
+    localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+const byUid=uid=>S.caught.find(m=>m.uid===uid);
+
+/* ---------- monster stats ---------- */
+function stats(m){const sp=SPECIES[m.sp-1],L=m.lv;return{hp:Math.floor(sp.hp*L/22)+L+14,atk:Math.floor(sp.atk*L/38)+6,def:Math.floor(sp.def*L/38)+6,spd:Math.floor(sp.spd*L/38)+6}}
+const need=lv=>lv*15+10;
+function movesOf(m){const t=SPECIES[m.sp-1].type,T=TYPES[t];return[{name:'Tackle',type:'Normal',pow:40,acc:1},{name:T.move,type:t,pow:60,acc:.95},{name:T.big,type:t,pow:92,acc:.8,unlock:12}]}
+function addMonster(sp,lv){const m={uid:S.nextUid++,sp,lv,xp:0,at:Date.now()};S.caught.push(m);if(!S.seen.includes(sp))S.seen.push(sp);
+  let toTeam=false;if(S.team.length<3){S.team.push(m.uid);toTeam=true}save();return{m,toTeam}}
+
+/* ---------- world ---------- */
+const BLOCK=120,ROAD=14,CELL=55,RANGE=45,SLOT_MS=10*60*1000,SPEED=28;
+function blockKind(bx,by){const h=hash(bx,by,77)%100;return h<14?'pond':h<36?'park':'town'}
+function terrainAt(x,y){const bx=Math.floor(x/BLOCK),by=Math.floor(y/BLOCK),k=blockKind(bx,by);
+  if(k==='pond'){const dx=x-(bx+.56)*BLOCK,dy=y-(by+.56)*BLOCK;return Math.hypot(dx,dy)<BLOCK*.4?'water':'grass'}return k==='park'?'park':'town'}
+const PREF={water:['Water','Ice'],park:['Leaf','Wind','Spark'],town:['Rock','Fire','Spark','Ghost'],grass:['Leaf','Wind','Water']};
+function pickSpecies(r,ter,nest){const roll=r();
+  const tier=roll<(nest?.035:.008)?'legend':roll<(nest?.26:.1)?'rare':roll<.4?'uncommon':'common';
+  const type=r()<.65?pick(r,PREF[ter]):pick(r,TYPE_NAMES);
+  let pool=POOL[tier][type];if(!pool.length)pool=SPECIES.filter(s=>s.tier===tier);return pick(r,pool)}
+let spawnCache=new Map(),cacheSlot=-1;
+const slotNow=()=>Math.floor(Date.now()/SLOT_MS);
+function makeSpawn(key,x,y,r,nest){const sp=pickSpecies(r,terrainAt(x,y),nest);const lv=2+Math.floor(r()*12)+(sp.tier==='legend'?14:0);return{key,x,y,sp:sp.id,lv,nest,ter:terrainAt(x,y)}}
+function spawnsIn(x0,y0,x1,y1){
+  const slot=slotNow();if(slot!==cacheSlot){spawnCache.clear();cacheSlot=slot;const pre=slot+':',np='n'+slot+':';for(const k of[...caughtSet])if(!k.startsWith(pre)&&!k.startsWith(np))caughtSet.delete(k)}
+  const out=[];
+  for(let cx=Math.floor(x0/CELL);cx<=Math.floor(x1/CELL);cx++)for(let cy=Math.floor(y0/CELL);cy<=Math.floor(y1/CELL);cy++){
+    const key=slot+':'+cx+':'+cy;let s=spawnCache.get(key);
+    if(s===undefined){s=null;const h=hash(cx,cy,slot,11);if(h%100<24){const r=mulberry32(h);s=makeSpawn(key,(cx+.15+r()*.7)*CELL,(cy+.15+r()*.7)*CELL,r,false)}spawnCache.set(key,s)}
+    if(s&&!caughtSet.has(key))out.push(s)}
+  for(let bx=Math.floor(x0/BLOCK);bx<=Math.floor(x1/BLOCK);bx++)for(let by=Math.floor(y0/BLOCK);by<=Math.floor(y1/BLOCK);by++){
+    if(blockKind(bx,by)!=='park')continue;const key='n'+slot+':'+bx+':'+by;let s=spawnCache.get(key);
+    if(s===undefined){s=makeSpawn(key,(bx+.57)*BLOCK,(by+.57)*BLOCK,mulberry32(hash(bx,by,slot,23)),true);spawnCache.set(key,s)}
+    if(!caughtSet.has(key))out.push(s)}
+  return out}
+
+/* ---------- map ---------- */
+const cv=$('#map'),ctx=cv.getContext('2d');let dpr=1,W=0,H=0;
+const SC=1.55;
+const P={x:S.walk.x,y:S.walk.y};
+let mode='walk',gpsTarget=null,walkTarget=null,dpadDir={x:0,y:0},T=0,visible=[];
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;if(C)sizeCanvas(cc);if(B)sizeCanvas(bc)}
+addEventListener('resize',resize);
+const ROOF=['#f08a6c','#7fb2e8','#f3c55b','#b493e0','#8fd3b4','#f59fb8'];
+function screenPos(wx,wy){return[W/2+(wx-P.x)*SC,H*.55+(wy-P.y)*SC]}
+function drawMap(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#e9edf5';ctx.fillRect(0,0,W,H);
+  const x0=P.x-(W/2)/SC-20,x1=P.x+(W/2)/SC+20,y0=P.y-(H*.55)/SC-20,y1=P.y+(H*.45)/SC+20;
+  const bs=BLOCK*SC,rs=ROAD*SC;
+  for(let bx=Math.floor(x0/BLOCK);bx<=Math.floor(x1/BLOCK);bx++)for(let by=Math.floor(y0/BLOCK);by<=Math.floor(y1/BLOCK);by++){
+    const[sx,sy]=screenPos(bx*BLOCK,by*BLOCK),k=blockKind(bx,by),ix=sx+rs,iy=sy+rs,iw=bs-rs,r=mulberry32(hash(bx,by,5));
+    ctx.fillStyle='#fbfbfd';ctx.fillRect(sx,sy,bs,bs);
+    ctx.fillStyle='#ffd65a';for(let i=0;i<4;i++){ctx.fillRect(sx+bs*(i/4)+6,sy+rs/2-1,bs/8,2);ctx.fillRect(sx+rs/2-1,sy+bs*(i/4)+6,2,bs/8)}
+    if(k==='town'){ctx.fillStyle='#e8e2d0';ctx.fillRect(ix,iy,iw,iw);
+      for(let i=0;i<4;i++){const hx=ix+(i%2)*iw/2+6+r()*8,hy=iy+Math.floor(i/2)*iw/2+6+r()*8,hw=iw/2-16-r()*8,hh=iw/2-18-r()*8;
+        ctx.fillStyle='rgba(40,50,80,.15)';ctx.fillRect(hx+3,hy+4,hw,hh);ctx.fillStyle='#fff';ctx.fillRect(hx,hy,hw,hh);ctx.fillStyle=pick(r,ROOF);ctx.fillRect(hx,hy,hw,hh*.55)}}
+    else if(k==='park'){ctx.fillStyle='#8fd468';ctx.fillRect(ix,iy,iw,iw);
+      ctx.strokeStyle='#efe2b4';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(ix,iy+iw*.3);ctx.quadraticCurveTo(ix+iw*.5,iy+iw*.9,ix+iw,iy+iw*.6);ctx.stroke();
+      for(let i=0;i<7;i++){const tx=ix+10+r()*(iw-20),ty=iy+10+r()*(iw-20),tr=6+r()*6;ctx.fillStyle='#3f9a45';ctx.beginPath();ctx.arc(tx,ty,tr,0,7);ctx.fill();ctx.fillStyle='#5cb85a';ctx.beginPath();ctx.arc(tx-2,ty-2,tr*.6,0,7);ctx.fill()}}
+    else{ctx.fillStyle='#a6dc7a';ctx.fillRect(ix,iy,iw,iw);const[px,py]=screenPos((bx+.56)*BLOCK,(by+.56)*BLOCK);
+      ctx.fillStyle='#bfe7fb';ctx.beginPath();ctx.ellipse(px,py,BLOCK*.4*SC,BLOCK*.33*SC,0,0,7);ctx.fill();ctx.fillStyle='#5fb6ef';ctx.beginPath();ctx.ellipse(px,py,BLOCK*.36*SC,BLOCK*.29*SC,0,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px-14,py-6,10,3.6,5.2);ctx.stroke()}}
+  // player range
+  const[pcx,pcy]=screenPos(P.x,P.y);
+  ctx.fillStyle='rgba(47,107,255,.10)';ctx.strokeStyle='rgba(47,107,255,.45)';ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.arc(pcx,pcy,RANGE*SC,0,7);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+  if(walkTarget){const[tx,ty]=screenPos(walkTarget.x,walkTarget.y);ctx.strokeStyle='rgba(47,107,255,.7)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(tx,ty,8+Math.sin(T*6)*2,0,7);ctx.stroke()}
+  // monsters
+  visible=spawnsIn(x0,y0,x1,y1).sort((a,b)=>a.y-b.y);
+  for(const s of visible){const[sx,sy]=screenPos(s.x,s.y),d=Math.hypot(s.x-P.x,s.y-P.y),close=d<=RANGE;
+    if(s.nest){ctx.strokeStyle='rgba(233,164,0,.85)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(sx,sy+16,26,9,0,0,7);ctx.stroke()}
+    if(close){ctx.fillStyle='rgba(255,90,60,.25)';ctx.beginPath();ctx.ellipse(sx,sy+16,22+Math.sin(T*5)*3,8,0,0,7);ctx.fill()}
+    const sz=close?58:46,bob=Math.sin(T*3+s.x)*2;
+    ctx.drawImage(icon(s.sp),sx-sz/2,sy-sz/2-6+bob,sz,sz);
+    if(close){ctx.font='800 12px Nunito, system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';const w=ctx.measureText('Tap me!').width+12;ctx.beginPath();ctx.roundRect?ctx.roundRect(sx-w/2,sy-sz/2-26,w,18,9):ctx.rect(sx-w/2,sy-sz/2-26,w,18);ctx.fill();ctx.fillStyle='#ff5a3c';ctx.fillText('Tap me!',sx,sy-sz/2-13)}}
+  // player
+  const pulse=(T*1.2)%1;ctx.strokeStyle=`rgba(47,107,255,${1-pulse})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(pcx,pcy,12+pulse*22,0,7);ctx.stroke();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(pcx,pcy,13,0,7);ctx.fill();ctx.fillStyle='#2f6bff';ctx.beginPath();ctx.arc(pcx,pcy,9,0,7);ctx.fill();
+  updateNear()}
+let nearTimer=0;
+function updateNear(){if(T-nearTimer<.25)return;nearTimer=T;let best=null,bd=1e9;
+  for(const s of visible){const d=Math.hypot(s.x-P.x,s.y-P.y);if(d<bd){bd=d;best=s}}
+  const el=$('#near');
+  if(!best){el.innerHTML='No monsters here.<small>Walk a bit to find some!</small>';return}
+  const sp=SPECIES[best.sp-1];
+  if(bd<=RANGE){el.innerHTML=`A ${sp.name} is right here!<small>Tap it to catch it</small>`;return}
+  const a=Math.atan2(best.y-P.y,best.x-P.x),arrows=['→','↘','↓','↙','←','↖','↑','↗'];
+  el.innerHTML=`Nearest: ${Math.round(bd)} m ${arrows[(Math.round(a/(Math.PI/4))+8)%8]}<small>${mode==='walk'?'Tap the map or use the arrows to walk':'Walk that way to get closer'}</small>`}
+
+cv.addEventListener('pointerdown',e=>{
+  if(!S.started)return;
+  let hit=null,hd=34;
+  for(const s of visible){const[sx,sy]=screenPos(s.x,s.y),d=Math.hypot(e.clientX-sx,e.clientY-(sy-6));if(d<hd){hd=d;hit=s}}
+  if(hit){const d=Math.hypot(hit.x-P.x,hit.y-P.y);
+    if(d<=RANGE){openCatch(hit);return}
+    if(mode==='walk'){walkTarget={x:hit.x,y:hit.y,spawn:hit};toast(`Walking to ${SPECIES[hit.sp-1].name}…`)}
+    else toast(`That's ${Math.round(d)} m away. Walk closer!`);return}
+  if(mode==='walk'){walkTarget={x:P.x+(e.clientX-W/2)/SC,y:P.y+(e.clientY-H*.55)/SC}}});
+
+document.querySelectorAll('#dpad button').forEach(b=>{const[dx,dy]=b.dataset.d.split(',').map(Number);
+  const on=e=>{e.preventDefault();dpadDir={x:dx,y:dy};walkTarget=null},off=()=>{dpadDir={x:0,y:0}};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
+
+let lastPosSave=0;
+function update(dt){
+  if(mode==='gps'&&gpsTarget){P.x+=(gpsTarget.x-P.x)*Math.min(1,dt*3);P.y+=(gpsTarget.y-P.y)*Math.min(1,dt*3)}
+  if(mode==='walk'){
+    if(dpadDir.x||dpadDir.y){P.x+=dpadDir.x*SPEED*dt;P.y+=dpadDir.y*SPEED*dt}
+    else if(walkTarget){const dx=walkTarget.x-P.x,dy=walkTarget.y-P.y,d=Math.hypot(dx,dy);
+      const sp=walkTarget.spawn;
+      if(sp&&d<=RANGE-8){walkTarget=null;if(!caughtSet.has(sp.key)&&!anyOverlay())openCatch(sp)}
+      else if(d<1.5)walkTarget=null;
+      else{const st=Math.min(d,SPEED*dt);P.x+=dx/d*st;P.y+=dy/d*st}}
+    if(T-lastPosSave>3){lastPosSave=T;S.walk={x:P.x,y:P.y};save()}}}
+
+/* ---------- real location ---------- */
+let watchId=null;
+function toWorld(lat,lon){const k=111320*Math.cos(Math.round(lat)*Math.PI/180);return{x:lon*k,y:-lat*110540}}
+function setMode(m){mode=m;$('#dpad').hidden=m!=='walk';const b=$('#locBtn');b.classList.toggle('on',m==='gps');b.textContent=m==='gps'?'📍 Real location: on':'📍 Use my real location'}
+$('#locBtn').addEventListener('click',()=>{
+  if(mode==='gps'){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;P.x=S.walk.x;P.y=S.walk.y;setMode('walk');toast('Back to walking with the arrows.');return}
+  if(!navigator.geolocation){toast('This device cannot share its location. Use the arrows to walk.');return}
+  toast('Asking for your location…');let first=true;
+  watchId=navigator.geolocation.watchPosition(pos=>{const w=toWorld(pos.coords.latitude,pos.coords.longitude);gpsTarget=w;if(first){first=false;P.x=w.x;P.y=w.y;walkTarget=null;setMode('gps');toast('Found you! Walk around to find monsters near you.')}},
+    err=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;setMode('walk');
+      toast(err.code===1?'Location is turned off here, so walk with the arrows instead.':'Could not find where you are. Walk with the arrows for now.')},
+    {enableHighAccuracy:true,maximumAge:3000,timeout:20000})});
+
+/* ---------- UI helpers ---------- */
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,2600)}
+function updateCounts(){const species=new Set(S.caught.map(m=>m.sp)).size;$('#counts').textContent=`${S.caught.length} caught · Book ${species}/300`}
+let tab='map';
+function anyOverlay(){return !$('#catch').hidden||!$('#battle').hidden||!$('#starter').hidden||!$('#detail').hidden}
+function showTab(t){tab=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  for(const s of['mine','book','team'])$('#sheet-'+s).hidden=s!==t;
+  $('#hudBottom').hidden=t!=='map';
+  if(t==='mine')renderMine();if(t==='book')renderBook();if(t==='team')renderTeam()}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+/* ---------- my monsters ---------- */
+let sortBy='new';
+document.querySelectorAll('#sortRow .chip').forEach(b=>b.addEventListener('click',()=>{sortBy=b.dataset.sort;document.querySelectorAll('#sortRow .chip').forEach(c=>c.classList.toggle('on',c===b));renderMine()}));
+function renderMine(){
+  const list=[...S.caught];
+  if(sortBy==='new')list.sort((a,b)=>b.uid-a.uid);if(sortBy==='lv')list.sort((a,b)=>b.lv-a.lv||b.uid-a.uid);
+  if(sortBy==='num')list.sort((a,b)=>a.sp-b.sp||b.lv-a.lv);if(sortBy==='type')list.sort((a,b)=>SPECIES[a.sp-1].type.localeCompare(SPECIES[b.sp-1].type)||a.sp-b.sp);
+  $('#mineSub').textContent=list.length?`You have ${list.length} monster${list.length===1?'':'s'}. Tap one to see it.`:'';
+  const g=$('#mineGrid');g.innerHTML='';
+  if(!list.length)g.innerHTML='<div class="empty" style="grid-column:1/-1">No monsters yet. Go to the Map and catch one!</div>';
+  for(const m of list){const sp=SPECIES[m.sp-1],c=document.createElement('button');c.className='card';
+    c.innerHTML=`${S.team.includes(m.uid)?'<span class="star" title="In your team">⭐</span>':''}<img alt="" src="${portrait(m.sp,96)}"><div class="nm"></div><div class="lv">Lv ${m.lv}</div>${tbadge(sp.type)}`;
+    c.querySelector('.nm').textContent=sp.name;c.addEventListener('click',()=>openDetail(m.uid));g.appendChild(c)}
+  const bk=readKey(BACKUP_KEY);$('#restoreWrap').hidden=!(bk&&bk.caught.length>S.caught.length);$('#restoreAsk').hidden=true}
+$('#restoreBtn').addEventListener('click',()=>{const bk=readKey(BACKUP_KEY);if(!bk)return;$('#restoreText').textContent=`Your spare copy has ${bk.caught.length} monsters. Bring them back? Any new monsters you caught since then are kept too.`;$('#restoreAsk').hidden=false});
+$('#restoreNo').addEventListener('click',()=>$('#restoreAsk').hidden=true);
+$('#restoreYes').addEventListener('click',()=>{const bk=readKey(BACKUP_KEY);if(!bk)return;
+  const have=new Set(S.caught.map(m=>m.sp+':'+m.at));let next=Math.max(S.nextUid,bk.nextUid||1);
+  for(const m of bk.caught)if(!have.has(m.sp+':'+m.at)){S.caught.push(Object.assign({},m,{uid:next++}))}
+  S.nextUid=next;for(const s of bk.seen||[])if(!S.seen.includes(s))S.seen.push(s);save();updateCounts();renderMine();toast('Your old monsters are back!')});
+
+/* ---------- detail ---------- */
+function statRow(label,v,max,col){return`<div class="stat"><span>${label}</span><div class="bar"><i style="width:${Math.min(100,v/max*100)}%;background:${col}"></i></div><span style="text-align:right">${v}</span></div>`}
+function openDetail(uid){const m=byUid(uid);if(!m)return;const sp=SPECIES[m.sp-1],s=stats(m),inTeam=S.team.includes(uid),d=$('#dcard');
+  const mv=movesOf(m).map(x=>`<div class="move">${x.name}<span>${x.unlock&&m.lv<x.unlock?'Unlocks at Lv '+x.unlock:(x.type==='Normal'?'Normal':TYPES[x.type].icon+' '+x.type)+' · power '+x.pow}</span></div>`).join('');
+  d.innerHTML=`<button class="close" id="dClose" aria-label="Close">✕</button>
+   <div class="dhead"><img alt="" src="${portrait(m.sp,160)}"><div style="min-width:0"><div class="num">#${String(sp.id).padStart(3,'0')} · ${TIER_LABEL[sp.tier]}</div><h3 id="dName"></h3>${tbadge(sp.type)}<div style="font-weight:800;margin-top:6px">Level ${m.lv}</div>
+   <div class="bar" style="margin-top:4px;width:140px;max-width:100%"><i style="width:${m.lv>=50?100:m.xp/need(m.lv)*100}%;background:var(--blue)"></i></div><div class="num">${m.lv>=50?'Max level!':(need(m.lv)-m.xp)+' XP to next level'}</div></div></div>
+   <div style="margin-top:14px">${statRow('Health',s.hp,200,'#1f9d57')}${statRow('Attack',s.atk,120,'#ff5a3c')}${statRow('Defence',s.def,120,'#2f6bff')}${statRow('Speed',s.spd,120,'#e9a400')}</div>
+   <div class="moves">${mv}</div>
+   <div class="dbtns"><button class="big" id="dTeam">${inTeam?'Take out of team':'⭐ Put in my team'}</button><button class="soft" id="dBack">Back</button></div>
+   <p class="num" style="margin-top:12px">Caught ${new Date(m.at).toLocaleDateString()}</p>`;
+  $('#dName').textContent=sp.name;$('#detail').hidden=false;
+  $('#dClose').onclick=$('#dBack').onclick=closeDetail;
+  $('#dTeam').onclick=()=>{if(inTeam){S.team=S.team.filter(u=>u!==uid);toast(`${sp.name} left your team.`)}
+    else{if(S.team.length>=3){toast('Your team is full (3). Take one out first.');return}S.team.push(uid);toast(`${sp.name} joined your team! ⭐`)}
+    save();openDetail(uid);if(tab==='mine')renderMine();if(tab==='team')renderTeam()}}
+function openSpecies(id){const sp=SPECIES[id-1],mine=S.caught.filter(m=>m.sp===id),d=$('#dcard');
+  if(mine.length){mine.sort((a,b)=>b.lv-a.lv);openDetail(mine[0].uid);return}
+  const seen=S.seen.includes(id);
+  d.innerHTML=`<button class="close" id="dClose" aria-label="Close">✕</button><div class="dhead"><img alt="" src="${portrait(id,160,true)}"><div style="min-width:0"><div class="num">#${String(id).padStart(3,'0')}</div><h3 id="dName"></h3>${seen?tbadge(sp.type):''}</div></div>
+   <p style="font-weight:800;margin-top:14px">${seen?'You saw this one but it got away. Keep looking!':'Not found yet.'} ${seen?'Try near '+HOME[sp.type]+'.':''}</p>
+   ${sp.tier==='legend'?'<p style="font-weight:800;color:var(--gold)">This is a Legendary monster. It hides in park nests (gold rings on the map).</p>':''}
+   <div class="dbtns"><button class="soft" id="dBack">Back</button></div>`;
+  $('#dName').textContent=seen?sp.name:'???';$('#detail').hidden=false;$('#dClose').onclick=$('#dBack').onclick=closeDetail}
+function closeDetail(){$('#detail').hidden=true}
+$('#detail').addEventListener('click',e=>{if(e.target.id==='detail')closeDetail()});
+
+/* ---------- book ---------- */
+let bookType='All';
+function renderBook(){
+  const caughtSp=new Set(S.caught.map(m=>m.sp));
+  $('#bookSub').textContent=`You've caught ${caughtSp.size} of 300 kinds. Gold ones are Legendary!`;
+  const tr=$('#typeRow');if(!tr.childElementCount){for(const t of['All',...TYPE_NAMES]){const b=document.createElement('button');b.className='chip'+(t==='All'?' on':'');b.textContent=t==='All'?'All':TYPES[t].icon+' '+t;
+    b.onclick=()=>{bookType=t;tr.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));renderBook()};tr.appendChild(b)}}
+  const g=$('#bookGrid');g.innerHTML='';const list=SPECIES.filter(s=>bookType==='All'||s.type===bookType);let i=0;
+  const cells=list.map(sp=>{const c=document.createElement('button');c.className='card';const got=caughtSp.has(sp.id),seen=S.seen.includes(sp.id);
+    if(sp.tier==='legend')c.style.boxShadow='0 0 0 2px #e9a400, 0 3px 0 rgba(28,34,69,.1)';
+    c.innerHTML=`<img alt="" width="64" height="64"><div class="num">#${String(sp.id).padStart(3,'0')}</div><div class="nm"></div>`;
+    c.querySelector('.nm').textContent=got||seen?sp.name:'???';c.onclick=()=>openSpecies(sp.id);g.appendChild(c);return[c.querySelector('img'),sp.id,!got]});
+  const gen=++bookGen;
+  (function step(){if(gen!==bookGen)return;const end=Math.min(cells.length,i+24);for(;i<end;i++){const[img,id,sil]=cells[i];img.src=portrait(id,72,sil)}if(i<cells.length)requestAnimationFrame(step)})()}
+let bookGen=0;
+
+/* ---------- team ---------- */
+function renderTeam(){
+  const box=$('#teamSlots');box.innerHTML='';S.team=S.team.filter(u=>byUid(u));
+  for(let i=0;i<3;i++){const uid=S.team[i],m=uid&&byUid(uid),el=document.createElement('button');el.className='slot'+(m?' full':'');
+    if(m){const sp=SPECIES[m.sp-1];el.innerHTML=`<img alt="" src="${portrait(m.sp,96)}"><div class="nm"></div><div class="lv">Lv ${m.lv}</div>`;el.querySelector('.nm').textContent=sp.name;el.onclick=()=>openDetail(uid)}
+    else{el.textContent='Empty spot';el.onclick=()=>showTab('mine')}
+    box.appendChild(el)}
+  $('#battleBtn').disabled=!S.team.length;
+  $('#teamStats').textContent=`Battles won: ${S.wins} of ${S.battles}`}
+$('#battleBtn').addEventListener('click',startBattle);
+
+/* ---------- catching ---------- */
+const cc=$('#cCanvas'),cx2=cc.getContext('2d');let C=null;
+function sizeCanvas(c){const r=c.getBoundingClientRect();c.width=Math.max(1,r.width*dpr);c.height=Math.max(1,r.height*dpr)}
+function openCatch(s){
+  const sp=SPECIES[s.sp-1];if(!S.seen.includes(sp.id)){S.seen.push(sp.id);save()}
+  C={s,sp,state:'aim',t0:performance.now(),tries:0,anim:0,ring:1,msg:'',burst:[]};walkTarget=null;dpadDir={x:0,y:0};
+  const ov=$('#catch');ov.className='overlay'+(s.ter==='water'?' water':s.ter==='town'?' town':'');ov.hidden=false;
+  $('#cName').textContent=sp.name;$('#cInfo').innerHTML=`Lv ${s.lv} · ${TIER_LABEL[sp.tier]} · ${TYPES[sp.type].icon} ${sp.type}`;
+  setCatchMsg(sp.tier==='legend'?'Wow, a Legendary monster!':`A wild ${sp.name}!`);catchButtons('aim');updateTries();
+  requestAnimationFrame(()=>sizeCanvas(cc))}
+function updateTries(){$('#cTries').textContent=`Throws ${C.tries}/5`}
+function setCatchMsg(m){$('#cMsg').textContent=m}
+function catchButtons(state){const b=$('#cBtns');b.innerHTML='';
+  if(state==='aim'){b.innerHTML='<button class="big" id="throwBtn">Throw Catch Orb</button><button class="soft" id="leaveBtn">Leave it</button>';
+    $('#throwBtn').onclick=throwOrb;$('#leaveBtn').onclick=closeCatch}
+  else if(state==='done'){b.innerHTML='<button class="big" id="okBtn">Back to the map</button>'+(C.newM?'<button class="soft" id="seeBtn">See it</button>':'');
+    $('#okBtn').onclick=closeCatch;if(C.newM)$('#seeBtn').onclick=()=>{const u=C.newM.uid;closeCatch();openDetail(u)}}}
+function closeCatch(){$('#catch').hidden=true;C=null;updateCounts();if(tab!=='map')showTab(tab)}
+function throwOrb(){if(!C||C.state!=='aim')return;
+  const r=C.ring;C.quality=r<.45?2:r<.7?1:0;C.state='throw';C.anim=performance.now();catchButtons('none');
+  setCatchMsg(['Good throw!','Nice throw!','Amazing throw!'][C.quality]);C.tries++;updateTries()}
+function resolveCatch(){
+  const base={common:.75,uncommon:.56,rare:.4,legend:.22}[C.sp.tier];
+  const chance=Math.min(.96,base*(1+[0,.3,.65][C.quality])-C.s.lv*.004+C.tries*.03);
+  if(Math.random()<chance){
+    C.state='caught';caughtSet.add(C.s.key);const isNew=!S.caught.some(m=>m.sp===C.sp.id);const{m,toTeam}=addMonster(C.sp.id,C.s.lv);C.newM=m;
+    setCatchMsg(`You caught ${C.sp.name}!${isNew?' New in your Book!':''}`);if(toTeam)setTimeout(()=>toast(`${C?C.sp.name:'It'} joined your team! ⭐`),600);
+    C.burst=Array.from({length:26},()=>({a:Math.random()*7,v:120+Math.random()*180,c:['#ffd65a','#ff5a3c','#2f6bff','#1f9d57','#b493e0'][Math.floor(Math.random()*5)]}));C.anim=performance.now();catchButtons('done')}
+  else if(C.tries>=5&&Math.random()<.6){C.state='ran';C.anim=performance.now();caughtSet.add(C.s.key);save();setCatchMsg(`${C.sp.name} ran away! Find another one.`);catchButtons('done')}
+  else{C.state='aim';C.anim=performance.now();C.popped=performance.now();setCatchMsg(['Oh no, it broke free!','So close! Try again!','Argh! Almost had it!'][Math.floor(Math.random()*3)]);catchButtons('aim')}}
+function drawOrb(c,x,y,r,rot){c.save();c.translate(x,y);c.rotate(rot||0);
+  const g=c.createRadialGradient(-r*.35,-r*.35,r*.1,0,0,r);g.addColorStop(0,'#bff6ff');g.addColorStop(.45,'#29c6e0');g.addColorStop(1,'#1a4fb5');
+  c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,7);c.fill();c.lineWidth=Math.max(2,r*.12);c.strokeStyle='#0f2a66';c.stroke();
+  c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=Math.max(1.5,r*.08);c.beginPath();c.ellipse(0,0,r,r*.35,0,0,7);c.stroke();
+  c.fillStyle='#ffe14a';c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?r*.18:r*.42;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}c.closePath();c.fill();c.lineWidth=Math.max(1,r*.05);c.strokeStyle='#8a5a00';c.stroke();c.restore()}
+function drawCatch(now){
+  const c=cx2,w=cc.width/dpr,h=cc.height/dpr;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  const mx=w/2,my=h*.48,size=Math.min(w*.8,h*.75,340),t=now/1000;
+  const since=(now-C.anim)/1000;
+  if(C.state==='aim'){
+    let ox=0;if(C.popped&&now-C.popped<500)ox=Math.sin((now-C.popped)/25)*8;
+    drawMonster(c,C.sp,mx+ox,my,size,t);
+    const ph=((now-C.t0)/1700)%1;C.ring=1-ph*.72;const rr=size*.5*C.ring;
+    c.lineWidth=6;c.strokeStyle=C.ring<.45?'#1f9d57':C.ring<.7?'#e9a400':'#ffffff';c.beginPath();c.arc(mx,my+size*.05,rr,0,7);c.stroke();
+    c.lineWidth=2;c.strokeStyle='rgba(255,255,255,.7)';c.beginPath();c.arc(mx,my+size*.05,size*.5,0,7);c.stroke();
+    drawOrb(c,mx,h-36,26,0);
+    c.font='800 13px Nunito, system-ui';c.textAlign='center';c.fillStyle='rgba(28,34,69,.75)';c.fillText('Throw when the ring is small and green!',mx,h-6)}
+  else if(C.state==='throw'){
+    const p=Math.min(1,since/.55);drawMonster(c,C.sp,mx,my,size*(p>.85?1-(p-.85)*6:1),t);
+    const x=mx,y=(h-36)+(my-(h-36))*p-Math.sin(p*Math.PI)*h*.25;drawOrb(c,x,y,26-p*6,p*12);
+    if(p>=1){C.state='wobble';C.anim=now}}
+  else if(C.state==='wobble'){
+    const gy=my+size*.25,wob=Math.sin(since*Math.PI*2)*.35*(since<2.1?1:0);
+    c.fillStyle='rgba(20,30,50,.2)';c.beginPath();c.ellipse(mx,gy+20,22,6,0,0,7);c.fill();drawOrb(c,mx,gy,20,wob);
+    if(since>2.2)resolveCatch()}
+  else if(C.state==='caught'){
+    const gy=my+size*.25;drawOrb(c,mx,gy,20,0);
+    for(const b of C.burst){const d=b.v*Math.min(since,1.2);c.fillStyle=b.c;c.globalAlpha=Math.max(0,1-since/1.6);c.beginPath();c.arc(mx+Math.cos(b.a)*d,gy+Math.sin(b.a)*d-since*30,5,0,7);c.fill()}c.globalAlpha=1;
+    if(since>1){drawMonster(c,C.sp,mx,my-size*.05,size*.6*Math.min(1,(since-1)*3),t)}}
+  else if(C.state==='ran'){const p=Math.min(1,since/.8);c.globalAlpha=1-p;drawMonster(c,C.sp,mx+p*w*.6,my-p*40,size,t);c.globalAlpha=1}}
+
+/* ---------- battles ---------- */
+const bc=$('#bCanvas'),bx2=bc.getContext('2d');let B=null;
+const TRAINERS=['Rival Rex','Coach Mo','Captain Pip','Ziggy','Luna Star','Big Bo','Professor Fizz','Max the Bold'];
+function startBattle(){
+  const team=S.team.map(byUid).filter(Boolean);if(!team.length){toast('Put a monster in your team first!');return}
+  const avg=Math.round(team.reduce((a,m)=>a+m.lv,0)/team.length);const r=Math.random;
+  const pool=SPECIES.filter(s=>s.tier!=='legend');
+  const foe=Array.from({length:3},()=>{const sp=pool[Math.floor(r()*pool.length)];const lv=Math.max(2,Math.min(50,avg-2+Math.floor(r()*3)));const m={sp:sp.id,lv};m.curHp=stats(m).hp;return m});
+  const me=team.map(m=>({ref:m,sp:m.sp,lv:m.lv,curHp:stats(m).hp}));
+  B={me,foe,mi:0,fi:0,trainer:TRAINERS[Math.floor(r()*TRAINERS.length)],anims:{},busy:true,over:false};
+  $('#battle').hidden=false;requestAnimationFrame(()=>sizeCanvas(bc));updateHud();setMoves(false);
+  (async()=>{await say(`${B.trainer} wants to battle!`,1100);await say(`${B.trainer} sends out ${nm(B.foe[0])}!`,900);await say(`Go, ${nm(B.me[0])}!`,800);B.busy=false;askMove()})()}
+const nm=m=>SPECIES[m.sp-1].name;
+function say(t,ms){$('#bMsg').textContent=t;return wait(ms||800)}
+function hpBox(el,m,label){const s=stats(m),p=m.curHp/s.hp,col=p>.5?'#1f9d57':p>.2?'#e9a400':'#e23b2e';
+  el.innerHTML=`<b></b><div class="bar"><i style="width:${p*100}%;background:${col}"></i></div><small>${label} · Lv ${m.lv} · ${m.curHp}/${s.hp} HP</small>`;el.querySelector('b').textContent=nm(m)}
+function updateHud(){hpBox($('#foeHp'),B.foe[B.fi],B.trainer);hpBox($('#meHp'),B.me[B.mi],'You')}
+function askMove(){$('#bMsg').textContent=`What will ${nm(B.me[B.mi])} do?`;setMoves(true)}
+function setMoves(on){const box=$('#bMoves');box.innerHTML='';if(!B)return;const m=B.me[B.mi],foeT=SPECIES[B.foe[B.fi].sp-1].type;
+  movesOf(m).forEach((mv,i)=>{const b=document.createElement('button');b.className='mv';const locked=mv.unlock&&m.lv<mv.unlock;
+    const e=eff(mv.type,foeT);b.innerHTML=`${mv.name}<small>${locked?'Unlocks at Lv '+mv.unlock:(mv.type==='Normal'?'Normal':TYPES[mv.type].icon+' '+mv.type)+(locked?'':e>1?' · super strong!':e<1?' · weak':'')}</small>`;
+    b.disabled=!on||locked;b.onclick=()=>turn(i);box.appendChild(b)});
+  const run=document.createElement('button');run.className='mv run';run.innerHTML='Run away<small>Leave the battle</small>';run.disabled=!on;run.onclick=endBattle;box.appendChild(run)}
+function anim(side,type){B.anims[side]={type,t:performance.now()}}
+function aiMove(foe,me){const mvs=movesOf(foe).filter(m=>!(m.unlock&&foe.lv<m.unlock)),t=SPECIES[me.sp-1].type;mvs.sort((a,b)=>b.pow*eff(b.type,t)-a.pow*eff(a.type,t));return Math.random()<.7?mvs[0]:mvs[Math.floor(Math.random()*mvs.length)]}
+async function attack(a,d,mv,side){
+  const other=side==='me'?'foe':'me';await say(`${side==='me'?'':B.trainer+"'s "}${nm(a)} used ${mv.name}!`,500);anim(side,'lunge');await wait(320);
+  if(Math.random()>mv.acc){await say('It missed!',750);return}
+  const sa=stats(a),sd=stats(d),e=eff(mv.type,SPECIES[d.sp-1].type);
+  let dmg=((2*a.lv/5+2)*mv.pow*sa.atk/sd.def)/50+2;if(mv.type===SPECIES[a.sp-1].type)dmg*=1.3;dmg=Math.max(1,Math.floor(dmg*e*(.85+Math.random()*.15)));
+  d.curHp=Math.max(0,d.curHp-dmg);anim(other,'hit');updateHud();await wait(500);
+  if(e>1)await say('Super strong hit!',750);else if(e<1)await say("It wasn't very strong…",750)}
+async function turn(i){if(!B||B.busy)return;B.busy=true;setMoves(false);
+  const me=B.me[B.mi],foe=B.foe[B.fi],myMv=movesOf(me)[i],foeMv=aiMove(foe,me);
+  const meFirst=stats(me).spd>=stats(foe).spd;
+  const order=meFirst?[[me,foe,myMv,'me'],[foe,me,foeMv,'foe']]:[[foe,me,foeMv,'foe'],[me,foe,myMv,'me']];
+  for(const[a,d,mv,side]of order){await attack(a,d,mv,side);if(d.curHp<=0){await faint(side==='me'?'foe':'me');break}}
+  if(!B||B.over)return;B.busy=false;askMove()}
+async function faint(side){
+  const m=side==='me'?B.me[B.mi]:B.foe[B.fi];anim(side,'faint');await say(`${side==='me'?'':B.trainer+"'s "}${nm(m)} fainted!`,1000);
+  if(side==='foe'){B.fi++;if(B.fi>=B.foe.length){await win();return}B.anims.foe=null;updateHud();await say(`${B.trainer} sends out ${nm(B.foe[B.fi])}!`,900)}
+  else{B.mi++;if(B.mi>=B.me.length){await lose();return}B.anims.me=null;updateHud();await say(`Go, ${nm(B.me[B.mi])}!`,800)}}
+async function win(){B.over=true;S.wins++;S.battles++;await say(`You beat ${B.trainer}! 🎉`,1300);
+  const gain=12+B.foe.reduce((a,f)=>a+f.lv,0)*3;
+  for(const x of B.me){const m=x.ref;if(m.lv>=50)continue;m.xp+=gain;let up=false;while(m.lv<50&&m.xp>=need(m.lv)){m.xp-=need(m.lv);m.lv++;up=true}
+    await say(up?`${nm(m)} grew to level ${m.lv}!`:`${nm(m)} got ${gain} XP.`,up?1100:700)}
+  save();finishButtons()}
+async function lose(){B.over=true;S.battles++;save();await say(`${B.trainer} won this time. Your monsters had a rest and feel better now!`,1600);finishButtons()}
+function finishButtons(){const box=$('#bMoves');box.innerHTML='';const a=document.createElement('button');a.className='big';a.textContent='Battle again';a.onclick=()=>{endBattle();startBattle()};
+  const b=document.createElement('button');b.className='soft';b.textContent='Done';b.onclick=endBattle;box.append(a,b)}
+function endBattle(){$('#battle').hidden=true;B=null;renderTeam()}
+function drawBattle(now){
+  const c=bx2,w=bc.width/dpr,h=bc.height/dpr;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);const t=now/1000,sz=Math.min(w*.5,h*.62,260);
+  const spots={foe:[w*.7,h*.36,sz*.85],me:[w*.3,h*.68,sz]};
+  for(const side of['foe','me']){const[x,y,s]=spots[side];c.fillStyle='rgba(60,110,40,.35)';c.beginPath();c.ellipse(x,y+s*.36,s*.48,s*.12,0,0,7);c.fill();
+    const m=side==='me'?B.me[B.mi]:B.foe[B.fi];if(!m)continue;
+    let dx=0,dy=0,alpha=1;const a=B.anims[side];
+    if(a){const p=(now-a.t)/1000;
+      if(a.type==='lunge'&&p<.35){const k=Math.sin(p/.35*Math.PI)*36;dx=side==='me'?k:-k;dy=side==='me'?-k*.5:k*.5}
+      if(a.type==='hit'&&p<.5){dx=Math.sin(p*60)*7*(1-p*2);alpha=Math.floor(p*14)%2?.35:1}
+      if(a.type==='faint'){dy=Math.min(1,p/.6)*s*.4;alpha=Math.max(0,1-p/.6)}}
+    c.globalAlpha=alpha;drawMonster(c,SPECIES[m.sp-1],x+dx,y+dy,s,t,side==='me');c.globalAlpha=1}}
+
+/* ---------- starter ---------- */
+function showStarter(){const ids=[POOL.common.Fire[0].id,POOL.common.Water[0].id,POOL.common.Leaf[0].id];const box=$('#starterBtns');box.innerHTML='';
+  for(const id of ids){const sp=SPECIES[id-1],b=document.createElement('button');b.innerHTML=`<img alt="" src="${portrait(id,140)}"><span class="nm" style="font:800 18px/1 var(--display)"></span>${tbadge(sp.type)}`;
+    b.querySelector('.nm').textContent=sp.name;b.onclick=()=>{addMonster(id,5);S.started=true;save();$('#starter').hidden=true;updateCounts();toast(`${sp.name} is your buddy! Now find more monsters.`)};box.appendChild(b)}
+  $('#starter').hidden=false}
+
+/* ---------- main loop ---------- */
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T=now/1000;
+  if(!C&&!B)update(dt);
+  if(tab==='map'&&!C&&!B)drawMap();
+  if(C)drawCatch(now);if(B)drawBattle(now);
+  requestAnimationFrame(frame)}
+resize();setMode('walk');updateCounts();
+if(!S.started){if(S.caught.length){S.started=true;save()}else showStarter()}
+requestAnimationFrame(frame);
+</script>
+
+</body></html>
