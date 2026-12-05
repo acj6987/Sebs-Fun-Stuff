@@ -86,10 +86,18 @@ service cloud.firestore {
     // The alarm. Anyone can set it off; only Seb can stop it.
     match /alarm/{id} {
       allow read: if isMember();
+      // Seb can do anything to the alarm. Everyone else can only START a new
+      // alarm (time = right now), never stop it or make it look old.
       allow write: if id == 'current'
         && request.resource.data.keys().hasOnly(['at', 'kind', 'username', 'stopped', 'stoppedAt'])
         && request.resource.data.kind in ['real', 'practice', 'test']
-        && (request.resource.data.stopped == false || isSeb());
+        && (isSeb() || (
+          request.resource.data.stopped == false
+          && !('stoppedAt' in request.resource.data)
+          && request.resource.data.at is int
+          && request.resource.data.at > request.time.toMillis() - 60000
+          && request.resource.data.at < request.time.toMillis() + 60000
+        ));
     }
   }
 }
