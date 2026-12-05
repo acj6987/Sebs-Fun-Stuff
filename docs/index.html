@@ -255,7 +255,7 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
     </form>
 
     <div class="gate-msg" id="gate-msg" role="status">Loading&hellip;</div>
-    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 6</div>
+    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 7</div>
 
     <div class="scan" id="scan" hidden>
       <div class="scan-frame" id="scan-frame">
@@ -739,6 +739,13 @@ function startSite() {
   unsubs.push(onSnapshot(collection(db, "users"), (snap) => {
     users = {}; snap.docs.forEach((d) => { users[d.id] = d.data(); });
     if (A) renderLogins();
+    // Logins Claude already made for the team: switch them on the first time a boss logs in.
+    if (A && !readyDone) {
+      readyDone = true;
+      Object.entries(READY_LOGINS).forEach(([uid, [username, name]]) => {
+        if (!users[uid]) setDoc(doc(db, "users", uid), { username, name, disabled: false, createdAt: Date.now() }).catch(() => {});
+      });
+    }
   }, () => {}));
 
   // Team
@@ -753,6 +760,15 @@ function startSite() {
   // Intruder log
   if (A) unsubs.push(onSnapshot(query(collection(db, "attempts"), orderBy("at", "desc"), limit(50)), renderIntruders, () => {}));
 }
+
+const READY_LOGINS = {
+  "wK86MjAyvKOkX1ZwyzpzhjpuRX82": ["josh", "Josh Clark"],
+  "cdu87UNW5TQZ7kaL260ZGbBSxXz1": ["joe", "Joe Kuma"],
+  "LgsYJwsElqZh0kg5nB6KOqgupYS2": ["karen", "Karen"],
+  "WY291iBkdyWk2AOYDecMxkAPIiZ2": ["samson", "Samson"],
+  "XY5hor7um6gzh1TTILYylFP1scE2": ["andreas", "Andreas Carly Carpu"]
+};
+let readyDone = false;
 
 /* ---------------- Team ---------------- */
 for (let i = 10; i >= 1; i--) { const o = new Option("Level " + i, String(i)); if (i === 3) o.selected = true; $("add-level").append(o); }
