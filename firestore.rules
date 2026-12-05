@@ -110,6 +110,22 @@ service cloud.firestore {
       );
     }
 
+    // Secret code game. Seb starts a game with a scrambled (hashed) code word.
+    // Anyone on the team can win, but only by sending the right word.
+    match /game/{id} {
+      allow read: if isMember();
+      allow write: if isSeb() && id == 'current';
+      allow update: if isTokenGiver() && id == 'current'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid']);
+      allow update: if isMember() && id == 'current'
+        && resource.data.get('winner', '') == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['winner', 'winnerName', 'guess', 'wonAt'])
+        && request.resource.data.winner == uname()
+        && request.resource.data.guess is string
+        && request.resource.data.guess.size() <= 40
+        && hashing.sha256(request.resource.data.guess).toHexString().lower() == resource.data.hash;
+    }
+
     // The alarm. Anyone can set it off; only Seb can stop it.
     match /alarm/{id} {
       allow read: if isMember();

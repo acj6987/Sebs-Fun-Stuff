@@ -162,6 +162,13 @@ form.add { display: grid; grid-template-columns: 1.2fr 2fr 110px auto; gap: 8px;
 .msg .meta { font-family: var(--mono); font-size: .7rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .msg .meta b { color: var(--ink); font-weight: 600; }
 .msg .text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg .say { border: 0; background: none; cursor: pointer; font-size: .85rem; padding: 0; }
+.readaloud { display: flex; align-items: center; gap: 6px; font-size: .9rem; cursor: pointer; }
+.game { display: grid; gap: 10px; }
+.game-hint { font-size: 1.1rem; }
+.game-win { font-family: var(--mono); font-weight: 600; color: #a87a00; }
+.game form { display: flex; flex-wrap: wrap; gap: 8px; }
+.game input { flex: 1 1 160px; }
 .msg .del { border: 0; background: none; color: var(--stamp); cursor: pointer; font-size: .75rem; padding: 0; margin-left: auto; }
 .empty { color: var(--muted); text-align: center; margin: auto; padding: 20px; font-size: .95rem; }
 form.send { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
@@ -262,7 +269,7 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
     </form>
 
     <div class="gate-msg" id="gate-msg" role="status">Loading&hellip;</div>
-    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 8</div>
+    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 9</div>
 
     <div class="scan" id="scan" hidden>
       <div class="scan-frame" id="scan-frame">
@@ -331,6 +338,29 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
     </div>
   </section>
 
+  <section aria-labelledby="game-h">
+    <div class="sec-head"><h2 id="game-h">🔐 Secret Code Game</h2><span class="hint">Guess Seb's secret code word to win tokens!</span></div>
+    <div class="box game">
+      <div class="game-hint" id="game-hint">No game right now. Wait for Seb to start one.</div>
+      <div class="game-win" id="game-win"></div>
+      <form id="guess-form" hidden>
+        <input id="guess-in" placeholder="Your guess" maxlength="40" autocomplete="off" aria-label="Your guess">
+        <button class="btn solid" type="submit">Guess</button>
+      </form>
+      <div class="status" id="guess-msg"></div>
+      <div id="prize-box" hidden style="display:flex; flex-wrap:wrap; gap:8px; align-items:center">
+        <span>Give the prize to:</span><select id="prize-who" aria-label="Who gets the prize"></select>
+        <button class="btn solid" type="button" id="prize-give">Give prize</button>
+      </div>
+      <form id="game-set" hidden>
+        <input id="game-word" placeholder="Secret word (only you see it)" maxlength="40" autocomplete="off" aria-label="Secret word">
+        <input id="game-clue" placeholder="Clue for everyone" maxlength="120" aria-label="Clue">
+        <input id="game-prize" type="number" min="1" max="49" value="10" style="flex:0 0 80px" aria-label="Prize tokens">
+        <button class="btn solid" type="submit">Start new game</button>
+      </form>
+    </div>
+  </section>
+
   <section aria-labelledby="calls-h" style="display:grid; gap:14px">
     <h2 id="calls-h">Calls</h2>
     <div class="box dark">
@@ -358,7 +388,7 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
   </section>
 
   <section aria-labelledby="radio-h" style="display:grid; gap:14px">
-    <div class="sec-head" style="margin:0"><h2 id="radio-h">Messages</h2><span class="status" id="status"></span></div>
+    <div class="sec-head" style="margin:0"><h2 id="radio-h">Messages</h2><label class="readaloud"><input type="checkbox" id="readaloud"> 🔊 Read new messages out loud</label><span class="status" id="status"></span></div>
     <div class="chats">
       <div class="box secret chat" id="boss-chat" hidden>
         <div class="box-head"><h3>Freddie &amp; Seb</h3><span class="freq">PRIVATE</span></div>
@@ -769,7 +799,7 @@ function startSite() {
 
   // Team
   unsubs.push(onSnapshot(query(collection(db, "members"), orderBy("order", "asc")), (snap) => {
-    members = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRoster();
+    members = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRoster(); renderGame();
   }, () => { $("roster-hint").textContent = "The team list could not load."; }));
 
   // Token givers (picked by Seb)
@@ -777,6 +807,12 @@ function startSite() {
   unsubs.push(onSnapshot(doc(db, "settings", "tokens"), (d) => {
     givers = (d.exists() && Array.isArray(d.data().givers)) ? d.data().givers : [];
     renderRoster(); fillGivers();
+  }, () => {}));
+
+  // Secret code game
+  unsubs.push(onSnapshot(doc(db, "game", "current"), (d) => {
+    const before = game; game = d.exists() ? d.data() : null; renderGame();
+    if (before && game && game.winner && !before.winner && game.winner !== me.username) say("Code cracked! " + (game.winnerName || game.winner) + " wins!");
   }, () => {}));
 
   // Chats
@@ -821,6 +857,60 @@ $("givers-save").addEventListener("click", async () => {
   const list = [...new Set([$("giver1").value, $("giver2").value].filter(Boolean))];
   try { await setDoc(doc(db, "settings", "tokens"), { givers: list }); $("givers-msg").textContent = list.length ? "Saved! " + list.join(" and ") + " can give tokens." : "Saved. Only you can give tokens."; }
   catch (e) { $("givers-msg").textContent = "Couldn't save. Have the new Firebase rules been published?"; }
+});
+
+try { $("readaloud").checked = local.get("readaloud") === "1"; } catch (e) {}
+$("readaloud").addEventListener("change", () => { local.set("readaloud", $("readaloud").checked ? "1" : "0"); if ($("readaloud").checked) say("I will read new messages out loud."); });
+
+/* ---------------- Secret code game ---------------- */
+let game = null;
+const normWord = (w) => (w || "").trim().toLowerCase();
+async function sha(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function renderGame() {
+  if (!me) return;
+  $("game-set").hidden = !me.isSeb;
+  const g = game, live = g && g.hash && !g.winner;
+  $("game-hint").textContent = g && g.hash ? "Clue: " + (g.clue || "(no clue)") + "  ·  Prize: 🪙 " + (g.prize || 0) + " tokens" : "No game right now. Wait for Seb to start one.";
+  $("game-win").textContent = g && g.winner ? "🏆 " + (g.winnerName || g.winner) + " guessed it! The code was \"" + g.guess + "\"." : "";
+  $("guess-form").hidden = !live || me.isSeb;
+  const showPrize = g && g.winner && !g.paid && canGive();
+  $("prize-box").hidden = !showPrize;
+  if (showPrize) {
+    const sel = $("prize-who"), keep = sel.value;
+    sel.replaceChildren(...members.map((m) => new Option(m.name, m.id)));
+    const guessName = (g.winnerName || g.winner || "").toLowerCase();
+    const match = members.find((m) => (m.name || "").toLowerCase().startsWith(guessName) || guessName.startsWith((m.name || "").toLowerCase().split(" ")[0]));
+    sel.value = keep && members.some((m) => m.id === keep) ? keep : (match ? match.id : (members[0] && members[0].id) || "");
+  }
+}
+$("game-set").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const w = normWord($("game-word").value), prize = Math.max(1, Math.min(49, Math.round(Number($("game-prize").value) || 10)));
+  if (!w) { flash("Type a secret word first."); return; }
+  try {
+    await setDoc(doc(db, "game", "current"), { hash: await sha(w), clue: $("game-clue").value.trim(), prize, setAt: Date.now() });
+    $("game-word").value = ""; $("game-clue").value = ""; flash("New game started!");
+  } catch (err) { flash("Couldn't start the game. Have the new Firebase rules been published?"); }
+});
+$("guess-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const w = normWord($("guess-in").value), msg = (t) => { $("guess-msg").textContent = t; };
+  if (!w || !game) return;
+  $("guess-in").value = "";
+  if ((await sha(w)) !== game.hash) { msg("❌ \"" + w + "\" is wrong. Try again!"); return; }
+  try {
+    await updateDoc(doc(db, "game", "current"), { winner: me.username, winnerName: me.name, guess: w, wonAt: Date.now() });
+    msg("🎉 YOU GOT IT! Seb will give you your tokens."); say("Code cracked! " + me.name + " wins!");
+  } catch (err) { msg("Someone else got it first!"); }
+});
+$("prize-give").addEventListener("click", async () => {
+  const m = members.find((x) => x.id === $("prize-who").value);
+  if (!m || !game) return;
+  await giveTokens(m, Number(game.prize) || 0);
+  try { await updateDoc(doc(db, "game", "current"), { paid: true }); } catch (e) {}
 });
 
 /* ---------------- Team ---------------- */
@@ -926,8 +1016,17 @@ function listenChat(coll, boxId) {
         x.onclick = () => deleteDoc(doc(db, coll, d.id)).catch(() => flash("Could not delete."));
         meta.append(x);
       }
+      const sp = el("button", "say", "🔊"); sp.type = "button"; sp.title = "Read out loud"; sp.setAttribute("aria-label", "Read this message out loud");
+      sp.onclick = () => say(nameOf(m.uid, m.username) + " says: " + (m.text || ""));
+      meta.insertBefore(sp, meta.children[1]);
       row.append(meta, el("div", "text", m.text || "")); box.append(row);
     });
+    if (box.dataset.loaded && $("readaloud").checked) {
+      snap.docChanges().forEach((ch) => {
+        const m = ch.doc.data();
+        if (ch.type === "added" && m.uid !== me.uid) say(nameOf(m.uid, m.username) + " says: " + (m.text || ""));
+      });
+    }
     if (atBottom || !box.dataset.loaded) box.scrollTop = box.scrollHeight;
     box.dataset.loaded = "1";
   }, () => { $(boxId).replaceChildren(el("div", "empty", "Messages could not load.")); }));
