@@ -87,6 +87,9 @@ input, select { font: 1rem var(--body); color: var(--ink); background: var(--pan
 .mc-role { font-size: .95rem; margin-top: 4px; }
 .mc-user { font-family: "IBM Plex Mono", monospace; font-size: .7rem; color: #646b55; margin-top: 6px; }
 .mc-qr img { width: 110px; height: 110px; image-rendering: pixelated; display: block; }
+.card-modal { place-items: start center; }
+.cards-sheet { display: grid; gap: 14px; width: 100%; justify-items: center; }
+.mc-pin { font-family: "IBM Plex Mono", monospace; font-size: .8rem; color: #b8321f; font-weight: 600; margin-top: 4px; }
 .mc-foot { font-family: "IBM Plex Mono", monospace; font-size: .58rem; color: #646b55; letter-spacing: .04em; }
 @media print {
   body > *:not(#card-modal) { display: none !important; }
@@ -94,6 +97,8 @@ input, select { font: 1rem var(--body); color: var(--ink); background: var(--pan
   .no-print { display: none !important; }
   .member-card { width: 85.6mm; height: 54mm; max-width: none; aspect-ratio: auto; }
   .mc-qr img { width: 30mm; height: 30mm; }
+  .cards-sheet { display: flex; flex-wrap: wrap; gap: 4mm; }
+  .member-card { break-inside: avoid; }
 }
 .linkish { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: .9rem; }
 
@@ -212,21 +217,10 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
 <!-- Member card (made by Seb or Freddie) -->
 <div class="card-modal" id="card-modal" hidden>
   <div class="card-modal-box">
-    <div class="member-card" id="member-card">
-      <div class="mc-top"><span class="mc-club">CODE CODE</span><span class="mc-kind">MEMBER CARD</span></div>
-      <div class="mc-body">
-        <div class="mc-text">
-          <div class="mc-name" id="mc-name"></div>
-          <div class="mc-role" id="mc-role"></div>
-          <div class="mc-user" id="mc-user"></div>
-        </div>
-        <div class="mc-qr" id="mc-qr"></div>
-      </div>
-      <div class="mc-foot">Scan to enter. If found, return to Seb. Do not copy.</div>
-    </div>
-    <div class="hint no-print">This card logs in as this person. Keep it safe. If it gets lost, press <b>Turn off</b> next to their login.</div>
+    <div class="cards-sheet" id="cards-sheet"></div>
+    <div class="hint no-print" id="card-hint">This card logs in as this person. Keep it safe. If it gets lost, press <b>Turn off</b> next to their login.</div>
     <div class="scanner-btns no-print">
-      <button class="btn solid" id="card-print" type="button">Print card</button>
+      <button class="btn solid" id="card-print" type="button">Print</button>
       <button class="btn" id="card-close" type="button">Close</button>
     </div>
   </div>
@@ -261,7 +255,7 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
     </form>
 
     <div class="gate-msg" id="gate-msg" role="status">Loading&hellip;</div>
-    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 5</div>
+    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 6</div>
 
     <div class="scan" id="scan" hidden>
       <div class="scan-frame" id="scan-frame">
@@ -381,6 +375,11 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
       <button class="btn solid" type="submit">Make login</button>
     </form>
     <div class="status" id="nl-msg" style="margin-top:8px"></div>
+    <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+      <button class="btn solid" type="button" id="team-logins">Make a code for everyone on the team</button>
+      <span class="hint">Gives each friend their own username and secret 6-number code, and makes a member card for each one to print.</span>
+    </div>
+    <div class="status" id="team-msg" style="margin-top:8px"></div>
   </section>
 
   <section aria-labelledby="intr-h" id="intr-sec" hidden>
@@ -629,18 +628,28 @@ $("card-photo").addEventListener("change", async (e) => {
 });
 
 /* ---------------- Member card maker ---------------- */
-function showCard(username, pin, name, role) {
-  $("mc-name").textContent = name || username;
-  $("mc-role").textContent = role || "Member";
-  $("mc-user").textContent = "@" + username;
-  const box = $("mc-qr"); box.replaceChildren();
+function buildCard(username, pin, name, role, showPin) {
+  const c = el("div", "member-card"), top = el("div", "mc-top"), body = el("div", "mc-body"), txt = el("div", "mc-text"), qrBox = el("div", "mc-qr");
+  top.append(el("span", "mc-club", "CODE CODE"), el("span", "mc-kind", "MEMBER CARD"));
+  txt.append(el("div", "mc-name", name || username), el("div", "mc-role", role || "Member"), el("div", "mc-user", "Username: " + username));
+  if (showPin) txt.append(el("div", "mc-pin", "Code: " + pin));
   if (window.qrcode) {
     const qr = window.qrcode(0, "M"); qr.addData(CARD_PREFIX + username + "|" + pin); qr.make();
-    const im = document.createElement("img"); im.src = qr.createDataURL(6, 2); im.alt = "Card code"; box.append(im);
-  } else box.append(el("div", "hint", "QR maker didn't load"));
+    const im = document.createElement("img"); im.src = qr.createDataURL(6, 2); im.alt = "Card code"; qrBox.append(im);
+  } else qrBox.append(el("div", "hint", "QR maker didn't load"));
+  body.append(txt, qrBox);
+  c.append(top, body, el("div", "mc-foot", "Scan to enter. If found, return to Seb. Do not copy."));
+  return c;
+}
+function showCards(list, hint) {
+  $("cards-sheet").replaceChildren(...list.map((x) => buildCard(x.username, x.pin, x.name, x.role, list.length > 1)));
+  if (hint) $("card-hint").textContent = hint;
   $("card-modal").hidden = false;
 }
-$("card-close").addEventListener("click", () => { $("card-modal").hidden = true; $("mc-qr").replaceChildren(); });
+function showCard(username, pin, name, role) {
+  showCards([{ username, pin, name, role }], "This card logs in as this person. Keep it safe. If it gets lost, press Turn off next to their login.");
+}
+$("card-close").addEventListener("click", () => { $("card-modal").hidden = true; $("cards-sheet").replaceChildren(); });
 $("card-print").addEventListener("click", () => window.print());
 
 $("login-user").addEventListener("input", () => { if (practiceTimer) { clearTimeout(practiceTimer); practiceTimer = null; } });
@@ -892,6 +901,31 @@ $("newlogin-form").addEventListener("submit", async (e) => {
     msg(err.code === "auth/email-already-in-use" ? "That username is already taken. Pick another one." :
       err.code === "auth/weak-password" ? "Pick a longer password." : "Couldn't make the login (" + (err.code || "error") + ").");
   }
+});
+
+const TEAM_LOGINS = [
+  ["josh", "Josh Clark", "Head of War"], ["joe", "Joe Kuma", "War Team, with Josh"], ["karen", "Karen", "War Team"],
+  ["samson", "Samson", "Secrets Security"], ["andreas", "Andreas Carly Carpu", "Army"]];
+function randomPin() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
+$("team-logins").addEventListener("click", async () => {
+  const btn = $("team-logins"), msg = (t) => { $("team-msg").textContent = t; };
+  const taken = new Set(Object.values(users).map((u) => u.username));
+  const todo = TEAM_LOGINS.filter(([u]) => !taken.has(u));
+  if (!todo.length) { msg("Everyone on the team already has a login."); return; }
+  btn.disabled = true; const made = [], failed = [];
+  for (const [u, name, role] of todo) {
+    msg("Making a code for " + name + "…");
+    const pin = randomPin();
+    try {
+      const cred = await createUserWithEmailAndPassword(maker, emailOf(u), pin);
+      await setDoc(doc(db, "users", cred.user.uid), { username: u, name, disabled: false, createdAt: Date.now() });
+      await signOut(maker);
+      made.push({ username: u, pin, name, role });
+    } catch (err) { failed.push(name + (err.code === "auth/email-already-in-use" ? " (username taken)" : "")); }
+  }
+  btn.disabled = false;
+  msg((made.length ? "Made codes for " + made.map((m) => m.name).join(", ") + "." : "") + (failed.length ? " Couldn't make: " + failed.join(", ") + "." : ""));
+  if (made.length) showCards(made, "IMPORTANT: print these now or write the codes down. The codes are only shown this once. Give each friend their own card. They can log in by typing their username and code, or by scanning their card.");
 });
 
 /* ---------------- Intruder log (bosses) ---------------- */
