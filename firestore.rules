@@ -37,10 +37,37 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Team cards with levels and jobs.
+    // Seb, plus up to 2 people Seb picks, can give and take tokens.
+    function isTokenGiver() {
+      return isSeb() || (
+        isMember()
+        && exists(/databases/$(database)/documents/settings/tokens)
+        && uname() in get(/databases/$(database)/documents/settings/tokens).data.get('givers', [])
+      );
+    }
+
+    // Team cards with levels, jobs and tokens.
     match /members/{id} {
       allow read: if isMember();
-      allow write: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.get('tokens', 0) == 0;
+      allow delete: if isAdmin();
+      // Bosses can change cards, but not tokens (unless they are a token giver).
+      allow update: if (isAdmin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tokens']))
+        || (isTokenGiver()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tokens', 'level'])
+            && request.resource.data.tokens is int
+            && request.resource.data.tokens >= 0 && request.resource.data.tokens < 50
+            && request.resource.data.level is int
+            && request.resource.data.level >= 1 && request.resource.data.level <= 10);
+    }
+
+    // Who Seb has picked as token givers. Only Seb can change it.
+    match /settings/{id} {
+      allow read: if isMember();
+      allow write: if isSeb() && id == 'tokens'
+        && request.resource.data.keys().hasOnly(['givers'])
+        && request.resource.data.givers is list
+        && request.resource.data.givers.size() <= 2;
     }
 
     // Everyone chat.

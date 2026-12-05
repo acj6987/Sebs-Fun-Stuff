@@ -124,6 +124,13 @@ input, select { font: 1rem var(--body); color: var(--ink); background: var(--pan
 .lvl { font-family: var(--mono); font-size: .75rem; font-weight: 600; background: var(--olive); color: var(--olive-ink); padding: 2px 8px; border-radius: 3px; white-space: nowrap; letter-spacing: .06em; }
 .lvl.top1 { background: var(--stamp); }
 .stars { color: var(--olive); letter-spacing: 2px; font-size: .9rem; }
+.tokens { display: grid; gap: 4px; }
+.tok-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+.tok-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.tok-bar > i { display: block; height: 100%; background: #d4a72c; }
+.tok-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+.tok-btns .btn { padding: 2px 8px; min-width: 36px; }
+.givers-box { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 form.add { display: grid; grid-template-columns: 1.2fr 2fr 110px auto; gap: 8px; margin-top: 12px; }
 @media (max-width: 640px) { form.add { grid-template-columns: 1fr 1fr; } form.add .wide { grid-column: 1 / -1; order: 2; } }
@@ -255,7 +262,7 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
     </form>
 
     <div class="gate-msg" id="gate-msg" role="status">Loading&hellip;</div>
-    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 7</div>
+    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 8</div>
 
     <div class="scan" id="scan" hidden>
       <div class="scan-frame" id="scan-frame">
@@ -304,6 +311,14 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
       <select id="add-level" aria-label="Level"></select>
       <button class="btn solid" type="submit">Add person</button>
     </form>
+    <div class="givers-box" id="givers-box" hidden>
+      <b>🪙 Token givers</b>
+      <span class="hint">Only you can choose. Pick up to 2 people who can give and take tokens too:</span>
+      <select id="giver1" aria-label="Token giver 1"></select>
+      <select id="giver2" aria-label="Token giver 2"></select>
+      <button class="btn solid" type="button" id="givers-save">Save</button>
+      <span class="status" id="givers-msg"></span>
+    </div>
     <div class="remove-box" id="remove-box" hidden>
       <button class="btn danger" id="remove-start" type="button">Remove someone</button>
       <form id="remove-form" hidden>
@@ -433,6 +448,9 @@ let me = null;            // { uid, username, name, isAdmin, isSeb }
 let unsubs = [];
 let users = {};           // uid -> user doc
 let members = [];
+let givers = [];          // usernames Seb picked to give tokens
+const TOKENS_PER_LEVEL = 50;
+const canGive = () => !!me && (me.isSeb || givers.includes(me.username));
 let removeMode = false;
 const confirmDel = new Set();
 
@@ -739,6 +757,7 @@ function startSite() {
   unsubs.push(onSnapshot(collection(db, "users"), (snap) => {
     users = {}; snap.docs.forEach((d) => { users[d.id] = d.data(); });
     if (A) renderLogins();
+    fillGivers();
     // Logins Claude already made for the team: switch them on the first time a boss logs in.
     if (A && !readyDone) {
       readyDone = true;
@@ -752,6 +771,13 @@ function startSite() {
   unsubs.push(onSnapshot(query(collection(db, "members"), orderBy("order", "asc")), (snap) => {
     members = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRoster();
   }, () => { $("roster-hint").textContent = "The team list could not load."; }));
+
+  // Token givers (picked by Seb)
+  $("givers-box").hidden = !me.isSeb;
+  unsubs.push(onSnapshot(doc(db, "settings", "tokens"), (d) => {
+    givers = (d.exists() && Array.isArray(d.data().givers)) ? d.data().givers : [];
+    renderRoster(); fillGivers();
+  }, () => {}));
 
   // Chats
   listenChat("chat_all", "log-all");
@@ -769,6 +795,33 @@ const READY_LOGINS = {
   "XY5hor7um6gzh1TTILYylFP1scE2": ["andreas", "Andreas Carly Carpu"]
 };
 let readyDone = false;
+
+/* ---------------- Tokens ---------------- */
+async function giveTokens(m, delta) {
+  let level = Math.max(1, Math.min(10, Number(m.level) || 1)), tokens = Math.max(0, Number(m.tokens) || 0) + delta, up = 0;
+  while (tokens >= TOKENS_PER_LEVEL && level < 10) { tokens -= TOKENS_PER_LEVEL; level++; up++; }
+  if (level >= 10) tokens = Math.min(tokens, TOKENS_PER_LEVEL - 1);
+  tokens = Math.max(0, tokens);
+  try {
+    await updateDoc(doc(db, "members", m.id), { tokens, level });
+    if (up) { flash("🎉 " + m.name + " moved up to Level " + level + "!"); say(m.name + " moved up to level " + level); }
+    else flash((delta > 0 ? "+" : "") + delta + " tokens for " + m.name);
+  } catch (e) { flash("Couldn't change tokens. Only Seb and his token givers can."); }
+}
+function fillGivers() {
+  if (!me || !me.isSeb) return;
+  const names = Object.values(users).map((u) => u.username).filter((u) => u && u !== "seb").sort();
+  ["giver1", "giver2"].forEach((id, i) => {
+    const sel = $(id), want = givers[i] || "";
+    sel.replaceChildren(new Option("— nobody —", ""), ...names.map((n) => new Option(n, n)));
+    sel.value = names.includes(want) ? want : "";
+  });
+}
+$("givers-save").addEventListener("click", async () => {
+  const list = [...new Set([$("giver1").value, $("giver2").value].filter(Boolean))];
+  try { await setDoc(doc(db, "settings", "tokens"), { givers: list }); $("givers-msg").textContent = list.length ? "Saved! " + list.join(" and ") + " can give tokens." : "Saved. Only you can give tokens."; }
+  catch (e) { $("givers-msg").textContent = "Couldn't save. Have the new Firebase rules been published?"; }
+});
 
 /* ---------------- Team ---------------- */
 for (let i = 10; i >= 1; i--) { const o = new Option("Level " + i, String(i)); if (i === 3) o.selected = true; $("add-level").append(o); }
@@ -795,6 +848,18 @@ function renderRoster() {
     const lv = Math.max(1, Math.min(10, Number(m.level) || 1));
     top.append(el("div", "name", m.name || "?"), el("span", "lvl" + (lv >= 9 ? " top1" : ""), "LEVEL " + lv));
     c.append(top, el("div", "stars", "★".repeat(lv)), el("div", "job", m.job || ""));
+    const tk = Math.max(0, Number(m.tokens) || 0), tw = el("div", "tokens"), row = el("div", "tok-row"), bar = el("div", "tok-bar"), fillEl = document.createElement("i");
+    row.append(el("span", null, "🪙 " + tk + " tokens"), el("span", null, lv >= 10 ? "Top level!" : (TOKENS_PER_LEVEL - tk) + " to next level"));
+    fillEl.style.width = Math.min(100, tk / TOKENS_PER_LEVEL * 100) + "%"; bar.append(fillEl); tw.append(row, bar);
+    if (canGive()) {
+      const tb = el("div", "tok-btns");
+      [[-5, "−5"], [-1, "−1"], [1, "+1"], [5, "+5"], [10, "+10"]].forEach(([d, label]) => {
+        const b = el("button", "btn small" + (d < 0 ? " danger" : ""), label); b.type = "button";
+        b.onclick = () => giveTokens(m, d); tb.append(b);
+      });
+      tw.append(tb);
+    }
+    c.append(tw);
     if (me && me.isAdmin && removeMode) {
       const a = el("div", "actions");
       if (confirmDel.has(m.id)) {
@@ -816,7 +881,7 @@ $("add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("add-name").value.trim(); if (!name) return;
   const order = members.reduce((mx, m) => Math.max(mx, Number(m.order) || 0), 0) + 1;
-  try { await addDoc(collection(db, "members"), { name, job: $("add-job").value.trim(), level: Number($("add-level").value), order }); $("add-name").value = ""; $("add-job").value = ""; }
+  try { await addDoc(collection(db, "members"), { name, job: $("add-job").value.trim(), level: Number($("add-level").value), order, tokens: 0 }); $("add-name").value = ""; $("add-job").value = ""; }
   catch (err) { flash("Could not add that person."); }
 });
 function resetRemove() {
