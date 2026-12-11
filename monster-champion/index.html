@@ -262,33 +262,61 @@ try{if(has3D){R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelR
 const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.05},o||{}));
 function surfZ(sh,y,x){if(sh==='round')return Math.sqrt(Math.max(0,1-y*y-x*x));if(sh==='blocky')return .76;
   if(sh==='pointy')return Math.max(.1,1.05*(1.15-y)/2.3-x*x*.35);return 1.1*Math.sqrt(Math.max(0,1-(x/1.35)**2-(y/.85)**2))}
-function buildMonster(r){const g=new THREE.Group(),B=1.2,col=new THREE.Color(ELEM[r.el].c),body=M(col);
-  const D={round:{top:1,eyeY:.32,half:1},blocky:{top:.85,eyeY:.3,half:.85},pointy:{top:1.15,eyeY:0,half:1.05},blobby:{top:.85,eyeY:.25,half:1.35}}[r.shape];
-  let m;if(r.shape==='round')m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),body);
-  else if(r.shape==='blocky')m=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.7,1.52),body);
-  else if(r.shape==='pointy')m=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.3,28),body);
-  else{m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),body);m.scale.set(1.35,.85,1.1)}
-  m.position.y=B;g.add(m);
-  const dark=M(col.clone().multiplyScalar(.55));
-  for(const x of[-.42,.42]){const f=new THREE.Mesh(new THREE.CylinderGeometry(.24,.3,.5,16),dark);f.position.set(x,.25,.1);g.add(f)}
-  const xs=r.eyes===1?[0]:r.eyes===2?[-.3,.3]:[-.42,0,.42],glow=r.parts.includes('eyes');
-  const ew=M(glow?0xfff27a:0xffffff,glow?{emissive:0xffd21f,emissiveIntensity:.6}:{}),pu=M(0x111111);
-  for(const x of xs){const z=surfZ(r.shape,D.eyeY,x)+.02,e=new THREE.Mesh(new THREE.SphereGeometry(.21,16,12),ew);e.position.set(x,B+D.eyeY,z);g.add(e);
-    const p=new THREE.Mesh(new THREE.SphereGeometry(.1,12,8),pu);p.position.set(x,B+D.eyeY,z+.17);g.add(p)}
-  const my=D.eyeY-.42,mz=surfZ(r.shape,my,0)+.01,mo=new THREE.Mesh(new THREE.SphereGeometry(.3,16,8),M(0x2a0d10));mo.scale.set(1,.35,.3);mo.position.set(0,B+my,mz);g.add(mo);
-  for(const x of[-.14,.14]){const t=new THREE.Mesh(new THREE.ConeGeometry(.06,.14,8),M(0xffffff));t.rotation.x=Math.PI;t.position.set(x,B+my+.04,mz+.06);g.add(t)}
-  const ivory=M(0xfff1d0);
-  if(r.parts.includes('horns')){const[hx,hy]={round:[.5,.72],blocky:[.55,.85],pointy:[.36,.38],blobby:[.7,.62]}[r.shape];
-    for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.ConeGeometry(.17,.7,16),ivory);h.position.set(s*hx,B+hy+.2,0);h.rotation.z=-s*.45;g.add(h)}}
-  if(r.parts.includes('spikes'))for(let i=0;i<4;i++){const y=D.top*.75-i*.38,s=new THREE.Mesh(new THREE.ConeGeometry(.14,.45,12),ivory);
-    s.position.set(0,B+y,-surfZ(r.shape,y,0)-.08);s.rotation.x=-1.15;g.add(s)}
-  if(r.parts.includes('tail')){const t=new THREE.Mesh(new THREE.ConeGeometry(.24,1.3,16),body);t.position.set(0,B-.35,-surfZ(r.shape,-.35,0)-.45);t.rotation.x=-1.1;g.add(t)}
-  if(r.parts.includes('wings')){const wm=M(col.clone().lerp(new THREE.Color(0xffffff),.45),{transparent:true,opacity:.92,side:THREE.DoubleSide});
-    for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.BoxGeometry(1.3,.8,.06),wm);w.position.set(s*(D.half+.45),B+.35,-.25);w.rotation.set(0,s*.55,s*.35);g.add(w)}}
-  if(r.crown){const gold=M(0xffc93a,{metalness:.6,roughness:.3}),cy=B+D.top+.12;const c=new THREE.Mesh(new THREE.CylinderGeometry(.42,.48,.28,10,1,true),gold);c.position.y=cy;g.add(c);
-    for(let i=0;i<5;i++){const a=i/5*Math.PI*2,p=new THREE.Mesh(new THREE.ConeGeometry(.09,.26,8),gold);p.position.set(Math.cos(a)*.42,cy+.26,Math.sin(a)*.42);g.add(p)}}
-  const sh=new THREE.Mesh(new THREE.CircleGeometry(1.3,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));sh.rotation.x=-Math.PI/2;sh.position.y=.01;g.add(sh);
-  return g}
+/* ---------- ugly creature kit: lumpy blotchy skin, angry eyes, jagged teeth, claws ---------- */
+const SKIN={fire:0xa8331d,water:0x2d5f7e,leaf:0x4f7a2c,zap:0xb59a1e,rock:0x6b6052},BONE=0xe0d29c,GUM=0x3a0508,SLIME=0x9ad94a;
+function nz(x,y,z,s){return(Math.sin(x*2.1+s)*Math.sin(y*2.7+s*1.3)*Math.sin(z*2.3+s*.7)+.5*Math.sin(x*5.3+y*3.1+s)*Math.sin(z*4.7-y*2.2+s*2)+.25*Math.sin(x*11+z*9+s*3)*Math.sin(y*13+s))/1.75}
+function lumpy(geo,amp,seed,col,blot){const p=geo.attributes.position,c=new Float32Array(p.count*3),v=new THREE.Vector3(),base=new THREE.Color(col),dk=base.clone().multiplyScalar(.3),t=new THREE.Color();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(1+amp*nz(v.x,v.y,v.z,seed));p.setXYZ(i,v.x,v.y,v.z);
+    const b=nz(v.x*1.9,v.y*1.9,v.z*1.9,seed+9);t.copy(base).lerp(dk,Math.max(0,Math.min(.85,-b*(blot||1.4))));c[i*3]=t.r;c[i*3+1]=t.g;c[i*3+2]=t.b}
+  geo.setAttribute('color',new THREE.BufferAttribute(c,3));geo.computeVertexNormals();return geo}
+const skinMat=()=>M(0xffffff,{vertexColors:true,roughness:.8});
+const LS=(r,amp,seed,col)=>lumpy(new THREE.SphereGeometry(r||1,40,30),amp,seed,col);
+function part(g,geo,mat,p,r,s){const m=new THREE.Mesh(geo,mat);if(p)m.position.set(...p);if(r)m.rotation.set(...r);if(s)m.scale.set(...s);g.add(m);return m}
+const SG=r=>new THREE.SphereGeometry(r||1,24,18);
+function shadow(g,r){const sh=new THREE.Mesh(new THREE.CircleGeometry(r,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));sh.rotation.x=-Math.PI/2;sh.position.y=.01;g.add(sh)}
+const UP=new THREE.Vector3(0,1,0);
+function spikesOut(g,c,rad,n,len,w,mat,seed,bmin,bmax,seg){const r=rng('s'+seed);for(let i=0;i<n;i++){const a=r()*6.28,b=bmin+r()*(bmax-bmin),d=new THREE.Vector3(Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)),l=len*(.5+r()*.8);
+  const m=part(g,new THREE.ConeGeometry(w,l,seg||5),mat,[c[0]+d.x*rad[0]+d.x*l*.35,c[1]+d.y*rad[1]+d.y*l*.35,c[2]+d.z*rad[2]+d.z*l*.35]);m.quaternion.setFromUnitVectors(UP,d)}}
+function scaryEye(g,x,y,z,r,glow){part(g,SG(r*1.12),M(0x2a0a0a),[x,y,z-r*.3]);
+  const eye=glow?M(0xff3a10,{emissive:0xff2200,emissiveIntensity:.9}):M(0xe8de86,{emissive:0x332a00,emissiveIntensity:.3});
+  part(g,SG(r),eye,[x,y,z]);part(g,SG(r),M(0x080404),[x,y,z+r*.72],0,[.22,.8,.3]);
+  part(g,new THREE.BoxGeometry(r*2.4,r*.36,r*.8),M(0x1c0d0d,{roughness:.9}),[x,y+r*1.2,z+r*.1],[0,0,x>.05?-.45:x<-.05?.45:0])}
+function teeth(g,a,b,n,len,down,seed){const r=rng('t'+seed),mat=M(BONE,{roughness:.5});for(let i=0;i<n;i++){const f=n>1?i/(n-1):.5,l=len*(.55+r()*.8);
+  part(g,new THREE.ConeGeometry(l*.28,l,6),mat,[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f+(down?-l/2:l/2),a[2]+(b[2]-a[2])*f],[down?Math.PI:0,0,(r()-.5)*.5])}}
+function drool(g,x,y,z){const sl=M(SLIME,{transparent:true,opacity:.75,roughness:.2});part(g,new THREE.CylinderGeometry(.025,.035,.4,6),sl,[x,y-.2,z]);part(g,SG(.06),sl,[x,y-.42,z])}
+function maw(g,y,z,w,h,seed){part(g,SG(1),M(GUM,{roughness:.9}),[0,y,z],0,[w,h,.32]);
+  teeth(g,[-w*.85,y+h*.7,z+.15],[w*.85,y+h*.7,z+.15],Math.round(5+w*6),h*1.2,1,seed);
+  teeth(g,[-w*.7,y-h*.7,z+.15],[w*.7,y-h*.7,z+.15],Math.round(4+w*5),h*.9,0,seed+1);
+  drool(g,(rng('d'+seed)()-.5)*w*1.2,y-h,z+.12)}
+function claws(g,x,y,z,n,len,tilt){const m=M(0x1e1a14,{roughness:.4});for(let i=0;i<n;i++)part(g,new THREE.ConeGeometry(.05,len,6),m,[x+(i-(n-1)/2)*.11,y,z+len*.3],[1.25+(tilt||0),0,(i-(n-1)/2)*.2])}
+function horn(g,x,y,z,s,len,mat,curl){let px=x,py=y,a=s*.2,r=.17;const n=6,sl=len/n;for(let i=0;i<n;i++){const r2=i===n-1?.005:r*.8,dx=Math.sin(a)*sl,dy=Math.cos(a)*sl;
+  part(g,new THREE.CylinderGeometry(r2,r,sl*1.05,10),mat,[px+dx/2,py+dy/2,z],[0,0,-a]);px+=dx;py+=dy;r=r2;a+=s*(curl??.33)}}
+function batWing(g,x,y,z,s,size){const sh=new THREE.Shape(),pts=[[1.8,1.1],[1.45,-.05],[.95,-.2],[.4,-.35],[0,-.1]];sh.moveTo(0,0);sh.lineTo(.6,.8);sh.lineTo(1.8,1.1);
+  for(let i=1;i<pts.length;i++){const[a1,b1]=pts[i-1],[a2,b2]=pts[i];sh.quadraticCurveTo((a1+a2)/2,(b1+b2)/2+.28,a2,b2)}sh.lineTo(0,0);
+  const w=new THREE.Group(),mem=M(0x3a1a24,{transparent:true,opacity:.9,side:THREE.DoubleSide,roughness:.9}),bone=M(0x2a1418);part(w,new THREE.ShapeGeometry(sh),mem);
+  for(const[a2,b2]of pts.slice(0,4)){const L=Math.hypot(a2-.6,b2-.8);part(w,new THREE.CylinderGeometry(.03,.045,L,6),bone,[(a2+.6)/2,(b2+.8)/2,.01],[0,0,Math.atan2(-(a2-.6),b2-.8)])}
+  w.position.set(x,y,z);w.scale.set(s*size,size,size);w.rotation.y=s*.5;g.add(w)}
+function buildMonster(r){const g=new THREE.Group(),B=1.25,seed=rng(JSON.stringify(r))()*50,sk=skinMat(),col=SKIN[r.el],dark=new THREE.Color(col).multiplyScalar(.45).getHex();
+  const D={round:{top:1,eyeY:.35,half:1,armX:.95,w:.55,h:.2},blocky:{top:.85,eyeY:.32,half:.85,armX:.92,w:.6,h:.18},pointy:{top:1.15,eyeY:.05,half:1.05,armX:.66,w:.4,h:.17},blobby:{top:.85,eyeY:.25,half:1.35,armX:1.3,w:.75,h:.2}}[r.shape];
+  let geo;if(r.shape==='blocky')geo=lumpy(new THREE.BoxGeometry(1.7,1.7,1.52,12,12,12),.26,seed,col);
+  else if(r.shape==='pointy')geo=lumpy(new THREE.ConeGeometry(1.05,2.3,40,16),.2,seed,col);
+  else geo=LS(1,r.shape==='blobby'?.3:.26,seed,col);
+  const body=part(g,geo,sk,[0,B,0]);if(r.shape==='blobby')body.scale.set(1.35,.85,1.1);
+  if(r.shape==='round'||r.shape==='blobby')spikesOut(g,[0,B,0],[D.half*.97,D.top*.97,surfZ(r.shape,0,0)*.97],14,.08,.07,M(dark,{roughness:.9}),seed,.4,2.4,8);
+  const xs=r.eyes===1?[0]:r.eyes===2?[-.3,.3]:[-.42,0,.42],glow=r.parts.includes('eyes'),er=r.eyes===1?.27:.19;
+  for(const x of xs)scaryEye(g,x,B+D.eyeY,surfZ(r.shape,D.eyeY,x)*1.05+.03,er,glow);
+  const my=D.eyeY-.47;maw(g,B+my,surfZ(r.shape,my,0)*1.02,D.w,D.h,seed);
+  for(const s of[-1,1]){part(g,LS(.2,.2,seed+s,col),sk,[s*(D.armX+.12),B-.25,.25],[0,0,s*.35],[.85,2.2,.85]);claws(g,s*(D.armX+.28),B-.66,.22,3,.28,1.5);
+    part(g,LS(.3,.2,seed+5+s,col),sk,[s*.45,.32,.05],0,[1,1.3,1]);claws(g,s*.45,.12,.3,3,.22)}
+  if(r.parts.includes('horns')){const[hx,hy]={round:[.45,.72],blocky:[.55,.82],pointy:[.32,.4],blobby:[.65,.6]}[r.shape];for(const s of[-1,1])horn(g,s*hx,B+hy,0,s,1,M(BONE,{roughness:.6}),.33)}
+  if(r.parts.includes('spikes')){const q=rng('sp'+seed),bm=M(BONE,{roughness:.6});for(let i=0;i<6;i++){const y=D.top*.85-i*.32,l=.35+q()*.35;
+    part(g,new THREE.ConeGeometry(.1+q()*.06,l,5),bm,[(q()-.5)*.15,B+y,-surfZ(r.shape,y,0)-.06],[-1.1+(q()-.5)*.4,0,(q()-.5)*.5])}}
+  if(r.parts.includes('tail')){let z=-surfZ(r.shape,-.4,0)-.05,y=B-.45,rad=.3;for(let i=0;i<7;i++){part(g,LS(rad,.15,seed+i,col),sk,[0,y,z]);z-=rad*1.05;y+=.05+i*.03;rad*=.84}
+    part(g,new THREE.ConeGeometry(.13,.5,5),M(BONE),[0,y+.1,z-.05],[-1.2,0,0])}
+  if(r.parts.includes('wings'))for(const s of[-1,1])batWing(g,s*D.half*.7,B+.25,-.45,s,1.1);
+  if(r.crown){const gold=M(0xb8922a,{metalness:.6,roughness:.45}),cy=B+D.top+.12;part(g,new THREE.CylinderGeometry(.42,.48,.28,10,1,true),gold,[0,cy,0]);
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2;part(g,new THREE.ConeGeometry(.09,.3,6),gold,[Math.cos(a)*.42,cy+.28,Math.sin(a)*.42])}}
+  shadow(g,1.3);return g}
 function dispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}
 function lights(sc){sc.add(new THREE.HemisphereLight(0xdffcff,0x204040,.9));const d=new THREE.DirectionalLight(0xffffff,.9);d.position.set(3,6,5);sc.add(d)}
 const thumbCache=new Map();let tScene,tCam;
@@ -300,54 +328,59 @@ function snap(k,build,rot,sc,css){if(thumbCache.has(k))return thumbCache.get(k);
 function thumb(r){r=cleanRecipe(r);return snap(JSON.stringify(r),()=>buildMonster(r),.45,1,ELEM[r.el].css)}
 
 /* ---------- rare creatures (Takeover legends) ---------- */
-function part(g,geo,mat,p,r,s){const m=new THREE.Mesh(geo,mat);if(p)m.position.set(...p);if(r)m.rotation.set(...r);if(s)m.scale.set(...s);g.add(m);return m}
-const SG=r=>new THREE.SphereGeometry(r||1,24,18);
-function shadow(g,r){const sh=new THREE.Mesh(new THREE.CircleGeometry(r,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28}));sh.rotation.x=-Math.PI/2;sh.position.y=.01;g.add(sh)}
-function eyes(g,xs,y,z,r,glow){const w=M(glow||0xffffff,glow?{emissive:glow,emissiveIntensity:.5}:{}),pu=M(0x111111);for(const x of xs){part(g,SG(r),w,[x,y,z]);part(g,SG(r*.5),pu,[x,y,z+r*.8])}}
-function buildSloth(){const g=new THREE.Group(),fur=M(0x8a6a4a),light=M(0xe6d0ad),dark=M(0x3d2a1c),ivory=M(0xfff1d0);
-  part(g,SG(1),fur,[0,1.5,0],0,[1,1.25,.9]);part(g,SG(.7),light,[0,1.4,.45],0,[1,1.2,.6]);
-  part(g,SG(.72),fur,[0,2.85,0]);part(g,SG(.6),light,[0,2.8,.35],0,[1.05,.8,.75]);
-  for(const x of[-.28,0,.28])part(g,SG(.17),dark,[x,2.92,.66],0,[1.2,1,.5]);
-  eyes(g,[-.28,0,.28],2.95,.76,.12);
-  part(g,SG(.18),dark,[0,2.6,.8],0,[1.4,.6,.5]);
-  part(g,new THREE.ConeGeometry(.13,.6,16),ivory,[0,3.75,.05]);
-  for(const s of[-1,1]){part(g,new THREE.CylinderGeometry(.18,.16,1.6,12),fur,[s*1.05,1.75,.15],[0,0,s*.35]);
-    for(const c of[-.1,0,.1])part(g,new THREE.ConeGeometry(.05,.3,8),ivory,[s*1.35+c,.9,.25],[Math.PI,0,0]);
-    part(g,new THREE.CylinderGeometry(.22,.24,.6,12),fur,[s*.5,.3,.1])}
-  const red=M(0xe8213a),white=M(0xffffff);for(let i=0;i<9;i++)part(g,new THREE.CylinderGeometry(.1,.1,.28,12),i%2?white:red,[1.45,.4+i*.28,.45]);
-  part(g,new THREE.TorusGeometry(.3,.1,10,20,Math.PI),red,[1.15,2.92,.45]);
+function buildSloth(){const g=new THREE.Group(),sk=skinMat(),col=0x5e4b2e,s=7,fur=M(0x2e2416,{roughness:1});
+  part(g,LS(1,.25,s,col),sk,[0,1.5,0],0,[1,1.25,.9]);spikesOut(g,[0,1.5,0],[.95,1.2,.85],70,.32,.06,fur,s,.5,2.6);
+  part(g,LS(.72,.22,s+1,col),sk,[0,2.85,.05]);spikesOut(g,[0,2.85,0],[.68,.68,.6],30,.28,.05,fur,s+1,0,1.9);
+  part(g,LS(.55,.15,s+2,0x8a7a52),sk,[0,2.78,.38],0,[1.05,.85,.7]);
+  for(const x of[-.28,0,.28])scaryEye(g,x,2.98,.8,.12,true);
+  maw(g,2.55,.8,.36,.14,s);horn(g,0,3.45,.05,1,.8,M(BONE),.22);
+  for(const q of[-1,1]){part(g,LS(.2,.25,s+q,col),sk,[q*1.05,1.75,.15],[0,0,q*.35],[1,4,1]);claws(g,q*1.36,.9,.25,3,.55,-.9);
+    part(g,LS(.28,.2,s+4+q,col),sk,[q*.5,.32,.1],0,[1,1.2,1]);claws(g,q*.5,.12,.35,3,.25)}
+  const red=M(0xb8192c,{roughness:.4}),white=M(0xe6ddc8,{roughness:.4});for(let i=0;i<9;i++)part(g,new THREE.CylinderGeometry(.1,.1,.28,12),i%2?white:red,[1.45,.4+i*.28,.45]);
+  part(g,new THREE.TorusGeometry(.3,.1,10,20,Math.PI),red,[1.15,2.92,.45]);drool(g,.85,2.75,.45);
   shadow(g,1.4);return g}
-function buildDoRex(){const g=new THREE.Group(),skin=M(0x5b8fb9),belly=M(0xd8ecf5),mane=M(0xd98a2b),ivory=M(0xfff1d0),dk=M(0x2f5577);
-  part(g,SG(1),skin,[0,1.7,0],0,[.85,.85,1.7]);part(g,SG(1),belly,[0,1.45,.2],0,[.7,.6,1.4]);
-  part(g,SG(.7),skin,[0,2.2,1.6]);part(g,new THREE.ConeGeometry(.28,.9,16),skin,[0,2.0,2.55],[Math.PI/2,0,0]);
-  for(const x of[-.12,.12])part(g,new THREE.ConeGeometry(.05,.14,6),ivory,[x,1.86,2.5],[Math.PI,0,0]);
-  eyes(g,[-.26,0,.26],2.45,2.15,.13);
-  for(const s of[-1,1])part(g,new THREE.ConeGeometry(.12,.55,12),ivory,[s*.35,2.85,1.5],[0,0,-s*.4]);
-  for(let i=0;i<14;i++){const a=i/14*Math.PI*2;part(g,new THREE.ConeGeometry(.16,.6,8),mane,[Math.cos(a)*.75,2.2+Math.sin(a)*.75,1.15],[0,0,a-Math.PI/2])}
-  part(g,new THREE.ConeGeometry(.35,.9,12),dk,[0,2.7,-.2],[-.5,0,0],[.25,1,1]);
-  part(g,new THREE.ConeGeometry(.45,1.8,14),skin,[0,1.8,-2.2],[-Math.PI/2,0,0]);part(g,new THREE.BoxGeometry(1.4,.12,.5),dk,[0,1.85,-3.1]);
-  for(const s of[-1,1]){part(g,new THREE.CylinderGeometry(.3,.25,1.1,12),skin,[s*.55,.6,.1]);part(g,new THREE.BoxGeometry(.4,.18,.7),dk,[s*.55,.09,.3]);
-    part(g,new THREE.CylinderGeometry(.07,.06,.45,8),skin,[s*.5,1.55,1.25],[.9,0,0])}
+function buildDoRex(){const g=new THREE.Group(),sk=skinMat(),col=0x3f5f78,s=11,mane=M(0x7a3d10,{roughness:1}),ivory=M(BONE);
+  part(g,LS(1,.16,s,col),sk,[0,1.7,0],0,[.85,.85,1.7]);
+  part(g,LS(.7,.18,s+1,col),sk,[0,2.2,1.6]);
+  part(g,lumpy(new THREE.ConeGeometry(.32,1.1,20,8),.15,s+2,col),sk,[0,2.12,2.55],[Math.PI/2,0,0]);
+  part(g,lumpy(new THREE.ConeGeometry(.26,.95,20,8),.15,s+3,col),sk,[0,1.72,2.45],[Math.PI/2+.35,0,0]);
+  part(g,new THREE.BoxGeometry(.38,.22,.9),M(GUM),[0,1.92,2.35]);
+  for(const q of[-1,1]){teeth(g,[q*.22,2.0,1.95],[q*.06,2.0,2.95],7,.2,1,s+q);teeth(g,[q*.18,1.84,1.95],[q*.06,1.66,2.8],6,.16,0,s+q+5)}
+  drool(g,.12,1.7,2.6);
+  for(const x of[-.26,0,.26])scaryEye(g,x,2.5,2.12,.13,true);
+  for(const q of[-1,1])horn(g,q*.3,2.75,1.45,q,.8,ivory,.4);
+  for(let i=0;i<22;i++){const a=i/22*Math.PI*2,l=.5+(i%3)*.2;const m=part(g,new THREE.ConeGeometry(.12,l,5),mane,[Math.cos(a)*(.75+l*.3),2.2+Math.sin(a)*(.75+l*.3),1.1]);m.rotation.z=a-Math.PI/2}
+  part(g,new THREE.ConeGeometry(.45,1.1,4),M(0x1d3346),[0,2.8,-.2],[-.5,0,0],[.2,1,1]);
+  part(g,lumpy(new THREE.ConeGeometry(.45,1.8,16,8),.15,s+4,col),sk,[0,1.8,-2.2],[-Math.PI/2,0,0]);part(g,new THREE.BoxGeometry(1.5,.1,.5),M(0x1d3346),[0,1.85,-3.1]);
+  for(const q of[-1,1]){part(g,LS(.32,.2,s+6+q,col),sk,[q*.55,.6,.1],0,[1,1.8,1]);claws(g,q*.55,.1,.4,3,.3);
+    part(g,LS(.08,.2,s+8+q,col),sk,[q*.5,1.5,1.3],[.9,0,0],[1,3,1]);claws(g,q*.5,1.3,1.5,2,.15)}
   shadow(g,1.8);return g}
-function buildRaptor(){const g=new THREE.Group(),sk=M(0x3b2a7a),glow=M(0x8fe9ff,{emissive:0x5fd0ff,emissiveIntensity:.8}),ivory=M(0xfff1d0);
-  part(g,SG(1),sk,[0,1.8,0],[.2,0,0],[.6,.65,1.25]);
-  part(g,new THREE.CylinderGeometry(.22,.3,.9,12),sk,[0,2.4,.95],[.6,0,0]);
-  part(g,SG(1),sk,[0,2.85,1.45],0,[.38,.36,.7]);
-  eyes(g,[-.18,.18],2.98,1.82,.09,0xffe14a);
-  for(let i=0;i<4;i++)part(g,new THREE.ConeGeometry(.06,.45,8),glow,[0,3.15-i*.05,1.1-i*.2],[-.9,0,0]);
-  part(g,new THREE.ConeGeometry(.3,2.4,12),sk,[0,1.9,-2.0],[-Math.PI/2+.15,0,0]);
-  for(const s of[-1,1]){part(g,new THREE.CylinderGeometry(.2,.13,1.1,10),sk,[s*.35,1.05,-.05],[-.35,0,0]);part(g,new THREE.CylinderGeometry(.1,.08,.8,8),sk,[s*.35,.4,.15],[.3,0,0]);
-    part(g,new THREE.ConeGeometry(.06,.35,8),ivory,[s*.35,.12,.5],[1.3,0,0]);part(g,new THREE.CylinderGeometry(.06,.05,.5,8),sk,[s*.35,2.0,1.05],[1.1,0,0])}
-  const r=rng('sparkle');for(let i=0;i<40;i++){const a=r()*6.28,b=r()*3.14;part(g,SG(.04),glow,[Math.sin(b)*Math.cos(a)*.62,1.8+Math.cos(b)*.66,Math.sin(b)*Math.sin(a)*1.27])}
+function buildRaptor(){const g=new THREE.Group(),sk=skinMat(),col=0x2a1f55,s=23,glow=M(0x8fe9ff,{emissive:0x5fd0ff,emissiveIntensity:.8}),ivory=M(BONE);
+  part(g,LS(1,.16,s,col),sk,[0,1.8,0],[.2,0,0],[.6,.65,1.25]);
+  part(g,LS(.28,.15,s+1,col),sk,[0,2.4,.95],[.6,0,0],[1,1.8,1]);
+  part(g,LS(1,.14,s+2,col),sk,[0,2.95,1.5],0,[.36,.26,.75]);
+  part(g,LS(1,.14,s+3,col),sk,[0,2.62,1.55],[.3,0,0],[.3,.14,.7]);
+  part(g,new THREE.BoxGeometry(.4,.2,.9),M(GUM),[0,2.76,1.75],[.15,0,0]);
+  for(const q of[-1,1]){teeth(g,[q*.18,2.82,1.4],[q*.06,2.82,2.2],7,.17,1,s+q);teeth(g,[q*.15,2.66,1.45],[q*.05,2.5,2.1],6,.14,0,s+q+4)}
+  drool(g,.08,2.55,2.0);
+  for(const x of[-.2,.2])scaryEye(g,x,3.08,1.92,.09,true);
+  for(let i=0;i<5;i++)part(g,new THREE.ConeGeometry(.06,.5,5),glow,[0,3.2-i*.04,1.15-i*.2],[-.9,0,0]);
+  part(g,lumpy(new THREE.ConeGeometry(.3,2.4,14,10),.15,s+5,col),sk,[0,1.9,-2.0],[-Math.PI/2+.15,0,0]);
+  for(const q of[-1,1]){part(g,LS(.2,.18,s+6+q,col),sk,[q*.35,1.05,-.05],[-.35,0,0],[1,2.8,1]);part(g,LS(.1,.18,s+8+q,col),sk,[q*.35,.4,.15],[.3,0,0],[1,4,1]);
+    part(g,new THREE.ConeGeometry(.07,.5,6),ivory,[q*.35,.25,.5],[.9,0,0]);claws(g,q*.35,.08,.35,2,.2);
+    part(g,LS(.07,.2,s+10+q,col),sk,[q*.35,2.0,1.05],[1.1,0,0],[1,4,1]);claws(g,q*.35,1.85,1.25,3,.2)}
+  const r=rng('sparkle');for(let i=0;i<40;i++){const a=r()*6.28,b=r()*3.14;part(g,SG(.04),glow,[Math.sin(b)*Math.cos(a)*.64,1.8+Math.cos(b)*.68,Math.sin(b)*Math.sin(a)*1.3])}
   shadow(g,1.5);return g}
-function buildDiamond(){const g=new THREE.Group(),di=M(0xa8e8ff,{metalness:.35,roughness:.08,flatShading:true,emissive:0x2a6ab0,emissiveIntensity:.25}),dk=M(0x5fb2e6,{flatShading:true,metalness:.3,roughness:.1});
+function buildDiamond(){const g=new THREE.Group(),di=M(0x9fdcf5,{metalness:.35,roughness:.08,flatShading:true,emissive:0x1d5a9a,emissiveIntensity:.25}),dk=M(0x3f8fc6,{flatShading:true,metalness:.3,roughness:.1});
   part(g,new THREE.IcosahedronGeometry(1,1),di,[0,2.0,0],[.25,0,0],[1,1.1,1.5]);
-  part(g,new THREE.IcosahedronGeometry(.7,0),di,[0,3.25,1.35],0,[1,.85,1.4]);part(g,new THREE.IcosahedronGeometry(.5,0),dk,[0,2.9,1.75],0,[.9,.4,1.1]);
-  for(const x of[-.25,.25])part(g,SG(.1),M(0xff3355,{emissive:0xff2244,emissiveIntensity:.9}),[x,3.45,1.98]);
-  for(let i=0;i<6;i++)part(g,new THREE.OctahedronGeometry(.22),dk,[0,3.0-i*.15,.6-i*.55],0,[.7,1.4,.7]);
+  part(g,new THREE.IcosahedronGeometry(.7,0),di,[0,3.3,1.35],0,[1,.75,1.4]);part(g,new THREE.IcosahedronGeometry(.55,0),dk,[0,2.75,1.6],[.35,0,0],[.9,.35,1.3]);
+  part(g,new THREE.BoxGeometry(.6,.3,1),M(GUM),[0,3.0,1.75],[.15,0,0]);
+  for(const q of[-1,1]){teeth(g,[q*.3,3.12,1.4],[q*.12,3.12,2.3],6,.28,1,31+q);teeth(g,[q*.25,2.88,1.45],[q*.1,2.72,2.2],5,.22,0,35+q)}
+  for(const x of[-.28,.28])scaryEye(g,x,3.48,1.95,.1,true);
+  spikesOut(g,[0,2.0,0],[.95,1.05,1.4],26,.7,.13,dk,41,.1,1.5,4);
   part(g,new THREE.ConeGeometry(.5,2.4,6),di,[0,1.9,-2.3],[-Math.PI/2+.25,0,0]);
-  for(const s of[-1,1]){part(g,new THREE.CylinderGeometry(.38,.28,1.3,6),di,[s*.6,.75,0]);part(g,new THREE.OctahedronGeometry(.35),dk,[s*.6,.15,.25],0,[1,.5,1.4]);
-    part(g,new THREE.CylinderGeometry(.08,.06,.5,6),di,[s*.55,2.2,1.25],[1.1,0,0])}
+  for(const q of[-1,1]){part(g,new THREE.CylinderGeometry(.38,.28,1.3,6),di,[q*.6,.75,0]);part(g,new THREE.OctahedronGeometry(.35),dk,[q*.6,.15,.25],0,[1,.5,1.4]);claws(g,q*.6,.12,.5,3,.3);
+    part(g,new THREE.CylinderGeometry(.08,.06,.5,6),di,[q*.55,2.2,1.25],[1.1,0,0]);claws(g,q*.55,2.05,1.45,2,.18)}
   shadow(g,1.9);return g}
 const LEGENDS={
   sloth:{name:'Candy Sloth',el:'leaf',hp:460,build:buildSloth,sc:1.05,rot:-.6,tsc:.72,trot:.35,wallName:'candy wall',
