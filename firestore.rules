@@ -58,7 +58,7 @@ service cloud.firestore {
             && request.resource.data.tokens is int
             && request.resource.data.tokens >= 0 && request.resource.data.tokens < 50
             && request.resource.data.level is int
-            && request.resource.data.level >= 1 && request.resource.data.level <= 10);
+            && request.resource.data.level >= 1 && request.resource.data.level <= 15);
     }
 
     // Who Seb has picked as token givers. Only Seb can change it.

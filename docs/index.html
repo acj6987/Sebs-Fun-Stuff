@@ -269,7 +269,7 @@ form.newlogin { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:
     </form>
 
     <div class="gate-msg" id="gate-msg" role="status">Loading&hellip;</div>
-    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 9</div>
+    <div class="hint" style="font-family:var(--mono); font-size:.75rem">Version 10</div>
 
     <div class="scan" id="scan" hidden>
       <div class="scan-frame" id="scan-frame">
@@ -480,6 +480,7 @@ let users = {};           // uid -> user doc
 let members = [];
 let givers = [];          // usernames Seb picked to give tokens
 const TOKENS_PER_LEVEL = 50;
+const MAX_LEVEL = 15;
 const canGive = () => !!me && (me.isSeb || givers.includes(me.username));
 let removeMode = false;
 const confirmDel = new Set();
@@ -834,9 +835,9 @@ let readyDone = false;
 
 /* ---------------- Tokens ---------------- */
 async function giveTokens(m, delta) {
-  let level = Math.max(1, Math.min(10, Number(m.level) || 1)), tokens = Math.max(0, Number(m.tokens) || 0) + delta, up = 0;
-  while (tokens >= TOKENS_PER_LEVEL && level < 10) { tokens -= TOKENS_PER_LEVEL; level++; up++; }
-  if (level >= 10) tokens = Math.min(tokens, TOKENS_PER_LEVEL - 1);
+  let level = Math.max(1, Math.min(MAX_LEVEL, Number(m.level) || 1)), tokens = Math.max(0, Number(m.tokens) || 0) + delta, up = 0;
+  while (tokens >= TOKENS_PER_LEVEL && level < MAX_LEVEL) { tokens -= TOKENS_PER_LEVEL; level++; up++; }
+  if (level >= MAX_LEVEL) tokens = Math.min(tokens, TOKENS_PER_LEVEL - 1);
   tokens = Math.max(0, tokens);
   try {
     await updateDoc(doc(db, "members", m.id), { tokens, level });
@@ -914,7 +915,7 @@ $("prize-give").addEventListener("click", async () => {
 });
 
 /* ---------------- Team ---------------- */
-for (let i = 10; i >= 1; i--) { const o = new Option("Level " + i, String(i)); if (i === 3) o.selected = true; $("add-level").append(o); }
+for (let i = MAX_LEVEL; i >= 1; i--) { const o = new Option("Level " + i, String(i)); if (i === 3) o.selected = true; $("add-level").append(o); }
 function renderRoster() {
   const box = $("roster"); box.replaceChildren();
   if (!members.length) {
@@ -935,11 +936,11 @@ function renderRoster() {
   }
   members.forEach((m) => {
     const c = el("div", "card"), top = el("div", "top");
-    const lv = Math.max(1, Math.min(10, Number(m.level) || 1));
+    const lv = Math.max(1, Math.min(MAX_LEVEL, Number(m.level) || 1));
     top.append(el("div", "name", m.name || "?"), el("span", "lvl" + (lv >= 9 ? " top1" : ""), "LEVEL " + lv));
     c.append(top, el("div", "stars", "★".repeat(lv)), el("div", "job", m.job || ""));
     const tk = Math.max(0, Number(m.tokens) || 0), tw = el("div", "tokens"), row = el("div", "tok-row"), bar = el("div", "tok-bar"), fillEl = document.createElement("i");
-    row.append(el("span", null, "🪙 " + tk + " tokens"), el("span", null, lv >= 10 ? "Top level!" : (TOKENS_PER_LEVEL - tk) + " to next level"));
+    row.append(el("span", null, "🪙 " + tk + " tokens"), el("span", null, lv >= MAX_LEVEL ? "Top level!" : (TOKENS_PER_LEVEL - tk) + " to next level"));
     fillEl.style.width = Math.min(100, tk / TOKENS_PER_LEVEL * 100) + "%"; bar.append(fillEl); tw.append(row, bar);
     if (canGive()) {
       const tb = el("div", "tok-btns");
@@ -950,6 +951,14 @@ function renderRoster() {
       tw.append(tb);
     }
     c.append(tw);
+    if (me && me.isSeb) {
+      const ls = el("select"); ls.setAttribute("aria-label", "Change level for " + (m.name || ""));
+      for (let i = MAX_LEVEL; i >= 1; i--) ls.append(new Option("Level " + i, String(i)));
+      ls.value = String(lv);
+      ls.onchange = () => updateDoc(doc(db, "members", m.id), { level: Number(ls.value) })
+        .then(() => flash(m.name + " is now Level " + ls.value)).catch(() => { flash("Couldn't change the level."); ls.value = String(lv); });
+      const lr = el("div", "actions"); lr.append(el("span", "hint", "Change level:"), ls); c.append(lr);
+    }
     if (me && me.isAdmin && removeMode) {
       const a = el("div", "actions");
       if (confirmDel.has(m.id)) {
