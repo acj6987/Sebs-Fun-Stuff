@@ -157,6 +157,11 @@ textarea.ans{text-align:left;font-size:22px;min-height:120px;resize:vertical}
 .lock form{max-width:320px}.lock.open{border-color:var(--jungle)}
 .mk{border-top:3px dashed var(--line);padding-top:16px;margin-top:16px}.mk h3{font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tag{background:var(--sun);color:#3a2a00;border-radius:99px;padding:2px 10px;font:600 14px var(--h)}
+.camwrap{position:relative;max-width:640px;margin:0 auto 14px;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.camwrap video{width:100%;height:100%;object-fit:cover;display:block}
+.camguide{position:absolute;inset:16% 10%;border:4px dashed rgba(255,255,255,.9);border-radius:16px;display:flex;align-items:flex-end;justify-content:center;color:#fff;font:600 16px var(--h);text-shadow:0 1px 3px #000;padding-bottom:6px}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:700 clamp(80px,16vw,140px) var(--h);color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.6)}
+.count.flashW{background:#fff;animation:fw .3s forwards}@keyframes fw{to{background:transparent}}
 footer{background:var(--jungle);color:#e3f3e6;font-size:.85em}
 footer p{margin:0 auto;max-width:1180px}
 @media(max-width:800px){.hero .wrap,.gu{grid-template-columns:minmax(0,1fr)}.hero svg.ollie{max-height:260px}.trio{grid-template-columns:minmax(0,1fr)}}
@@ -510,8 +515,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(
 const TESTS=[
  {id:'check',e:'🔍',name:'Reading check',desc:'Sounds, letters, spelling and memory. Spots signs of dyslexia (it can’t diagnose it).'},
  {id:'typing',e:'⌨️',name:'Typing test',desc:'Copy the text as fast and carefully as you can. See your words per minute.'},
- {id:'writing',e:'✏️',name:'Writing test',desc:'Ollie says a word and you write (type) the spelling.'},
- {id:'handwriting',e:'📷',name:'Handwriting test',desc:'Write words on paper and take a photo. Your grown-up marks it and sends you the results.'},
+ {id:'writing',e:'✏️',name:'Writing test',desc:'Ollie says a word and you type the spelling, or switch to the camera.'},
+ {id:'handwriting',e:'📷',name:'Handwriting test',desc:'No typing! Write on paper and show the camera. Your grown-up marks it and sends you the results.'},
  {id:'maths',e:'🔢',name:'Maths test',desc:'Ten questions: counting, adding, times tables and more, depending on your level.'}];
 function testsPage(){$('#testsTitle').textContent=S.name?`Tests for ${S.name}`:'Tests';$('#testDiff').innerHTML=diffHTML();marksNotice();
   $('#testList').innerHTML=TESTS.map(t=>`<button class="game" data-nav="${t.id}"><span class="e">${t.e}</span><h3>${t.name}</h3><span>${t.desc}</span><span class="tag">${DNAME[lvl()]} level</span></button>`).join('')}
@@ -548,7 +553,8 @@ big:[['necessary','It is necessary to wear a coat.'],['separate','Keep the cats 
 pro:[['conscientious','A conscientious pupil checks their work.'],['onomatopoeia','Buzz and pop are onomatopoeia.'],['accommodate','The hotel can accommodate fifty guests.'],['bureaucracy','There was too much bureaucracy.'],['mischievous','The mischievous monkey stole a banana.'],['silhouette','We saw the silhouette of an owl.'],['surveillance','The camera is for surveillance.'],['questionnaire','Please fill in the questionnaire.'],['entrepreneur','She is an entrepreneur.'],['rhinoceros','A rhinoceros has a horn.'],['chrysalis','A caterpillar makes a chrysalis.'],['pharaoh','The pharaoh lived in Egypt.']]};
 let W=null;
 function writingIntro(){const L=lvl(),bx=$('#writingBox');if(L==='tiny')return tooLittle(bx,'writing');
-  intro(bx,'✏️','Writing test','Ollie will say 8 words. Listen, then write each one by typing it. Press the speaker to hear it again as many times as you like.',()=>{W={L,items:pick(WRITE[L],8),i:0,ok:0,miss:[],first:true};writingQ()})}
+  intro(bx,'✏️','Writing test','Ollie will say 8 words. Listen, then write each one by typing it. Press the speaker to hear it again as many times as you like.',()=>{W={L,items:pick(WRITE[L],8),i:0,ok:0,miss:[],first:true};writingQ()});
+  $('#go').insertAdjacentHTML('afterend','<button class="btn alt" data-nav="handwriting">📷 Use the camera instead</button>')}
 function writingQ(){const [w,x]=W.items[W.i],bx=$('#writingBox'),pic=W.L==='little';
   const speak=()=>say(pic?`${w}. Write: ${w}.`:`${w}. ${x} Write: ${w}.`);
   bx.innerHTML=`<div class="gtop"><h2 style="margin:0">✏️ Writing test · ${DNAME[W.L]}</h2><div class="dots">${W.items.map((_,k)=>`<i class="${k<W.i?'on':''}"></i>`).join('')}</div>${backT}</div><div class="qcard"><p class="qtext">Listen and write the word</p>${pic?`<div class="qbig">${x}</div>`:''}<button class="hear" id="hear">${SPK} Hear the word</button><form id="wf"><input class="ans" id="wa" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Write the word"><div class="actions" style="justify-content:center;margin-top:14px"><button class="btn alt" type="button" id="hint">Hint</button><button class="btn" type="submit">Check</button></div></form><div class="flash" id="flash"></div></div>`;
@@ -648,22 +654,41 @@ async function readWord(img){try{const w=await Promise.race([loadOCR(),new Promi
 /* ---------- handwriting test (child side: never says right or wrong) ---------- */
 let HW=null;
 function handwritingIntro(){const L=lvl(),bx=$('#handwritingBox');if(L==='tiny')return tooLittle(bx,'handwriting');
-  intro(bx,'📷','Handwriting test',`You need <b>paper and a pencil</b>. Ollie will say 6 words. Write each word on your paper, then take a photo of it. Ollie won’t say if it’s right: your grown-up will mark your writing later and send you the results.`,()=>{
+  intro(bx,'📷','Handwriting test',`You need <b>paper and a pencil</b>. Ollie will say 6 words. Write each word on your paper, hold it up to the camera and press <b>Snap</b>. No typing! Ollie won’t say if it’s right: your grown-up will mark your writing later and send you the results.`,()=>{
     HW={id:'w'+Date.now(),name:S.name||'',age:S.age,level:L,date:when(),status:'writing',seen:false,msg:'',words:pick(WRITE[L],6).map(([w,x])=>({w,x,img:null,guess:undefined,mark:null}))};HW.i=0;hwQ()})}
-function hwQ(){const it=HW.words[HW.i],bx=$('#handwritingBox'),pic=HW.level==='little';
+/* live camera (works where the browser allows video; falls back to the photo button) */
+const CAM={stream:null,facing:'environment',failed:false};
+async function camStart(){if(CAM.stream)return true;if(CAM.failed||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
+  try{CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:CAM.facing,width:{ideal:1280},height:{ideal:720}},audio:false});return true}catch(e){CAM.failed=true;return false}}
+function camStop(){if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null}}
+function grab(v){const k=Math.min(1,900/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)}
+async function hwQ(){const it=HW.words[HW.i],bx=$('#handwritingBox'),pic=HW.level==='little';
   const speak=()=>say(pic?`${it.w}. Write: ${it.w}.`:`${it.w}. ${it.x} Write: ${it.w}.`);
   bx.innerHTML=`<div class="gtop"><h2 style="margin:0">📷 Handwriting · ${DNAME[HW.level]}</h2><div class="dots">${HW.words.map((_,k)=>`<i class="${k<HW.i?'on':''}"></i>`).join('')}</div>${backT}</div>
   <div class="qcard"><p class="qtext">Word ${HW.i+1}: listen, then write it on your paper</p>${pic?`<div class="qbig">${it.x}</div>`:''}<button class="hear" id="hear">${SPK} Hear the word</button>
-  <div id="snap"><label class="btn" style="display:inline-flex;align-items:center;gap:8px;border-radius:16px;padding:12px 22px;font:600 19px var(--h)">📷 Take a photo of my word<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
-  <p class="diffnote" style="margin:12px auto">On a phone or tablet this opens the camera. Get close so the word fills the picture.</p><button class="btn alt" id="skip">Skip this word</button></div><div class="flash" id="flash"></div></div>`;
+  <div id="snap"><p class="diffnote">Starting the camera…</p></div><div class="flash" id="flash"></div></div>`;
   $('#hear').onclick=speak;speak();
-  $('#skip').onclick=()=>hwNext();
-  $('#cam').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('#flash').textContent='Saving your photo…';
-    try{it.img=await shrink(f)}catch(err){$('#flash').textContent='Hmm, that photo didn’t work. Try again!';return}
-    $('#flash').textContent='';$('#snap').innerHTML=`<img src="${esc(it.img)}" alt="Your photo of the word" style="max-width:100%;max-height:260px;border-radius:16px;border:3px solid var(--line)"><div class="actions" style="justify-content:center;margin-top:12px"><button class="btn alt" id="retake">Take it again</button><button class="btn" id="nextW">${HW.i<HW.words.length-1?'Next word':'Finish'}</button></div>`;
-    $('#retake').onclick=hwQ;$('#nextW').onclick=()=>{const rec=HW,w=it;w.guess=undefined;readWord(w.img).then(g=>{w.guess=g;if(rec.status!=='writing')DB.put(rec)});hwNext()}}}
+  const live=await camStart();
+  if(location.hash!=='#handwriting'||!HW||HW.words[HW.i]!==it)return;
+  const snap=$('#snap');
+  if(live){snap.innerHTML=`<div class="camwrap"><video id="vid" autoplay playsinline muted></video><div class="camguide">Hold your word inside the box</div><div class="count" id="count"></div></div>
+    <div class="actions" style="justify-content:center"><button class="btn" id="snapB" style="font-size:22px;padding:14px 28px">📸 Done! Snap it</button><button class="btn alt" id="flip">Flip camera</button><button class="btn alt" id="skip">Skip</button></div>`;
+    const v=$('#vid');v.srcObject=CAM.stream;try{await v.play()}catch(e){}
+    $('#flip').onclick=()=>{camStop();CAM.facing=CAM.facing==='environment'?'user':'environment';hwQ()};
+    $('#skip').onclick=()=>hwNext();
+    $('#snapB').onclick=()=>{const b=$('#snapB');b.disabled=true;let n=3;const c=$('#count');
+      const t=()=>{if(!$('#count'))return;if(n>0){c.textContent=n;say(String(n),1.1);n--;setTimeout(t,900)}else{c.textContent='';if(!v.videoWidth){b.disabled=false;$('#flash').textContent='The camera isn’t ready yet. Try again!';return}
+        it.img=grab(v);c.classList.add('flashW');say('Snap!',1.1);setTimeout(()=>keep(it),250)}};t()}}
+  else{snap.innerHTML=`<label class="btn" style="display:inline-flex;align-items:center;gap:8px;border-radius:16px;padding:12px 22px;font:600 19px var(--h)">📷 Take a photo of my word<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+    <p class="diffnote" style="margin:12px auto;max-width:520px">Live video isn’t allowed here, so this opens the camera to take a photo instead. Get close so the word fills the picture.</p><div class="actions" style="justify-content:center"><button class="btn alt" id="retryCam">Try live video again</button><button class="btn alt" id="skip">Skip this word</button></div>`;
+    $('#skip').onclick=()=>hwNext();$('#retryCam').onclick=()=>{CAM.failed=false;hwQ()};
+    $('#cam').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('#flash').textContent='Saving your photo…';
+      try{it.img=await shrink(f)}catch(err){$('#flash').textContent='Hmm, that photo didn’t work. Try again!';return}
+      $('#flash').textContent='';keep(it)}}}
+function keep(it){$('#snap').innerHTML=`<img src="${esc(it.img)}" alt="Your picture of the word" style="max-width:100%;max-height:300px;border-radius:16px;border:3px solid var(--line)"><p class="diffnote">Can you see your word clearly?</p><div class="actions" style="justify-content:center"><button class="btn alt" id="retake">Take it again</button><button class="btn" id="nextW">${HW.i<HW.words.length-1?'Yes! Next word':'Yes! Finish'}</button></div>`;
+  $('#retake').onclick=hwQ;$('#nextW').onclick=()=>{const rec=HW,w=it;w.guess=undefined;readWord(w.img).then(g=>{w.guess=g;if(rec.status!=='writing')DB.put(rec)});hwNext()}}
 function hwNext(){HW.i++;if(HW.i<HW.words.length)return hwQ();
-  const rec=HW;delete rec.i;rec.status='waiting';DB.put(rec);addStar();
+  camStop();const rec=HW;delete rec.i;rec.status='waiting';DB.put(rec);addStar();
   $('#handwritingBox').innerHTML=`<div class="qcard"><div class="qbig">🦉✏️</div><h2>All done, ${who()}!</h2><p style="margin-inline:auto">Ollie has saved your writing. Ask your grown-up to mark it in the <b>Grown-ups</b> area. When they send your marks, they’ll appear on the Tests page. ★ You earned a star for trying!</p><div class="actions" style="justify-content:center">${backT}</div></div>`;say(`All done! Ask your grown-up to mark your writing.`);confetti()}
 
 /* ---------- child: see marks the grown-up sent ---------- */
@@ -708,8 +733,8 @@ function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)re
 /* ---------- routing ---------- */
 const VIEWS=['home','tests','check','typing','writing','handwriting','maths','games','play','grown-ups'];
 function route(){let h=location.hash.slice(1);if(!VIEWS.includes(h))h='home';try{speechSynthesis.cancel()}catch(e){}
-  VIEWS.forEach(v=>$('#v-'+v).hidden=v!==h);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(h==='play'?'games':['check','typing','writing','handwriting','maths'].includes(h)?'tests':h)));
-  if(h==='check')checkIntro();if(h==='tests')testsPage();if(h==='typing')typingIntro();if(h==='writing')writingIntro();if(h==='maths')mathsIntro();if(h==='handwriting')handwritingIntro();if(h==='grown-ups')markArea();else unlocked=false;if(h==='home')$('#diffBox').innerHTML=diffHTML();if(h==='games')gamesPage();if(h==='play')startGame(G0);window.scrollTo(0,0)}
+  VIEWS.forEach(v=>$('#v-'+v).hidden=v!==h);['check','typing','writing','handwriting','maths','play'].forEach(v=>{if(v!==h)$('#v-'+v+' .wrap').innerHTML=''});document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(h==='play'?'games':['check','typing','writing','handwriting','maths'].includes(h)?'tests':h)));
+  if(h==='check')checkIntro();if(h==='tests')testsPage();if(h==='typing')typingIntro();if(h==='writing')writingIntro();if(h==='maths')mathsIntro();if(h==='handwriting')handwritingIntro();else camStop();if(h==='grown-ups')markArea();else unlocked=false;if(h==='home')$('#diffBox').innerHTML=diffHTML();if(h==='games')gamesPage();if(h==='play')startGame(G0);window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 applySet();setAge(S.age);route();
 }
