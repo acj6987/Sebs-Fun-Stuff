@@ -146,6 +146,17 @@ textarea.ans{text-align:left;font-size:22px;min-height:120px;resize:vertical}
 .pics{font-size:clamp(34px,6vw,48px);line-height:1.3;margin:4px 0 12px;overflow-wrap:anywhere}
 .timer{font:600 18px var(--h);color:var(--soft);font-variant-numeric:tabular-nums}
 .miss{text-align:left;margin:0 auto 16px;max-width:520px}.miss li{margin:.3em 0}
+.notice{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:14px 18px;margin:0 0 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.notice.new{border-color:var(--coral)}.notice>button{margin-left:auto}.notice .seen{flex-basis:100%}
+.mkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:12px 0}
+.mkgrid figure{margin:0;background:var(--bg);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.mkgrid img,.noimg{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:10px}
+.noimg{display:grid;place-items:center;color:#777;font-size:.85em}
+.mkgrid figcaption{font-size:.92em}.mkgrid .big{font-size:24px}.mkgrid .chips button{font-size:15px;min-height:40px;padding:6px 10px}
+.lock{background:var(--card);border:3px solid var(--line);border-radius:28px;padding:clamp(18px,3vw,32px);margin-bottom:28px}
+.lock form{max-width:320px}.lock.open{border-color:var(--jungle)}
+.mk{border-top:3px dashed var(--line);padding-top:16px;margin-top:16px}.mk h3{font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{background:var(--sun);color:#3a2a00;border-radius:99px;padding:2px 10px;font:600 14px var(--h)}
 footer{background:var(--jungle);color:#e3f3e6;font-size:.85em}
 footer p{margin:0 auto;max-width:1180px}
 @media(max-width:800px){.hero .wrap,.gu{grid-template-columns:minmax(0,1fr)}.hero svg.ollie{max-height:260px}.trio{grid-template-columns:minmax(0,1fr)}}
@@ -235,12 +246,14 @@ footer p{margin:0 auto;max-width:1180px}
   <div class="wrap">
     <h2 id="testsTitle">Tests</h2>
     <p>Pick a test. You can do them as many times as you like, and every right answer earns a star.</p>
+    <div id="testsNotice"></div>
     <div id="testDiff"></div>
     <div class="games" id="testList"></div>
   </div>
 </section>
 <section class="view band" id="v-typing" hidden><div class="wrap" id="typingBox"></div></section>
 <section class="view band" id="v-writing" hidden><div class="wrap" id="writingBox"></div></section>
+<section class="view band" id="v-handwriting" hidden><div class="wrap" id="handwritingBox"></div></section>
 <section class="view band" id="v-maths" hidden><div class="wrap" id="mathsBox"></div></section>
 
 <!-- GAMES -->
@@ -261,6 +274,7 @@ footer p{margin:0 auto;max-width:1180px}
 <!-- GROWN-UPS -->
 <section class="view band" id="v-grown-ups" hidden>
   <div class="wrap">
+    <div id="markArea"></div>
     <h2>For parents, carers and teachers</h2>
     <p>Dyslexia is a common learning difference that mainly affects reading and spelling. It is thought to affect around 1 in 10 people to some degree. It has nothing to do with intelligence, and with the right support dyslexic children do very well.</p>
     <div class="note"><b>Important:</b> the Reading Jungle check is a light-hearted screener, not a diagnosis. Results can be affected by tiredness, nerves, age, hearing or eyesight, and whether English is a first language. If you are worried, talk to your child’s teacher or school SENCo first; they can arrange a proper assessment by a specialist teacher or educational psychologist.</div>
@@ -289,7 +303,7 @@ footer p{margin:0 auto;max-width:1180px}
 </section>
 </main>
 
-<footer class="band"><p>Reading Jungle is for fun and learning. It cannot diagnose dyslexia. Nothing you type leaves this device: your name, age and stars are only remembered in this browser.</p></footer>
+<footer class="band"><p>Reading Jungle is for fun and learning. It cannot diagnose dyslexia. Nothing you type leaves this device: your name, age, stars and handwriting photos are only kept in this browser. The computer’s handwriting reader runs on this device too.</p></footer>
 
 <dialog id="settings">
   <h3>Make reading comfy</h3>
@@ -497,8 +511,9 @@ const TESTS=[
  {id:'check',e:'🔍',name:'Reading check',desc:'Sounds, letters, spelling and memory. Spots signs of dyslexia (it can’t diagnose it).'},
  {id:'typing',e:'⌨️',name:'Typing test',desc:'Copy the text as fast and carefully as you can. See your words per minute.'},
  {id:'writing',e:'✏️',name:'Writing test',desc:'Ollie says a word and you write (type) the spelling.'},
+ {id:'handwriting',e:'📷',name:'Handwriting test',desc:'Write words on paper and take a photo. Your grown-up marks it and sends you the results.'},
  {id:'maths',e:'🔢',name:'Maths test',desc:'Ten questions: counting, adding, times tables and more, depending on your level.'}];
-function testsPage(){$('#testsTitle').textContent=S.name?`Tests for ${S.name}`:'Tests';$('#testDiff').innerHTML=diffHTML();
+function testsPage(){$('#testsTitle').textContent=S.name?`Tests for ${S.name}`:'Tests';$('#testDiff').innerHTML=diffHTML();marksNotice();
   $('#testList').innerHTML=TESTS.map(t=>`<button class="game" data-nav="${t.id}"><span class="e">${t.e}</span><h3>${t.name}</h3><span>${t.desc}</span><span class="tag">${DNAME[lvl()]} level</span></button>`).join('')}
 const backT='<button class="btn alt" data-nav="tests">All tests</button>';
 const linkBtn=(h,t)=>`<a class="btn alt" href="#${h}" style="text-decoration:none;display:inline-flex;align-items:center;border-radius:16px">${t}</a>`;
@@ -614,13 +629,87 @@ function mathsEnd(){const bx=$('#mathsBox'),n=M.ok,ms=Date.now()-M.t0;
   bx.innerHTML=`<div class="qcard"><div class="qbig">${n===10?'🏆':n>=7?'🌟':'🦉'}</div><h2>${n===10?'Maths master!':n>=7?'Great maths!':'Good practice!'}</h2><div class="stats"><div><b>${n}/10</b>right</div><div><b>${fmtT(ms)}</b>time</div><div><b>★ ${n}</b>stars</div></div>${M.miss.length?`<p style="margin-inline:auto">Ones to look at again:</p><ul class="miss">${M.miss.map(([q,v,a])=>`<li>${esc(q.replace(' = ?',''))} = <b>${a}</b> (you said ${v})</li>`).join('')}</ul>`:'<p style="margin-inline:auto">All right! Try a harder level next.</p>'}<div class="actions" style="justify-content:center"><button class="btn" id="magain">Play again</button>${backT}</div></div>`;
   $('#magain').onclick=mathsIntro;say(`You got ${n} out of 10!`);if(n>=7)confetti()}
 
+/* ---------- saved work (IndexedDB, falls back to memory) ---------- */
+const DB={d:undefined,mem:[],
+ async open(){if(this.d!==undefined)return this.d;try{this.d=await new Promise((res,rej)=>{const r=indexedDB.open('reading-jungle',1);r.onupgradeneeded=()=>r.result.createObjectStore('work',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){this.d=null}return this.d},
+ async all(){const d=await this.open();if(!d)return this.mem.slice();return new Promise(res=>{try{const r=d.transaction('work').objectStore('work').getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>res([])}catch(e){res([])}})},
+ async put(x){const d=await this.open();if(!d){this.mem=this.mem.filter(y=>y.id!==x.id).concat(x);return}return new Promise(res=>{try{const t=d.transaction('work','readwrite');t.objectStore('work').put(x);t.oncomplete=res;t.onerror=res}catch(e){res()}})},
+ async del(id){const d=await this.open();if(!d){this.mem=this.mem.filter(y=>y.id!==id);return}return new Promise(res=>{try{const t=d.transaction('work','readwrite');t.objectStore('work').delete(id);t.oncomplete=res;t.onerror=res}catch(e){res()}})},
+ async clear(){for(const x of await this.all())await this.del(x.id)}};
+const when=()=>new Date().toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+
+/* ---------- photo + computer reading ---------- */
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};img.src=u})}
+let ocrP=null;
+function loadOCR(){if(ocrP)return ocrP;ocrP=new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})
+  .then(async()=>{const w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'7'});return w});ocrP.catch(()=>{ocrP=null});return ocrP}
+async function readWord(img){try{const w=await Promise.race([loadOCR(),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),45000))]);const r=await w.recognize(img);return (r.data.text||'').replace(/[^A-Za-z' -]/g,'').trim()}catch(e){return null}}
+
+/* ---------- handwriting test (child side: never says right or wrong) ---------- */
+let HW=null;
+function handwritingIntro(){const L=lvl(),bx=$('#handwritingBox');if(L==='tiny')return tooLittle(bx,'handwriting');
+  intro(bx,'📷','Handwriting test',`You need <b>paper and a pencil</b>. Ollie will say 6 words. Write each word on your paper, then take a photo of it. Ollie won’t say if it’s right: your grown-up will mark your writing later and send you the results.`,()=>{
+    HW={id:'w'+Date.now(),name:S.name||'',age:S.age,level:L,date:when(),status:'writing',seen:false,msg:'',words:pick(WRITE[L],6).map(([w,x])=>({w,x,img:null,guess:undefined,mark:null}))};HW.i=0;hwQ()})}
+function hwQ(){const it=HW.words[HW.i],bx=$('#handwritingBox'),pic=HW.level==='little';
+  const speak=()=>say(pic?`${it.w}. Write: ${it.w}.`:`${it.w}. ${it.x} Write: ${it.w}.`);
+  bx.innerHTML=`<div class="gtop"><h2 style="margin:0">📷 Handwriting · ${DNAME[HW.level]}</h2><div class="dots">${HW.words.map((_,k)=>`<i class="${k<HW.i?'on':''}"></i>`).join('')}</div>${backT}</div>
+  <div class="qcard"><p class="qtext">Word ${HW.i+1}: listen, then write it on your paper</p>${pic?`<div class="qbig">${it.x}</div>`:''}<button class="hear" id="hear">${SPK} Hear the word</button>
+  <div id="snap"><label class="btn" style="display:inline-flex;align-items:center;gap:8px;border-radius:16px;padding:12px 22px;font:600 19px var(--h)">📷 Take a photo of my word<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+  <p class="diffnote" style="margin:12px auto">On a phone or tablet this opens the camera. Get close so the word fills the picture.</p><button class="btn alt" id="skip">Skip this word</button></div><div class="flash" id="flash"></div></div>`;
+  $('#hear').onclick=speak;speak();
+  $('#skip').onclick=()=>hwNext();
+  $('#cam').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('#flash').textContent='Saving your photo…';
+    try{it.img=await shrink(f)}catch(err){$('#flash').textContent='Hmm, that photo didn’t work. Try again!';return}
+    $('#flash').textContent='';$('#snap').innerHTML=`<img src="${esc(it.img)}" alt="Your photo of the word" style="max-width:100%;max-height:260px;border-radius:16px;border:3px solid var(--line)"><div class="actions" style="justify-content:center;margin-top:12px"><button class="btn alt" id="retake">Take it again</button><button class="btn" id="nextW">${HW.i<HW.words.length-1?'Next word':'Finish'}</button></div>`;
+    $('#retake').onclick=hwQ;$('#nextW').onclick=()=>{const rec=HW,w=it;w.guess=undefined;readWord(w.img).then(g=>{w.guess=g;if(rec.status!=='writing')DB.put(rec)});hwNext()}}}
+function hwNext(){HW.i++;if(HW.i<HW.words.length)return hwQ();
+  const rec=HW;delete rec.i;rec.status='waiting';DB.put(rec);addStar();
+  $('#handwritingBox').innerHTML=`<div class="qcard"><div class="qbig">🦉✏️</div><h2>All done, ${who()}!</h2><p style="margin-inline:auto">Ollie has saved your writing. Ask your grown-up to mark it in the <b>Grown-ups</b> area. When they send your marks, they’ll appear on the Tests page. ★ You earned a star for trying!</p><div class="actions" style="justify-content:center">${backT}</div></div>`;say(`All done! Ask your grown-up to mark your writing.`);confetti()}
+
+/* ---------- child: see marks the grown-up sent ---------- */
+async function marksNotice(){const box=$('#testsNotice');if(!box)return;const mine=(await DB.all()).filter(r=>r.status==='marked'&&(!S.name||!r.name||r.name===S.name)).sort((a,b)=>a.id<b.id?1:-1).slice(0,5);
+  box.innerHTML=mine.map(r=>{const n=r.words.filter(w=>w.mark).length;return `<div class="notice${r.seen?'':' new'}"><b>${r.seen?'Marked handwriting':'✉️ New! Your grown-up marked your handwriting'}</b> · ${esc(r.date)}<button class="btn${r.seen?' alt':''}" data-see="${esc(r.id)}">${r.seen?'Look again':'See my marks'}</button><div class="seen" id="see-${esc(r.id)}" hidden><div class="mkgrid">${r.words.map(w=>`<figure>${w.img?`<img src="${esc(w.img)}" alt="">`:'<div class="noimg">No photo</div>'}<figcaption><span class="big">${w.mark?'✅':'❌'}</span> ${esc(w.w)}</figcaption></figure>`).join('')}</div>${r.msg?`<p class="note"><b>Message:</b> ${esc(r.msg)}</p>`:''}<p><b>${n} out of ${r.words.length}</b> right.</p></div></div>`}).join('');
+  box.querySelectorAll('[data-see]').forEach(b=>b.onclick=async()=>{const r=mine.find(x=>x.id===b.dataset.see);const d=$('#see-'+CSS.escape(r.id));d.hidden=!d.hidden;
+    if(!r.seen){r.seen=true;const n=r.words.filter(w=>w.mark).length;starsFor(n);await DB.put(r);b.textContent='Hide';say(`Your grown-up marked your writing. ${n} out of ${r.words.length}!${r.msg?' They said: '+r.msg:''}`);if(n>=4)confetti()}})}
+
+/* ---------- grown-ups' private marking area (PIN) ---------- */
+let unlocked=false,forgot=0;
+async function hashPin(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rj-pin-'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=7;for(const c of 'rj-pin-'+p)h=(h*31+c.charCodeAt(0))|0;return 'x'+h}}
+async function markArea(){const box=$('#markArea'),has=store.get('pin',null);
+  if(!unlocked){box.innerHTML=`<div class="lock"><h2>🔒 Marking area</h2><p>${has?'Enter your grown-up PIN to mark handwriting tests.':'Set a PIN so only grown-ups can mark handwriting tests. Pick 4 to 8 numbers that your child doesn’t know.'}</p>
+    <form id="pinF"><input class="ans" id="pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" aria-label="PIN">${has?'':'<input class="ans" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Type it again" aria-label="Type the PIN again" style="margin-top:10px">'}
+    <div class="actions" style="margin-top:12px"><button class="btn" type="submit">${has?'Unlock':'Set PIN'}</button>${has?'<button class="btn alt" type="button" id="forgot">Forgot PIN?</button>':''}</div></form><p class="flash" id="pinMsg" style="font-size:18px"></p></div>`;
+    $('#pinF').onsubmit=async e=>{e.preventDefault();const p=$('#pin1').value.trim(),m=$('#pinMsg');if(!/^\d{4,8}$/.test(p)){m.textContent='Use 4 to 8 numbers.';return}
+      if(!has){if(p!==$('#pin2').value.trim()){m.textContent='The two PINs don’t match.';return}store.set('pin',await hashPin(p));unlocked=true;return markArea()}
+      if(await hashPin(p)===has){unlocked=true;forgot=0;markArea()}else{m.textContent='That PIN isn’t right.';$('#pin1').value=''}};
+    const fg=$('#forgot');if(fg)fg.onclick=async()=>{const m=$('#pinMsg');if(!forgot){forgot=1;fg.textContent='Yes, reset PIN and delete saved writing';m.textContent='Resetting the PIN also deletes all saved handwriting tests on this device, so a child can’t use it to sneak a look. Press again to confirm.';return}
+      await DB.clear();store.set('pin',null);forgot=0;markArea()};
+    return}
+  const all=(await DB.all()).filter(r=>r.status!=='writing').sort((a,b)=>(b.status==='waiting')-(a.status==='waiting')||(a.id<b.id?1:-1));
+  box.innerHTML=`<div class="lock open"><div class="gtop" style="max-width:none"><h2 style="margin:0">🔓 Marking area</h2><div class="actions"><button class="btn alt" id="chPin">Change PIN</button><button class="btn" id="lockB">Lock</button></div></div>
+   <p>The computer has a guess at each word, but it often struggles with children’s handwriting, so please check every photo. Tap ✓ or ✗, add a message if you like, then send the marks. Your child sees the ticks and crosses on their Tests page.</p>
+   ${all.length?all.map(r=>markCard(r)).join(''):'<p class="note">No handwriting tests yet. They appear here when a child finishes the Handwriting test on this device.</p>'}</div>`;
+  $('#lockB').onclick=()=>{unlocked=false;markArea()};$('#chPin').onclick=()=>{store.set('pin',null);unlocked=false;markArea()};
+  all.forEach(r=>{const el=$('#mk-'+CSS.escape(r.id));if(!el)return;
+    el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{r.words[+b.dataset.w].mark=b.dataset.m==='1';b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));DB.put(r)});
+    el.querySelector('.send').onclick=async()=>{const left=r.words.filter(w=>w.mark==null).length,f=el.querySelector('.flash');if(left){f.textContent=`Please mark ${left} more word${left>1?'s':''} first.`;return}
+      r.msg=el.querySelector('textarea').value.trim().slice(0,300);r.status='marked';r.seen=false;await DB.put(r);f.textContent=`Sent! ${r.name||'Your child'} will see it on the Tests page.`;el.querySelector('.st').textContent='Marks sent'};
+    let sure=0;el.querySelector('.delB').onclick=async e=>{if(!sure){sure=1;e.target.textContent='Press again to delete';return}await DB.del(r.id);markArea()};
+    if(r.words.some(w=>w.img&&w.guess===undefined))r.words.forEach((w,k)=>{if(w.img&&w.guess===undefined){const g=el.querySelector(`[data-g="${k}"]`);if(g)g.textContent='Computer is reading…';readWord(w.img).then(t=>{w.guess=t;if(w.mark==null&&t)w.mark=t.toLowerCase()===w.w.toLowerCase()?true:null;DB.put(r);if(unlocked&&location.hash==='#grown-ups')markArea()})}})})}
+function markCard(r){const guessTxt=w=>w.guess===undefined?(w.img?'Computer is reading…':''):w.guess===null?'Computer couldn’t read it':w.guess?`Computer read: “${esc(w.guess)}” ${w.guess.toLowerCase()===w.w.toLowerCase()?'(matches)':'(doesn’t match)'}`:'Computer couldn’t find any letters';
+  r.words.forEach(w=>{if(w.mark==null&&w.guess&&w.guess.toLowerCase()===w.w.toLowerCase())w.mark=true});
+  return `<article class="mk" id="mk-${esc(r.id)}"><h3>${esc(r.name||'No name')}, age ${esc(r.age)} · ${esc(DNAME[r.level]||'')} · ${esc(r.date)} <span class="st tag">${r.status==='marked'?(r.seen?'Seen by child':'Marks sent'):'Waiting to be marked'}</span></h3>
+  <div class="mkgrid">${r.words.map((w,k)=>`<figure>${w.img?`<img src="${esc(w.img)}" alt="Photo of the word ${esc(w.w)}">`:'<div class="noimg">Skipped, no photo</div>'}<figcaption>Word: <b>${esc(w.w)}</b><br><small data-g="${k}">${guessTxt(w)}</small><div class="chips"><button data-w="${k}" data-m="1" aria-pressed="${w.mark===true}">✓ Right</button><button data-w="${k}" data-m="0" aria-pressed="${w.mark===false}">✗ Not yet</button></div></figcaption></figure>`).join('')}</div>
+  <label for="msg-${esc(r.id)}" style="font:600 17px var(--h)">Message for ${esc(r.name||'your child')} (optional)</label><textarea class="ans" id="msg-${esc(r.id)}" maxlength="300" style="min-height:70px;font-size:18px" placeholder="Brilliant handwriting! Let’s practise ‘because’ tomorrow.">${esc(r.msg||'')}</textarea>
+  <div class="actions" style="margin-top:10px"><button class="btn send">Send marks</button><button class="btn alt delB">Delete</button></div><div class="flash" style="font-size:18px"></div></article>`}
+
 function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=document.createElement('div');c.className='confetti';const cols=['#ff6a3d','#ffc93c','#9bd36a','#1f6b45','#5ab0ff'];c.innerHTML=Array.from({length:60},()=>`<i style="left:${Math.random()*100}%;background:${cols[Math.floor(Math.random()*5)]};animation-delay:${Math.random()*.6}s;animation-duration:${1.4+Math.random()}s"></i>`).join('');document.body.appendChild(c);setTimeout(()=>c.remove(),3200)}
 
 /* ---------- routing ---------- */
-const VIEWS=['home','tests','check','typing','writing','maths','games','play','grown-ups'];
+const VIEWS=['home','tests','check','typing','writing','handwriting','maths','games','play','grown-ups'];
 function route(){let h=location.hash.slice(1);if(!VIEWS.includes(h))h='home';try{speechSynthesis.cancel()}catch(e){}
-  VIEWS.forEach(v=>$('#v-'+v).hidden=v!==h);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(h==='play'?'games':['check','typing','writing','maths'].includes(h)?'tests':h)));
-  if(h==='check')checkIntro();if(h==='tests')testsPage();if(h==='typing')typingIntro();if(h==='writing')writingIntro();if(h==='maths')mathsIntro();if(h==='home')$('#diffBox').innerHTML=diffHTML();if(h==='games')gamesPage();if(h==='play')startGame(G0);window.scrollTo(0,0)}
+  VIEWS.forEach(v=>$('#v-'+v).hidden=v!==h);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(h==='play'?'games':['check','typing','writing','handwriting','maths'].includes(h)?'tests':h)));
+  if(h==='check')checkIntro();if(h==='tests')testsPage();if(h==='typing')typingIntro();if(h==='writing')writingIntro();if(h==='maths')mathsIntro();if(h==='handwriting')handwritingIntro();if(h==='grown-ups')markArea();else unlocked=false;if(h==='home')$('#diffBox').innerHTML=diffHTML();if(h==='games')gamesPage();if(h==='play')startGame(G0);window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 applySet();setAge(S.age);route();
 }
