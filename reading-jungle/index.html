@@ -129,6 +129,23 @@ dialog legend{font:600 19px var(--h);margin-bottom:8px}
 .chips button[aria-pressed=true]{border-color:var(--coral);background:var(--coral);color:#fff}
 .gu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
 .gu ul{padding-left:1.2em;margin:0 0 1em}.gu li{margin:.3em 0}
+.diff{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.diff>span{font:600 18px var(--h)}
+.diffnote{color:var(--soft);font-size:.9em;margin:10px 0}
+.qcard .diff{justify-content:center}
+.ttext{font:500 clamp(22px,3vw,30px)/1.7 var(--f);text-align:left;background:var(--bg);border-radius:18px;padding:16px 20px;margin:0 0 16px;letter-spacing:.02em;overflow-wrap:anywhere}
+.ttext span{border-radius:4px}.ttext .g{color:#2e7d12;background:#d8f5c2}.ttext .r{color:#fff;background:#e0442a}.ttext .c{box-shadow:inset 0 -4px 0 var(--coral)}
+:root[data-theme=dark] .ttext .g{color:#c9f0a8;background:#24481a}
+.ans{width:100%;font:600 26px var(--f);padding:12px 16px;border-radius:16px;border:3px solid var(--line);background:var(--bg);color:var(--ink);min-height:58px;text-align:center}
+textarea.ans{text-align:left;font-size:22px;min-height:120px;resize:vertical}
+.ans.ok{border-color:#5aa82d}.ans.no{border-color:#e0442a}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.stats div{background:var(--bg);border-radius:18px;padding:14px;text-align:center}
+.stats b{display:block;font:700 clamp(30px,5vw,44px)/1.1 var(--h);white-space:nowrap}
+.mq{font:700 clamp(40px,8vw,68px)/1.2 var(--f);margin:8px 0 14px;white-space:nowrap}
+.pics{font-size:clamp(34px,6vw,48px);line-height:1.3;margin:4px 0 12px;overflow-wrap:anywhere}
+.timer{font:600 18px var(--h);color:var(--soft);font-variant-numeric:tabular-nums}
+.miss{text-align:left;margin:0 auto 16px;max-width:520px}.miss li{margin:.3em 0}
 footer{background:var(--jungle);color:#e3f3e6;font-size:.85em}
 footer p{margin:0 auto;max-width:1180px}
 @media(max-width:800px){.hero .wrap,.gu{grid-template-columns:minmax(0,1fr)}.hero svg.ollie{max-height:260px}.trio{grid-template-columns:minmax(0,1fr)}}
@@ -139,7 +156,7 @@ footer p{margin:0 auto;max-width:1180px}
 <header><div class="wrap">
   <a class="logo" href="#home"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="22" r="16" fill="#8a5a33"/><ellipse cx="20" cy="27" rx="9" ry="9" fill="#e9c79a"/><circle cx="14" cy="18" r="6" fill="#fff"/><circle cx="26" cy="18" r="6" fill="#fff"/><circle cx="14.5" cy="18.5" r="3" fill="#1d2b22"/><circle cx="25.5" cy="18.5" r="3" fill="#1d2b22"/><path d="M18 22h4l-2 4z" fill="#ff9a3c"/><path d="M6 10l6 4-6 1zM34 10l-6 4 6 1z" fill="#8a5a33"/></svg>Reading Jungle</a>
   <nav aria-label="Main">
-    <a href="#home">Home</a><a href="#check">Reading check</a><a href="#games">Games</a><a href="#grown-ups">Grown-ups</a>
+    <a href="#home">Home</a><a href="#tests">Tests</a><a href="#games">Games</a><a href="#grown-ups">Grown-ups</a>
   </nav>
   <span class="stars" id="stars" title="Stars you have earned">★ 0</span>
   <button class="aa" id="aaBtn" aria-label="Reading settings">Aa</button>
@@ -181,7 +198,7 @@ footer p{margin:0 auto;max-width:1180px}
       </svg>
       <div>
         <h1>Hi! I’m Ollie the owl.</h1>
-        <p>Let’s find out how your reading brain works, then play animal games that make letters and sounds easier.</p>
+        <p>Try the reading, typing, writing and maths tests, then play animal games that make letters and sounds easier.</p>
         <form class="form" id="who" autocomplete="off">
           <label for="name">What’s your name?</label>
           <input type="text" id="name" maxlength="24" placeholder="Rosie">
@@ -191,8 +208,9 @@ footer p{margin:0 auto;max-width:1180px}
             <input type="number" id="age" min="1" max="120" value="7" inputmode="numeric">
           </div>
           <div class="bandmsg" id="bandmsg" aria-live="polite"></div>
+          <div id="diffBox"></div>
           <div class="actions">
-            <button class="btn" type="submit" id="goCheck">Start the reading check</button>
+            <button class="btn" type="submit" id="goCheck">Choose a test</button>
             <button class="btn alt" type="button" id="goGames">Play games</button>
           </div>
         </form>
@@ -201,7 +219,7 @@ footer p{margin:0 auto;max-width:1180px}
     <div class="leaves"></div>
   </div>
   <div class="band"><div class="wrap trio">
-    <div class="tile"><div class="em">🔍</div><h3>The reading check</h3><p>About 15 friendly questions on sounds, letters, spelling and memory. Ollie reads every question out loud, so you don’t have to read it all yourself.</p></div>
+    <div class="tile"><div class="em">🔍</div><h3>Four kinds of test</h3><p>A reading check for signs of dyslexia, plus typing, writing (spelling) and maths tests. From age 6 you pick Easy, Medium, Hard or Super hard. Ollie reads questions out loud.</p></div>
     <div class="tile"><div class="em">🦁</div><h3>Animal learning games</h3><p>Rhymes, starting sounds, the b-or-d bed trick, clapping syllables and spelling animals. Every right answer earns a star.</p></div>
     <div class="tile"><div class="em">💛</div><h3>Just a check, not a test you can fail</h3><p>Lots of clever, creative people are dyslexic. This check only spots signs. A teacher or specialist is the one who can say for sure.</p></div>
   </div></div>
@@ -212,11 +230,25 @@ footer p{margin:0 auto;max-width:1180px}
   <div class="wrap" id="checkBox"></div>
 </section>
 
+<!-- TESTS -->
+<section class="view band" id="v-tests" hidden>
+  <div class="wrap">
+    <h2 id="testsTitle">Tests</h2>
+    <p>Pick a test. You can do them as many times as you like, and every right answer earns a star.</p>
+    <div id="testDiff"></div>
+    <div class="games" id="testList"></div>
+  </div>
+</section>
+<section class="view band" id="v-typing" hidden><div class="wrap" id="typingBox"></div></section>
+<section class="view band" id="v-writing" hidden><div class="wrap" id="writingBox"></div></section>
+<section class="view band" id="v-maths" hidden><div class="wrap" id="mathsBox"></div></section>
+
 <!-- GAMES -->
 <section class="view band" id="v-games" hidden>
   <div class="wrap">
     <h2 id="gamesTitle">Animal learning games</h2>
-    <p id="gamesSub">Pick a game. The ones with an orange border are best for your age.</p>
+    <p id="gamesSub">Pick a game. The ones with an orange border are best for your level.</p>
+    <div id="gameDiff"></div>
     <div class="games" id="gameList"></div>
   </div>
 </section>
@@ -275,10 +307,15 @@ footer p{margin:0 auto;max-width:1180px}
 const $=s=>document.querySelector(s), root=document.documentElement;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('rj_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('rj_'+k,JSON.stringify(v))}catch(e){}}};
-const S={name:store.get('name',''),age:store.get('age',7),stars:store.get('stars',0),font:store.get('font','lexend'),tint:store.get('tint','sun'),big:store.get('big',false),space:store.get('space',false)};
+const S={name:store.get('name',''),age:store.get('age',7),stars:store.get('stars',0),font:store.get('font','lexend'),tint:store.get('tint','sun'),big:store.get('big',false),space:store.get('space',false),diff:store.get('diff',null)};
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const pick=(a,n)=>shuffle(a).slice(0,n);
-const band=a=>a<=3?'tiny':a<=6?'little':a<=11?'kid':'big';
+const band=a=>a<=3?'tiny':a<=5?'little':a<=7?'little':a<=11?'kid':'big';
+const DIFFS=[['little','Easy'],['kid','Medium'],['big','Hard'],['pro','Super hard']];
+const DNAME={tiny:'Tiny tots',little:'Easy',kid:'Medium',big:'Hard',pro:'Super hard'};
+const lvl=()=>S.age<=3?'tiny':S.age<=5?'little':(DIFFS.some(d=>d[0]===S.diff)?S.diff:band(S.age));
+function diffHTML(){if(S.age<=5)return `<p class="diffnote">Age ${S.age} always gets the ${S.age<=3?'tiny tots':'easy'} level. From age 6 you can choose how hard it is.</p>`;
+  return `<div class="diff"><span>Difficulty:</span><div class="chips" data-diff>${DIFFS.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${lvl()===v}">${l}</button>`).join('')}</div></div>`}
 const who=()=>S.name?esc(S.name):'explorer';
 const SPK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 
@@ -302,14 +339,18 @@ function addStar(){S.stars++;store.set('stars',S.stars);applySet()}
 
 /* ---------- name & age ---------- */
 const BANDMSG={tiny:'Little ones are too young for the check. Ollie has listen-and-tap games, and the best help of all is sharing stories and singing rhymes together.',
-little:'For ages 4–6: a listening check with pictures. A grown-up can sit with you and press the speaker button.',
+little:'For ages 4–5: everything stays easy, with pictures and listening. A grown-up can sit with you and press the speaker button.',
+six:'Age 6 and up: pick how hard you want the tests and games to be. You can change it any time.',
 kid:'For ages 7–11: sounds, letters, spelling, memory and a few “how does reading feel?” questions.',
 big:'For ages 12 and up: sounds, made-up words, spelling, memory and everyday reading questions.'};
-function setAge(v,src){v=Math.max(1,Math.min(120,parseInt(v,10)||1));S.age=v;store.set('age',v);if(src!=='r')$('#ageR').value=Math.min(99,v);if(src!=='n')$('#age').value=v;$('#bandmsg').textContent=BANDMSG[band(v)]}
-$('#ageR').oninput=e=>setAge(e.target.value,'r');
-$('#age').oninput=e=>{if(e.target.value!=='')setAge(e.target.value,'n')};
+function setAge(v,src){v=Math.max(1,Math.min(120,parseInt(v,10)||1));S.age=v;store.set('age',v);if(src!=='r')$('#ageR').value=Math.min(99,v);if(src!=='n')$('#age').value=v;$('#bandmsg').textContent=v<=5?BANDMSG[v<=3?'tiny':'little']:BANDMSG.six;$('#diffBox').innerHTML=diffHTML()}
+const ageChanged=()=>{S.diff=null;store.set('diff',null)};
+$('#ageR').oninput=e=>{ageChanged();setAge(e.target.value,'r')};
+$('#age').oninput=e=>{if(e.target.value!==''){ageChanged();setAge(e.target.value,'n')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-diff] button');if(!b)return;S.diff=b.dataset.v;store.set('diff',S.diff);
+  if(location.hash==='#home'||!location.hash)$('#diffBox').innerHTML=diffHTML();else route()});
 $('#name').value=S.name;$('#name').oninput=e=>{S.name=e.target.value.trim();store.set('name',S.name)};
-$('#who').onsubmit=e=>{e.preventDefault();location.hash='check';if(location.hash==='#check')route()};
+$('#who').onsubmit=e=>{e.preventDefault();location.hash='tests'};
 $('#goGames').onclick=()=>{location.hash='games'};
 
 /* ---------- data ---------- */
@@ -320,7 +361,7 @@ const START=['cat','dog','pig','hen','fox','bee','lion','frog','duck','fish','mo
 const RHY=[['log','🪵','frog'],['hat','🎩','cat'],['boat','⛵','goat'],['tree','🌳','bee'],['house','🏠','mouse'],['cake','🎂','snake'],['box','📦','fox'],['chair','🪑','bear'],['pen','🖊️','hen'],['wig','','pig'],['fog','🌫️','dog'],['dish','🍽️','fish'],['jeep','🚙','sheep'],['now','','cow'],['cab','🚕','crab'],['mat','','bat'],['fail','','whale'],['word','','bird']];
 const BD=[['dog',0],['duck',0],['deer',0],['dolphin',0],['dragon',0],['dinosaur',0],['bear',0],['bee',0],['bird',0],['bat',0],['crab',3],['bird',3],['rabbit',2]];
 const SYL=[['cat'],['dog'],['fox'],['pig'],['li-on'],['ti-ger'],['ze-bra'],['mon-key'],['rab-bit'],['pen-guin'],['gi-raffe'],['par-rot'],['pan-da'],['tur-tle'],['dol-phin'],['ko-a-la'],['el-e-phant'],['kan-ga-roo'],['croc-o-dile'],['but-ter-fly'],['oc-to-pus'],['cat-er-pil-lar'],['di-no-saur'],['hip-po-pot-a-mus']];
-const SPELL={little:['cat','dog','pig','cow','hen','fox','bee','bat','owl'],kid:['frog','duck','fish','crab','bear','lion','goat','deer','bird','hen'],big:['zebra','tiger','snake','mouse','sheep','horse','whale','panda','koala','camel','turtle','parrot','rabbit']};
+const SPELL={little:['cat','dog','pig','cow','hen','fox','bee','bat','owl'],kid:['frog','duck','fish','crab','bear','lion','goat','deer','bird','hen'],big:['zebra','tiger','snake','mouse','sheep','horse','whale','panda','koala','camel','turtle','parrot','rabbit'],pro:['elephant','kangaroo','crocodile','butterfly','penguin','giraffe','octopus','dolphin','caterpillar','dinosaur','monkey','ladybird']};
 
 /* ---------- reading check: question banks ---------- */
 const AREAS={sounds:'Hearing sounds',letters:'Letters & words',spell:'Spelling',memory:'Remembering',feel:'How reading feels'};
@@ -333,8 +374,9 @@ function rhymeQs(hard){const easy=[['cat','hat',['dog','sun']],['bee','tree',['c
 function letterQs(){return [['b',['b','d','p','q'],'b, like in bat'],['d',['d','b','q','p'],'d, like in dog'],['m',['m','w','n','u'],'m, like in mouse'],['s',['s','z','c','e'],'s, like in snake']].map(([l,opts,sp])=>ch('letters','Tap the letter you hear',`Tap the letter ${sp}`,'',shuffle(opts).map(v=>({v,l:v})),l,'letter'))}
 function wordTapQs(){return [['dog',['dog','bog','god','dig']],['was',['was','saw','wsa','sow']],['on',['on','no','an','one']],['felt',['felt','left','flet','fell']]].map(([w,opts])=>ch('letters','Tap the word you hear','Tap the word: '+w,'',shuffle(opts).map(v=>({v,l:v})),w,'word'))}
 function nonsenseQs(){return [['cake',['zake','zook','zick']],['fish',['vish','vosh','vush']],['night',['gright','grat','groot']],['jump',['strump','strap','stromp']]].map(([w,[a,...x]])=>ch('letters',`These are made-up words. Which one rhymes with “${w}”?`,`These are made-up words. Which one rhymes with ${w}?`,'',shuffle([a,...x]).map(v=>({v,l:v})),a,'word'))}
-function spellQs(big){const k=[['because','becuase','becos'],['friend','freind','frend'],['said','sed','siad'],['they','thay','tey']],b=[['necessary','neccessary','necesary'],['separate','seperate','separete'],['definitely','definately','defenitely'],['rhythm','rythm','rhythym']];
-  return (big?b:k).map(([a,...x])=>ch('spell','Which spelling is right?',`Which spelling is right? The word is: ${a}`,'',shuffle([a,...x]).map(v=>({v,l:v})),a,'word'))}
+function spellQs(big,pro){const k=[['because','becuase','becos'],['friend','freind','frend'],['said','sed','siad'],['they','thay','tey']],b=[['necessary','neccessary','necesary'],['separate','seperate','separete'],['definitely','definately','defenitely'],['rhythm','rythm','rhythym']];
+  const P=[['conscientious','concientious','conscientous'],['accommodate','accomodate','acommodate'],['mischievous','mischievious','mischevous'],['bureaucracy','beaurocracy','bureaucrasy'],['onomatopoeia','onomatopeia','onomatapoeia']];
+  return (pro?P:big?b:k).map(([a,...x])=>ch('spell','Which spelling is right?',`Which spelling is right? The word is: ${a}`,'',shuffle([a,...x]).map(v=>({v,l:v})),a,'word'))}
 function countQs(){return [['ship',3,'sh · i · p'],['frog',4,'f · r · o · g'],['train',4,'t · r · ai · n'],['light',3,'l · igh · t'],['stripe',5,'s · t · r · i · pe']].map(([w,n])=>ch('sounds',`How many sounds can you hear in “${w}”?`,`How many sounds can you hear in ${w}? Say it slowly.`,'',[2,3,4,5,6].filter(v=>Math.abs(v-n)<=2).slice(0,4).map(v=>({v,l:String(v)})),n,'letter'))}
 const mem=(len)=>({type:'memory',area:'memory',len});
 const FEEL={kid:['Reading out loud feels hard or slow','I mix up letters like b and d','I lose my place when I am reading','Spelling is tricky, even words I practised','I forget instructions that have lots of steps','Copying from the board is hard'],
@@ -343,6 +385,7 @@ const feel=t=>({type:'scale',area:'feel',prompt:t});
 function buildCheck(b){
   if(b==='little')return [...pick(firstSoundQs(),4),...pick(rhymeQs(false),4),...pick(letterQs(),3),mem(3),mem(4)];
   if(b==='kid')return [...pick(rhymeQs(false),2),...pick(rhymeQs(true),1),...pick(countQs(),2),...pick(wordTapQs(),3),...pick(nonsenseQs(),2),...pick(spellQs(false),3),mem(4),mem(5),mem(6),...FEEL.kid.map(feel)];
+  if(b==='pro')return [...pick(rhymeQs(true),2),...pick(countQs(),3),...nonsenseQs(),...pick(wordTapQs(),2),...spellQs(true,true),mem(6),mem(7),mem(8),...FEEL.big.map(feel)];
   return [...pick(rhymeQs(true),2),...pick(countQs(),3),...pick(nonsenseQs(),3),...pick(wordTapQs(),2),...spellQs(true),mem(5),mem(6),mem(7),...FEEL.big.map(feel)];
 }
 
@@ -350,16 +393,16 @@ function buildCheck(b){
 let CQ=[],ci=0,cres=[],cb='kid',lastResult=null;
 const box=()=>$('#checkBox');
 function checkIntro(){
-  cb=band(S.age);
+  cb=lvl();
   if(cb==='tiny'){box().innerHTML=`<div class="qcard"><div class="qbig">🦉</div><h2>You’re a bit little for the check, ${who()}!</h2><p style="margin-inline:auto">At ${S.age}, the very best reading practice is cuddles and stories, singing nursery rhymes, and naming animals and their noises. Try Baby Zoo with a grown-up!</p><div class="actions" style="justify-content:center"><button class="btn" data-game="zoo">Play Baby Zoo</button><a class="btn alt" href="#home" style="text-decoration:none;display:inline-flex;align-items:center;border-radius:16px">Change age</a></div></div>`;return}
-  const n=buildCheck(cb).length;
-  box().innerHTML=`<div class="qcard"><div class="qbig">🦉📖</div><h2>Ready, ${who()}?</h2><p style="margin-inline:auto">There are ${n} questions for age ${S.age}. Press the speaker button any time and Ollie will read it to you. There’s no rush and no wrong way to feel. Just try your best!</p>${cb==='little'?'<p style="margin-inline:auto"><b>Grown-ups:</b> please sit with your child and help them use the speaker, but let them choose the answers.</p>':''}<div class="actions" style="justify-content:center"><button class="btn" id="startC">Let’s go!</button><a class="btn alt" href="#home" style="text-decoration:none;display:inline-flex;align-items:center;border-radius:16px">Change name or age</a></div></div>`;
+  const n=buildCheck(cb).length;const dh=diffHTML();
+  box().innerHTML=`<div class="qcard"><div class="qbig">🦉📖</div><h2>Ready, ${who()}?</h2><p style="margin-inline:auto">There are ${n} questions at the ${DNAME[cb]} level. Press the speaker button any time and Ollie will read it to you. There’s no rush and no wrong way to feel. Just try your best!</p>${dh}${cb==='little'&&S.age<=5?'<p style="margin-inline:auto"><b>Grown-ups:</b> please sit with your child and help them use the speaker, but let them choose the answers.</p>':''}<div class="actions" style="justify-content:center"><button class="btn" id="startC">Let’s go!</button><a class="btn alt" href="#home" style="text-decoration:none;display:inline-flex;align-items:center;border-radius:16px">Change name or age</a></div></div>`;
   $('#startC').onclick=()=>{CQ=buildCheck(cb);ci=0;cres=[];renderQ()};
 }
 function progress(){return `<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${CQ.length}" aria-valuenow="${ci}"><i style="width:${ci/CQ.length*100}%"></i></div>`}
 function renderQ(){const q=CQ[ci];if(q.type==='memory')return renderMem(q);if(q.type==='scale')return renderScale(q);
   box().innerHTML=progress()+`<div class="qcard"><p class="qtext">${esc(q.prompt)}</p>${q.big?`<div class="qbig">${q.big}</div>`:''}<button class="hear" id="hear">${SPK} Hear it</button><div class="opts">${q.opts.map((x,i)=>`<button class="opt ${q.kind||''}" data-i="${i}">${x.e?`<span class="e">${x.e}</span>`:''}${esc(x.l)}</button>`).join('')}</div><div class="flash" id="flash"></div></div>`;
-  $('#hear').onclick=()=>say(q.speak);if(cb==='little')say(q.speak);
+  $('#hear').onclick=()=>say(q.speak);if(cb==='little'&&S.age<=5)say(q.speak);
   box().querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const x=q.opts[+b.dataset.i];nextC({area:q.area,ok:x.v===q.ans})});
 }
 const CHEER=['Got it!','Nice!','Thanks!','Great trying!','Onwards!'];
@@ -383,7 +426,7 @@ function showResult(){
   const signs=weak.length+(feelHi?1:0);
   const lvl=signs===0?['Brilliant work, '+who()+'!','You didn’t show any strong signs of reading difficulties in this check. Keep reading things you love!','#5aa82d']:signs===1?['Well done, '+who()+'!','Mostly strong, with one area that could do with a bit of practice. That’s really common, and the games below are made for it.','#f2b631']:['Great effort, '+who()+'!','The check spotted a few signs that are sometimes linked to dyslexia. That does not mean you are dyslexic. It’s worth showing these results to a parent or teacher, who can arrange a proper check by a specialist.','#ff6a3d'];
   const recs=[...new Set((weak.length?weak:(feelHi?['feel']:['sounds','letters'])).flatMap(k=>AGAMES[k]))].slice(0,3);
-  lastResult=`Reading Jungle check for ${S.name||'(no name)'}, age ${S.age}\n`+rows.map(r=>`${AREAS[r.k]}: ${r.feel?r.pct+'% (how often reading feels tricky)':r.txt+' ('+r.pct+'%)'}`).join('\n')+`\nSummary: ${lvl[1]}\nThis is a fun screener, not a diagnosis.`;
+  lastResult=`Reading Jungle check for ${S.name||'(no name)'}, age ${S.age}, ${DNAME[cb]} level\n`+rows.map(r=>`${AREAS[r.k]}: ${r.feel?r.pct+'% (how often reading feels tricky)':r.txt+' ('+r.pct+'%)'}`).join('\n')+`\nSummary: ${lvl[1]}\nThis is a fun screener, not a diagnosis.`;
   box().innerHTML=`<div class="result"><div class="verdict" style="border-color:${lvl[2]}"><div class="qbig" style="font-size:64px">🦉🎉</div><h2>${lvl[0]}</h2><p>${lvl[1]}</p>
   ${rows.map(r=>`<div class="bar"><span>${AREAS[r.k]}</span><span class="t"><i style="width:${Math.max(4,r.pct)}%;background:${r.feel?(r.pct>=55?'#ff6a3d':'#9bd36a'):(r.pct<70?'#ffc93c':'#5aa82d')}"></i></span><b>${r.feel?r.pct+'%':r.txt}</b></div>`).join('')}
   ${rows.some(r=>r.feel)?'<p style="font-size:.85em;color:var(--soft)">“How reading feels” is how often reading felt tricky in your answers; a lower bar is easier.</p>':''}
@@ -400,13 +443,13 @@ const GAMES=[
  {id:'zoo',e:'🐮',name:'Baby Zoo',desc:'Hear the animal noise, then tap the right animal.',bands:['tiny','little']},
  {id:'start',e:'🦊',name:'Starting Sounds Safari',desc:'Which letter does the animal’s name start with?',bands:['little','kid']},
  {id:'rhyme',e:'🐸',name:'Rhyme Time',desc:'Frog rhymes with log! Find the animal that rhymes.',bands:['little','kid']},
- {id:'bd',e:'🛏️',name:'b or d? The bed trick',desc:'Learn the trick that stops b and d getting mixed up.',bands:['little','kid','big']},
- {id:'clap',e:'🥁',name:'Syllable Drums',desc:'Bang the drum once for each beat: el-e-phant!',bands:['little','kid','big']},
- {id:'spell',e:'🐯',name:'Spell the Animal',desc:'Tap the letters in the right order to spell the animal.',bands:['little','kid','big']},
- {id:'memory',e:'🦒',name:'Zoo Parade Memory',desc:'Watch the animals light up, then copy the parade.',bands:['tiny','little','kid','big']}];
-function gameCard(id){const g=GAMES.find(x=>x.id===id);const rec=g.bands.includes(band(S.age));return `<button class="game${rec?' rec':''}" data-game="${g.id}"><span class="e">${g.e}</span><h3>${g.name}</h3><span>${g.desc}</span>${rec?'<span class="tag">Great for your age</span>':''}</button>`}
-function gamesPage(){$('#gamesTitle').textContent=S.name?`Animal games for ${S.name}`:'Animal learning games';$('#gamesSub').textContent=`Age ${S.age}: the games with an orange border are best for you. Every right first try earns a star!`;
-  const b=band(S.age);$('#gameList').innerHTML=[...GAMES].sort((x,y)=>y.bands.includes(b)-x.bands.includes(b)).map(g=>gameCard(g.id)).join('')}
+ {id:'bd',e:'🛏️',name:'b or d? The bed trick',desc:'Learn the trick that stops b and d getting mixed up.',bands:['little','kid','big','pro']},
+ {id:'clap',e:'🥁',name:'Syllable Drums',desc:'Bang the drum once for each beat: el-e-phant!',bands:['little','kid','big','pro']},
+ {id:'spell',e:'🐯',name:'Spell the Animal',desc:'Tap the letters in the right order to spell the animal.',bands:['little','kid','big','pro']},
+ {id:'memory',e:'🦒',name:'Zoo Parade Memory',desc:'Watch the animals light up, then copy the parade.',bands:['tiny','little','kid','big','pro']}];
+function gameCard(id){const g=GAMES.find(x=>x.id===id);const rec=g.bands.includes(lvl());return `<button class="game${rec?' rec':''}" data-game="${g.id}"><span class="e">${g.e}</span><h3>${g.name}</h3><span>${g.desc}</span>${rec?'<span class="tag">Great for your level</span>':''}</button>`}
+function gamesPage(){$('#gamesTitle').textContent=S.name?`Animal games for ${S.name}`:'Animal learning games';$('#gamesSub').textContent=`${DNAME[lvl()]} level: the games with an orange border are best for you. Every right first try earns a star!`;$('#gameDiff').innerHTML=diffHTML();
+  const b=lvl();$('#gameList').innerHTML=[...GAMES].sort((x,y)=>y.bands.includes(b)-x.bands.includes(b)).map(g=>gameCard(g.id)).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-game]');if(b){G0=b.dataset.game;location.hash='play';if(location.hash==='#play')route()}});
 let G0='zoo',G=null;
 const MAKE={
@@ -416,8 +459,8 @@ const MAKE={
  bd(){return pick(BD,5).map(([w,i])=>({type:'choice',prompt:'Is the missing letter b or d?',speak:`${w}. Is the missing letter b, or d?`,big:em(w),word:w.slice(0,i)+'_'+w.slice(i+1),opts:[{v:'b',l:'b'},{v:'d',l:'d'}],ans:w[i],kind:'letter',bed:true,after:`${w}!`}))},
  clap(b){const pool=b==='little'?SYL.filter(s=>s[0].split('-').length<=3):b==='kid'?SYL:SYL.filter(s=>s[0].split('-').length>=2);return pick(pool,5).map(([s])=>({type:'clap',word:s.replace(/-/g,''),parts:s.split('-')}))},
  spell(b){return pick(SPELL[b==='tiny'?'little':b],5).map(w=>({type:'spell',word:w}))},
- memory(b){const s={tiny:2,little:2,kid:3,big:4}[b];return [s,s,s+1,s+1,s+2].map(len=>({type:'seq',len}))}};
-function startGame(id){const g=GAMES.find(x=>x.id===id)||GAMES[0];const b=band(S.age);G={g,items:MAKE[g.id](b),i:0,got:0,first:true,b,parade:pick(SOUNDS_ZOO,6)};renderG()}
+ memory(b){const s={tiny:2,little:2,kid:3,big:4,pro:5}[b];return [s,s,s+1,s+1,s+2].map(len=>({type:'seq',len}))}};
+function startGame(id){const g=GAMES.find(x=>x.id===id)||GAMES[0];const b=lvl();G={g,items:MAKE[g.id](b),i:0,got:0,first:true,b,parade:pick(SOUNDS_ZOO,6)};renderG()}
 const pbox=()=>$('#playBox');
 const BED='<div class="bedtrick"><svg viewBox="0 0 180 90" aria-hidden="true"><rect x="40" y="38" width="100" height="9" rx="3" fill="#9bd36a"/><rect x="46" y="27" width="28" height="12" rx="6" fill="#fff" stroke="#1d2b22" stroke-width="2"/><text x="6" y="80" font-family="Lexend,sans-serif" font-size="70" font-weight="600" fill="#1f6b45">b</text><text x="68" y="80" font-family="Lexend,sans-serif" font-size="56" fill="#6b5a2e">e</text><text x="126" y="80" font-family="Lexend,sans-serif" font-size="70" font-weight="600" fill="#c63f17">d</text></svg><span><b>The bed trick:</b> the word <b>bed</b> looks like a bed! <b>b</b> is the headboard at the start, <b>d</b> is the footboard at the end. Make two thumbs-up fists: your left hand makes <b>b</b>, your right makes <b>d</b>.</span></div>';
 function renderG(){const it=G.items[G.i];
@@ -425,7 +468,7 @@ function renderG(){const it=G.items[G.i];
   if(it.type==='choice'){pbox().innerHTML=top+`<div class="qcard">${it.bed?BED:''}<p class="qtext">${esc(it.prompt)}</p>${it.big?`<div class="qbig">${it.big}</div>`:''}${it.word?`<div class="qword">${esc(it.word)}</div>`:''}<button class="hear" id="hear">${SPK} Hear it</button><div class="opts">${it.opts.map((x,k)=>`<button class="opt ${it.kind||''}" data-k="${k}">${x.e?`<span class="e">${x.e}</span>`:''}${esc(x.l)}</button>`).join('')}</div><div class="flash" id="flash"></div></div>`;
     $('#hear').onclick=()=>say(it.speak);say(it.speak);
     pbox().querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const x=it.opts[+b.dataset.k];if(x.v===it.ans){b.classList.add('ok');if(it.word)$('.qword').textContent=it.word.replace('_',it.ans);right(it.after)}else wrong(b)})}
-  else if(it.type==='spell'){let pos=0;const extra=G.b==='big'?pick('aeiourstln'.split('').filter(c=>!it.word.includes(c)),2):G.b==='kid'?pick('aeiourstln'.split('').filter(c=>!it.word.includes(c)),1):[];
+  else if(it.type==='spell'){let pos=0;const extra=G.b==='big'||G.b==='pro'?pick('aeiourstln'.split('').filter(c=>!it.word.includes(c)),2):G.b==='kid'?pick('aeiourstln'.split('').filter(c=>!it.word.includes(c)),1):[];
     const tiles=shuffle([...it.word.split(''),...extra]);
     pbox().innerHTML=top+`<div class="qcard"><p class="qtext">Spell the animal!</p><div class="qbig">${em(it.word)}</div><button class="hear" id="hear">${SPK} Hear it</button><div class="blanks">${it.word.split('').map(()=>'<span></span>').join('')}</div><div class="tiles">${tiles.map((c,k)=>`<button data-k="${k}">${c}</button>`).join('')}</div><div class="flash" id="flash"></div></div>`;
     const sp=()=>say(`${it.word}. ${it.word.split('').join(', ')}. ${it.word}.`,.75);$('#hear').onclick=sp;say('Spell '+it.word);
@@ -449,13 +492,116 @@ function wrong(b){G.first=false;if(b){b.classList.remove('no');void b.offsetWidt
 function endGame(){const n=G.got,t=G.items.length;pbox().innerHTML=`<div class="qcard"><div class="qbig">${n===t?'🏆':n>=3?'🌟':'🦉'}</div><h2>${n===t?'Perfect score!':n>=3?'Great job!':'Good practice!'}</h2><p class="qtext">You earned ${n} star${n===1?'':'s'}, ${who()}.</p><p style="margin-inline:auto">You have ★ ${S.stars} stars altogether.</p><div class="actions" style="justify-content:center"><button class="btn" data-game="${G.g.id}">Play again</button><button class="btn alt" data-nav="games">More games</button></div></div>`;say(`You earned ${n} stars! Well done${S.name?', '+S.name:''}!`);if(n>=3)confetti()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)location.hash=b.dataset.nav});
 
+/* ---------- tests page ---------- */
+const TESTS=[
+ {id:'check',e:'🔍',name:'Reading check',desc:'Sounds, letters, spelling and memory. Spots signs of dyslexia (it can’t diagnose it).'},
+ {id:'typing',e:'⌨️',name:'Typing test',desc:'Copy the text as fast and carefully as you can. See your words per minute.'},
+ {id:'writing',e:'✏️',name:'Writing test',desc:'Ollie says a word and you write (type) the spelling.'},
+ {id:'maths',e:'🔢',name:'Maths test',desc:'Ten questions: counting, adding, times tables and more, depending on your level.'}];
+function testsPage(){$('#testsTitle').textContent=S.name?`Tests for ${S.name}`:'Tests';$('#testDiff').innerHTML=diffHTML();
+  $('#testList').innerHTML=TESTS.map(t=>`<button class="game" data-nav="${t.id}"><span class="e">${t.e}</span><h3>${t.name}</h3><span>${t.desc}</span><span class="tag">${DNAME[lvl()]} level</span></button>`).join('')}
+const backT='<button class="btn alt" data-nav="tests">All tests</button>';
+const linkBtn=(h,t)=>`<a class="btn alt" href="#${h}" style="text-decoration:none;display:inline-flex;align-items:center;border-radius:16px">${t}</a>`;
+function tooLittle(bx,what){bx.innerHTML=`<div class="qcard"><div class="qbig">🦉</div><h2>That one’s for bigger kids, ${who()}!</h2><p style="margin-inline:auto">The ${what} test starts at age 4. For now, try the maths counting test or Baby Zoo!</p><div class="actions" style="justify-content:center"><button class="btn" data-nav="maths">Counting test</button><button class="btn alt" data-game="zoo">Baby Zoo</button></div></div>`}
+function intro(bx,emo,title,text,start){bx.innerHTML=`<div class="qcard"><div class="qbig">${emo}</div><h2>${title}</h2><p style="margin-inline:auto">${text}</p>${diffHTML()}<div class="actions" style="justify-content:center"><button class="btn" id="go">Start</button>${backT}</div></div>`;$('#go').onclick=start}
+const fmtT=ms=>{const s=Math.round(ms/1000);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'};
+const starsFor=(n)=>{for(let i=0;i<n;i++)addStar()};
+
+/* ---------- typing test ---------- */
+const TYPE={little:['cat dog sun','a big red bus','I can hop','mum and dad','the hen is red'],
+kid:['The frog sat on a log in the sun.','My dog likes to run and jump in the park.','A little fox hid under the green bush.','Ollie the owl reads a book at night.'],
+big:['Elephants can feel sounds through their feet, far away from the herd.','The quick brown fox jumps over the lazy dog every single morning.','Penguins cannot fly, but they are brilliant swimmers in icy water.','My sister Rosie laughed when the parrot said hello to the postman.'],
+pro:['Although octopuses have three hearts and blue blood, most of them only live for one or two years.','"Wait!" shouted Rosie, as the giraffe stretched its long purple tongue towards her sandwich.','Hippopotamuses spend up to sixteen hours a day in rivers, keeping their enormous bodies cool.','On Wednesday, 14 February, the zookeeper counted 37 flamingos, 12 zebras and 3 grumpy camels.']};
+function typingIntro(){const L=lvl(),bx=$('#typingBox');if(L==='tiny')return tooLittle(bx,'typing');
+  intro(bx,'⌨️','Typing test',`Type the ${L==='little'?'words':'sentence'} exactly as you see it, capitals and dots too. The clock starts when you press your first key.`,typingRun)}
+function typingRun(){const L=lvl(),T=TYPE[L][Math.floor(Math.random()*TYPE[L].length)],bx=$('#typingBox');let t0=0,tick=null;
+  bx.innerHTML=`<div class="gtop"><h2 style="margin:0">⌨️ Typing test · ${DNAME[L]}</h2><span class="timer" id="tm">0s</span>${backT}</div><div class="qcard"><button class="hear" id="hear">${SPK} Hear it</button><div class="ttext" id="tt">${T.split('').map(c=>`<span>${esc(c)}</span>`).join('')}</div><textarea class="ans" id="ti" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the text here" placeholder="Start typing here…"></textarea><div class="flash" id="flash"></div></div>`;
+  const ti=$('#ti'),spans=[...$('#tt').children];ti.focus();$('#hear').onclick=()=>say(T);
+  ti.oninput=()=>{const v=ti.value.replace(/\n/g,'');if(!t0&&v.length){t0=Date.now();tick=setInterval(()=>{const e=$('#tm');if(e)e.textContent=fmtT(Date.now()-t0);else clearInterval(tick)},500)}
+    spans.forEach((sp,i)=>{sp.className=i<v.length?(v[i]===T[i]?'g':'r'):i===v.length?'c':''});
+    if(v.length>=T.length){clearInterval(tick);ti.disabled=true;done(v.slice(0,T.length),Date.now()-t0)}};
+  function done(v,ms){let ok=0;for(let i=0;i<T.length;i++)if(v[i]===T[i])ok++;
+    const acc=Math.round(ok/T.length*100),wpm=Math.round((ok/5)/Math.max(ms,1000)*60000),st=acc>=95?3:acc>=85?2:acc>=70?1:0;starsFor(st);
+    bx.querySelector('.qcard').insertAdjacentHTML('beforeend',`<h2>${acc>=95?'Super typing!':acc>=80?'Nice typing!':'Good practice!'}</h2><div class="stats"><div><b>${wpm}</b>words a minute</div><div><b>${acc}%</b>right</div><div><b>${fmtT(ms)}</b>time</div></div><p style="margin-inline:auto">You earned ★ ${st} star${st===1?'':'s'}. ${acc<95?'Red letters show the mistakes. Slow and careful beats fast and messy!':'Try a harder level next!'}</p><div class="actions" style="justify-content:center"><button class="btn" id="again">Try another</button>${backT}</div>`);
+    $('#again').onclick=typingRun;say(`${wpm} words a minute, and ${acc} percent right!`);if(st===3)confetti()}
+}
+
+/* ---------- writing (dictation) test ---------- */
+const WRITE={little:[['cat','🐱'],['dog','🐶'],['sun','☀️'],['hat','🎩'],['pig','🐷'],['bed','🛏️'],['cup','☕'],['bus','🚌'],['fox','🦊'],['hen','🐔'],['box','📦'],['red','🔴']],
+kid:[['frog','The frog can jump.'],['jump','I like to jump.'],['said','Mum said hello.'],['they','They are my friends.'],['house','My house is big.'],['green','Grass is green.'],['because','I smiled because I was happy.'],['friend','You are my best friend.'],['water','Fish swim in water.'],['night','Owls hunt at night.'],['school','I walk to school.'],['animal','A lion is an animal.']],
+big:[['necessary','It is necessary to wear a coat.'],['separate','Keep the cats separate from the dogs.'],['believe','I believe in you.'],['island','We sailed to an island.'],['rhythm','Clap to the rhythm.'],['Wednesday','Swimming is on Wednesday.'],['library','Books live in the library.'],['government','The government makes laws.'],['beautiful','What a beautiful butterfly.'],['February','My birthday is in February.'],['knowledge','Reading gives you knowledge.'],['science','Science is fun.']],
+pro:[['conscientious','A conscientious pupil checks their work.'],['onomatopoeia','Buzz and pop are onomatopoeia.'],['accommodate','The hotel can accommodate fifty guests.'],['bureaucracy','There was too much bureaucracy.'],['mischievous','The mischievous monkey stole a banana.'],['silhouette','We saw the silhouette of an owl.'],['surveillance','The camera is for surveillance.'],['questionnaire','Please fill in the questionnaire.'],['entrepreneur','She is an entrepreneur.'],['rhinoceros','A rhinoceros has a horn.'],['chrysalis','A caterpillar makes a chrysalis.'],['pharaoh','The pharaoh lived in Egypt.']]};
+let W=null;
+function writingIntro(){const L=lvl(),bx=$('#writingBox');if(L==='tiny')return tooLittle(bx,'writing');
+  intro(bx,'✏️','Writing test','Ollie will say 8 words. Listen, then write each one by typing it. Press the speaker to hear it again as many times as you like.',()=>{W={L,items:pick(WRITE[L],8),i:0,ok:0,miss:[],first:true};writingQ()})}
+function writingQ(){const [w,x]=W.items[W.i],bx=$('#writingBox'),pic=W.L==='little';
+  const speak=()=>say(pic?`${w}. Write: ${w}.`:`${w}. ${x} Write: ${w}.`);
+  bx.innerHTML=`<div class="gtop"><h2 style="margin:0">✏️ Writing test · ${DNAME[W.L]}</h2><div class="dots">${W.items.map((_,k)=>`<i class="${k<W.i?'on':''}"></i>`).join('')}</div>${backT}</div><div class="qcard"><p class="qtext">Listen and write the word</p>${pic?`<div class="qbig">${x}</div>`:''}<button class="hear" id="hear">${SPK} Hear the word</button><form id="wf"><input class="ans" id="wa" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Write the word"><div class="actions" style="justify-content:center;margin-top:14px"><button class="btn alt" type="button" id="hint">Hint</button><button class="btn" type="submit">Check</button></div></form><div class="flash" id="flash"></div></div>`;
+  $('#hear').onclick=speak;speak();$('#wa').focus();
+  $('#hint').onclick=()=>{W.first=false;$('#flash').textContent=`It starts with “${w[0]}” and has ${w.length} letters: ${w[0]}${' _'.repeat(w.length-1)}`};
+  $('#wf').onsubmit=e=>{e.preventDefault();const v=$('#wa').value.trim();if(!v)return;const ok=v.toLowerCase()===w.toLowerCase();$('#wa').disabled=true;bx.querySelectorAll('#wf button').forEach(b=>b.disabled=true);
+    if(ok){W.ok++;if(W.first)addStar();$('#wa').classList.add('ok');$('#flash').textContent=(W.first?'★ ':'')+'Spot on!';say('Spot on!')}
+    else{W.miss.push([v,w]);$('#wa').classList.add('no');$('#flash').textContent=`Nearly! It’s spelled: ${w}`;say(`It's spelled ${w.split('').join(', ')}`,.8)}
+    setTimeout(()=>{W.i++;W.first=true;W.i<W.items.length?writingQ():writingEnd()},ok?1300:3200)}}
+function writingEnd(){const bx=$('#writingBox'),n=W.ok,t=W.items.length;
+  bx.innerHTML=`<div class="qcard"><div class="qbig">${n===t?'🏆':n>=5?'🌟':'🦉'}</div><h2>${n} out of ${t} spelled right!</h2>${W.miss.length?`<p style="margin-inline:auto">Words to practise:</p><ul class="miss">${W.miss.map(([v,w])=>`<li>You wrote <s>${esc(v)}</s>, it’s <b>${esc(w)}</b></li>`).join('')}</ul>`:'<p style="margin-inline:auto">Every word right. Try a harder level!</p>'}<div class="actions" style="justify-content:center"><button class="btn" id="wagain">Play again</button>${backT}</div></div>`;
+  $("#wagain").onclick=writingIntro;say(`You spelled ${n} out of ${t} right!`);if(n>=6)confetti()}
+
+/* ---------- maths test ---------- */
+const R_=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const THINGS=['🦆','🍎','🐸','⭐','🐝','🍓','🐟','🎈'];
+const TNAME={'🦆':'ducks','🍎':'apples','🐸':'frogs','⭐':'stars','🐝':'bees','🍓':'strawberries','🐟':'fish','🎈':'balloons'};
+function choices(ans,lo){const s=new Set([ans]);while(s.size<3){const v=ans+R_(-3,3);if(v>=(lo||0)&&v!==ans)s.add(v)}return shuffle([...s])}
+function mathQ(L){const t=THINGS[R_(0,THINGS.length-1)],k=R_(0,9);
+  if(L==='tiny'){const n=R_(1,5);return {pics:t.repeat(n),q:`How many ${TNAME[t]}?`,ans:n,opts:choices(n,1)}}
+  if(L==='little'){if(k<4){const n=R_(3,10);return {pics:t.repeat(n),q:`How many ${TNAME[t]}?`,ans:n,opts:choices(n,1)}}
+    if(k<8){const a=R_(1,5),b=R_(1,5);return {pics:t.repeat(a)+' + '+t.repeat(b),q:`${a} + ${b}`,ans:a+b,opts:choices(a+b,1)}}
+    const a=R_(3,6),b=R_(1,a-1);return {pics:t.repeat(a-b)+'<s style="opacity:.35">'+t.repeat(b)+'</s>',q:`${a} − ${b}`,ans:a-b,opts:choices(a-b,0)}}
+  if(L==='kid'){if(k<2){const a=R_(10,60),b=R_(5,39);return {q:`${a} + ${b}`,ans:a+b}}
+    if(k<4){const a=R_(20,99),b=R_(5,a-1);return {q:`${a} − ${b}`,ans:a-b}}
+    if(k<7){const a=[2,3,4,5,10][R_(0,4)],b=R_(1,12);return {q:`${b} × ${a}`,ans:a*b}}
+    if(k<8){const a=R_(5,20),c=a+R_(3,20);return {q:`${a} + ? = ${c}`,ans:c-a}}
+    if(k<9){const a=R_(2,25);return {q:`Double ${a}`,ans:a*2}}
+    const a=R_(2,10)*2;return {q:`Half of ${a}`,ans:a/2}}
+  if(L==='big'){if(k<3){const a=R_(2,12),b=R_(2,12);return {q:`${a} × ${b}`,ans:a*b}}
+    if(k<5){const b=R_(2,12),c=R_(2,12);return {q:`${b*c} ÷ ${b}`,ans:c}}
+    if(k<6){const a=R_(120,699),b=R_(101,299);return {q:`${a} + ${b}`,ans:a+b}}
+    if(k<7){const a=R_(300,999),b=R_(101,299);return {q:`${a} − ${b}`,ans:a-b}}
+    if(k<8){const d=[2,3,4,5][R_(0,3)],n=R_(2,12)*d;return {q:`1/${d} of ${n}`,ans:n/d}}
+    if(k<9){const n=R_(3,12),p=R_(2,9);return {q:`${n} boxes of ${p} eggs. How many eggs?`,ans:n*p,long:true}}
+    const n=R_(11,99);return {q:`${n*10} ÷ 10`,ans:n}}
+  /* pro */
+  if(k<2){const p=[10,20,25,50,15,75][R_(0,5)],n=R_(1,10)*20;return {q:`${p}% of ${n}`,ans:n*p/100}}
+  if(k<3){const a=R_(-12,-1),b=R_(2,15);return {q:`${a} + ${b}`,ans:a+b}}
+  if(k<4){const a=R_(2,9),b=R_(5,15);return {q:`${a} − ${b}`,ans:a-b}}
+  if(k<5){const n=R_(4,15);return {q:`${n}²`,ans:n*n}}
+  if(k<6){const a=R_(2,9),b=R_(2,9),c=R_(2,9);return {q:`${a} + ${b} × ${c}`,ans:a+b*c}}
+  if(k<8){const a=R_(2,9),x=R_(2,12),b=R_(1,20);return {q:`${a}x + ${b} = ${a*x+b}. What is x?`,ans:x,long:true}}
+  if(k<9){const n=R_(4,15);return {q:`√${n*n}`,ans:n}}
+  const a=R_(12,25),b=R_(12,25);return {q:`${a} × ${b}`,ans:a*b}}
+const speakM=q=>q.replace(/×/g,' times ').replace(/÷/g,' divided by ').replace(/−/g,' minus ').replace(/(\d)\/(\d)/g,'$1 over $2').replace(/²/g,' squared').replace(/√/g,'the square root of ').replace(/\?/g,' what ').replace(/-(\d)/g,'minus $1');
+let M=null;
+function mathsIntro(){const L=lvl();intro($('#mathsBox'),'🔢','Maths test',L==='tiny'?'Count the animals and things! A grown-up can help press the buttons.':`10 questions at the ${DNAME[L]} level. The clock is running, but getting it right matters more than being fast.`,()=>{M={L,i:0,ok:0,miss:[],t0:Date.now(),items:Array.from({length:10},()=>mathQ(L))};mathsQ()})}
+function mathsQ(){const q=M.items[M.i],bx=$('#mathsBox'),txt=q.pics?q.q:q.q+(q.long?'':' = ?');
+  bx.innerHTML=`<div class="gtop"><h2 style="margin:0">🔢 Maths · ${DNAME[M.L]}</h2><div class="dots">${M.items.map((_,k)=>`<i class="${k<M.i?'on':''}"></i>`).join('')}</div>${backT}</div><div class="qcard">${q.pics?`<div class="pics">${q.pics}</div>`:''}<div class="mq" style="${q.long?'font-size:clamp(24px,3.6vw,34px);white-space:normal':''}">${esc(txt)}</div><button class="hear" id="hear">${SPK} Hear it</button>${q.opts?`<div class="opts">${q.opts.map(v=>`<button class="opt letter" data-v="${v}">${v}</button>`).join('')}</div>`:`<form id="mf"><input class="ans" id="ma" inputmode="numeric" autocomplete="off" aria-label="Your answer" placeholder="?"><div class="pad">${[1,2,3,4,5,6,7,8,9,0].map(d=>`<button type="button" data-d="${d}">${d}</button>`).join('')}<button type="button" data-d="-">−</button><button type="button" data-d="back" aria-label="Delete">⌫</button><button type="submit" class="btn" style="grid-column:span 3;font-size:22px">Check</button></div></form>`}<div class="flash" id="flash"></div></div>`;
+  const sp=()=>say(speakM(q.pics?q.q:q.q+(q.long?'':' equals what?')));$('#hear').onclick=sp;if(M.L==='tiny'||M.L==='little')sp();
+  const answer=v=>{const ok=v===q.ans;bx.querySelectorAll('.qcard button,#ma').forEach(b=>b.disabled=true);
+    if(ok){M.ok++;addStar();$('#flash').textContent='★ Correct!';say('Correct!')}else{M.miss.push([txt,v,q.ans]);$('#flash').textContent=`Not quite. The answer is ${q.ans}`;say(`The answer is ${String(q.ans).replace('-','minus ')}`)}
+    setTimeout(()=>{M.i++;M.i<M.items.length?mathsQ():mathsEnd()},ok?1000:2600)};
+  if(q.opts)bx.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(+b.dataset.v===q.ans)b.classList.add('ok');else b.classList.add('no');answer(+b.dataset.v)});
+  else{const ma=$('#ma');ma.focus();bx.querySelectorAll('.pad [data-d]').forEach(b=>b.onclick=()=>{const d=b.dataset.d;if(d==='back')ma.value=ma.value.slice(0,-1);else if(d==='-'){if(!ma.value.startsWith('-'))ma.value='-'+ma.value}else if(ma.value.length<7)ma.value+=d});
+    $('#mf').onsubmit=e=>{e.preventDefault();const v=ma.value.trim().replace('−','-');if(v===''||isNaN(+v))return;answer(+v)}}}
+function mathsEnd(){const bx=$('#mathsBox'),n=M.ok,ms=Date.now()-M.t0;
+  bx.innerHTML=`<div class="qcard"><div class="qbig">${n===10?'🏆':n>=7?'🌟':'🦉'}</div><h2>${n===10?'Maths master!':n>=7?'Great maths!':'Good practice!'}</h2><div class="stats"><div><b>${n}/10</b>right</div><div><b>${fmtT(ms)}</b>time</div><div><b>★ ${n}</b>stars</div></div>${M.miss.length?`<p style="margin-inline:auto">Ones to look at again:</p><ul class="miss">${M.miss.map(([q,v,a])=>`<li>${esc(q.replace(' = ?',''))} = <b>${a}</b> (you said ${v})</li>`).join('')}</ul>`:'<p style="margin-inline:auto">All right! Try a harder level next.</p>'}<div class="actions" style="justify-content:center"><button class="btn" id="magain">Play again</button>${backT}</div></div>`;
+  $('#magain').onclick=mathsIntro;say(`You got ${n} out of 10!`);if(n>=7)confetti()}
+
 function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=document.createElement('div');c.className='confetti';const cols=['#ff6a3d','#ffc93c','#9bd36a','#1f6b45','#5ab0ff'];c.innerHTML=Array.from({length:60},()=>`<i style="left:${Math.random()*100}%;background:${cols[Math.floor(Math.random()*5)]};animation-delay:${Math.random()*.6}s;animation-duration:${1.4+Math.random()}s"></i>`).join('');document.body.appendChild(c);setTimeout(()=>c.remove(),3200)}
 
 /* ---------- routing ---------- */
-const VIEWS=['home','check','games','play','grown-ups'];
+const VIEWS=['home','tests','check','typing','writing','maths','games','play','grown-ups'];
 function route(){let h=location.hash.slice(1);if(!VIEWS.includes(h))h='home';try{speechSynthesis.cancel()}catch(e){}
-  VIEWS.forEach(v=>$('#v-'+v).hidden=v!==h);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(h==='play'?'games':h)));
-  if(h==='check')checkIntro();if(h==='games')gamesPage();if(h==='play')startGame(G0);window.scrollTo(0,0)}
+  VIEWS.forEach(v=>$('#v-'+v).hidden=v!==h);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+(h==='play'?'games':['check','typing','writing','maths'].includes(h)?'tests':h)));
+  if(h==='check')checkIntro();if(h==='tests')testsPage();if(h==='typing')typingIntro();if(h==='writing')writingIntro();if(h==='maths')mathsIntro();if(h==='home')$('#diffBox').innerHTML=diffHTML();if(h==='games')gamesPage();if(h==='play')startGame(G0);window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 applySet();setAge(S.age);route();
 }
