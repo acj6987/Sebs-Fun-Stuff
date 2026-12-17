@@ -285,7 +285,39 @@ function mixDef(da,db){
   return d;
 }
 function mixName(a,b){const x=a.n.replace(/\s*\(.*\)/,'').split(' ').pop(),y=b.n.replace(/\s*\(.*\)/,'').split(' ').pop();return x.slice(0,Math.ceil(x.length/2))+y.slice(Math.floor(y.length/2)).toLowerCase()}
-function addMix(m,i){const a=SP[m.a],b=SP[m.b];if(!a||!b)return;const k='mix:'+i;SP[k]={k,n:m.n,e:'🧬',r:3,s:(a.s+b.s)/2,def:mixDef(a.def,b.def),cont:'mix',hab:'dream'}} // made-up animals all live in the Mummy Dream Dome
+// 🧬 mix lots of animals at once: the more tubes of one animal you pour in, the more the new animal is like it
+function mixRecipe(parts){const c={},o=[];for(const k of parts){if(!SP[k])continue;if(!c[k]){c[k]=0;o.push(k)}c[k]++}return o.sort((x,y)=>c[y]-c[x]).map(k=>({k,n:c[k]}))}
+function recipeText(rec){return rec.map(r=>r.n+' '+SP[r.k].n).join(' + ')}
+function blendHex(a,b,t){const p=h=>{h=String(h).replace('#','');if(h.length===3)h=h.replace(/./g,'$&$&');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))},A=p(a),B=p(b);
+  if(A.concat(B).some(isNaN))return t>=.5?b:a;return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+const MIX_SIZE=['L','W','Hb','leg','legW','neck','neckW','headL','headW','headH','s','hip','arm','tl','sz'],MIX_BITS=['horn','horns','tusks','trunk','lionMane','ossicones','plates','tri','sail','armor','club','crestTube','spikes','raptor','dcrest','shark','shell'];
+function mixDefMany(rec){
+  const R=rec.map(r=>({d:SP[r.k].def,n:r.n})),b=R[0].d,plan=b.plan||'quad';
+  if(R.length===2&&R[0].n===R[1].n)return mixDef(b,R[1].d);
+  const d=mixDef(b,R[1].d); // body shape from the animal with the most tubes, colours from the next one
+  const same=R.filter(r=>(r.d.plan||'quad')===plan);
+  for(const k of MIX_SIZE)if(typeof b[k]==='number'){let s=0,w=0;for(const r of same)if(typeof r.d[k]==='number'){s+=r.d[k]*r.n;w+=r.n}d[k]=s/w}
+  const c1=b.col||b.body,c2=R[1].d.col||R[1].d.body;
+  if(c1&&c2){const c=blendHex(c1,c2,Math.pow(Math.min(1,R[1].n/R[0].n),1.6));d.col=c;if(d.body)d.body=c;if(plan==='bird')d.head=c}
+  const pat=R.slice(1).find(r=>r.d.tex)||(R[0].n>R[1].n&&b.tex?R[0]:null);
+  if(pat)for(const k of['tex','col2','freq','thin','giraF','lineCol'])if(pat.d[k]!=null)d[k]=pat.d[k];
+  if(pat&&pat!==R[0]&&pat.n<R[0].n&&d.col&&pat.d.col2){const q=pat.n/R[0].n;d.col2=blendHex(d.col,pat.d.col2,.3+.7*q);d.thin=1-(1-(pat.d.thin||0))*q} // fewer tubes, thinner and fainter pattern
+  // every other animal in the mix adds its horns, wings and other bits too
+  for(const r of R.slice(2)){const o=r.d;
+    if((o.plan||'quad')===plan)for(const k of MIX_BITS)if(o[k]&&!d[k])d[k]=o[k];
+    if(o.fly||o.soar||o.fairy){d.fly=1;d.soar=1;d.fairy=1}if(o.sparkle||o.glam)d.sparkle=1;if(o.jiggle)d.jiggle=1;
+    if(!!o.swim!==!!d.swim||o.amph){delete d.swim;d.amph=1}if(o.mane&&!d.mane)d.mane=o.mane}
+  return d;
+}
+function mixNameMany(rec){
+  if(rec.length===2)return mixName(SP[rec[0].k],SP[rec[1].k]);
+  const w=rec.slice(0,4).map(r=>SP[r.k].n.replace(/\s*\(.*\)/,'').split(' ').pop()),L=w.length;
+  return w.map((x,i)=>i===0?x.slice(0,Math.ceil(x.length/2)):i===L-1?x.slice(Math.floor(x.length/2)).toLowerCase():x.slice(Math.floor(x.length/3),Math.ceil(x.length*2/3)).toLowerCase()).join('')
+}
+function addMix(m,i){const k='mix:'+i;
+  if(m.parts){const rec=mixRecipe(m.parts);if(rec.length<2)return;let s=0,t=0;for(const r of rec){s+=SP[r.k].s*r.n;t+=r.n}
+    SP[k]={k,n:m.n,e:'🧬',r:3,s:s/t,def:mixDefMany(rec),cont:'mix',hab:'dream',recipe:recipeText(rec)};return}
+  const a=SP[m.a],b=SP[m.b];if(!a||!b)return;SP[k]={k,n:m.n,e:'🧬',r:3,s:(a.s+b.s)/2,def:mixDef(a.def,b.def),cont:'mix',hab:'dream'}} // made-up animals all live in the Mummy Dream Dome
 S.shop=S.shop||{shuttles:0,workers:0,paint:null};
 if(!S.gift50){S.gift50=1;S.shop.helpers=Math.min(16,(S.shop.helpers||0)+2);S.shop.crew=(S.shop.crew||0)+50}
 updateCaps();

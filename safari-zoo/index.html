@@ -91,7 +91,7 @@ body.onAir #zooSide,body.onAir .zooGo,body.onAir #zoo .hud,body.onAir #zoo .hint
 #shopList button small{font-size:15px}#shopList button:disabled{opacity:.45}
 #dnaList{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
 #dnaList button{border:3px solid #1a9a5a;background:#fff;border-radius:14px;padding:6px 10px;font-weight:800;font-size:15px}
-#dnaList button.on{background:#3af08a}#dnaPick{font-weight:900;margin:8px 0}#dnaMade{margin-top:10px;font-size:14px}
+#dnaList button.on{background:#3af08a}#dnaList button:disabled{opacity:.4}#dnaRecipe{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:6px}#dnaRecipe .chip{background:#3af08a;border-radius:14px;padding:4px 6px 4px 10px;font-weight:800}#dnaRecipe .chip button{border:0;background:#fff;border-radius:50%;width:24px;height:24px;font-weight:900;margin-left:4px}#dnaName{font:inherit;font-size:17px;padding:8px 12px;border:3px solid #1a9a5a;border-radius:14px;margin:4px 0 10px;width:min(320px,80%);text-align:center}#dnaPick{font-weight:900;margin:8px 0}#dnaMade{margin-top:10px;font-size:14px}
 #prize{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(40,10,60,.55);overflow:hidden}
 #prize .pz{text-align:center;color:#fff;font-family:var(--display);padding:28px 34px;border-radius:28px;background:linear-gradient(160deg,#ff5fae,#7a4aff);box-shadow:0 10px 0 #3a1a6a,0 0 60px #ffd23a;animation:pzIn .6s cubic-bezier(.2,1.6,.4,1)}
 #prize .big{font-size:clamp(44px,11vw,96px);color:#ffe14a;text-shadow:0 4px 0 #a86a00,0 0 30px #fff3a0}
@@ -312,8 +312,8 @@ body.onAir #zooSide,body.onAir .zooGo,body.onAir #zoo .hud,body.onAir #zoo .hint
 <div class="sayBox" id="sayBox" hidden><input id="sayIn" placeholder="Type what you want to say…" maxlength="200"><button id="sayGo">📢 Say it</button></div>
 <div id="relPanel" hidden><div class="dnaBox"><h2>🔓 Release animals</h2><p id="relInfo"></p><div id="relList"></div><button class="act blue" id="relBack" hidden>⬅ Back</button> <button class="act blue" id="relClose">Close</button></div></div>
 <div id="shopPanel" hidden><div class="dnaBox"><h2>🛒 Zoo Shop</h2><p id="shopCoins"></p><div id="shopList"></div><button class="act blue" id="shopClose">Close</button></div></div>
-<div id="dnaPanel" hidden><div class="dnaBox"><h2>🧬 DNA Lab</h2><p>Pick two kinds of DNA, then mix them to make a brand-new animal!</p>
-  <div id="dnaList"></div><div id="dnaPick"></div><button class="act" id="dnaMix" style="background:#1a9a5a;box-shadow:0 5px 0 #0e5a34">🧬 Mix the DNA!</button> <button class="act blue" id="dnaClose">Close</button><div id="dnaMade"></div></div></div>
+<div id="dnaPanel" hidden><div class="dnaBox"><h2>🧬 DNA Lab</h2><p>Put in as many kinds of DNA as you like! Tap one lots of times to put in more of it. The animal with the most tubes gives the body shape.</p>
+  <div id="dnaList"></div><div id="dnaRecipe"></div><div id="dnaPick"></div><input id="dnaName" maxlength="30" placeholder="Name your animal"><br><button class="act" id="dnaMix" style="background:#1a9a5a;box-shadow:0 5px 0 #0e5a34">🧬 Mix the DNA!</button> <button class="act blue" id="dnaClose">Close</button><div id="dnaMade"></div></div></div>
 <div id="prize" hidden onclick="this.hidden=true"><div class="pz"><div class="em">💖💙</div><div class="big">£2,000,000!</div><div class="sm">You caught both Mummy Dreams!<br>+ 60 free domes · the Mummy Dream Dome · 6 million visitors</div><div class="tap">Tap to close</div></div>
   <i>🎉</i><i>✨</i><i>💖</i><i>🪙</i><i>💙</i><i>🎉</i><i>✨</i><i>🪙</i><i>💖</i><i>💙</i></div>
 

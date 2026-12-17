@@ -945,21 +945,25 @@ function takeDNA(){
 }
 let dnaSel=[];
 function openLab(){dnaSel=[];renderLab();$('#dnaPanel').hidden=false}
+const MAX_PARTS=20;
 function renderLab(){
-  const ks=Object.keys(S.dna).filter(k=>S.dna[k]>0&&SP[k]);
-  $('#dnaList').innerHTML=ks.length?ks.map(k=>`<button data-k="${k}" class="${dnaSel.includes(k)?'on':''}">${SP[k].e} ${SP[k].n} DNA ×${S.dna[k]}</button>`).join(''):'<i>No DNA yet! Pick up 🧬 DNA tubes on safari, or walk up to a zoo animal and press X.</i>';
-  $('#dnaPick').textContent=dnaSel.length===2?SP[dnaSel[0]].n+' + '+SP[dnaSel[1]].n+' = the '+mixName(SP[dnaSel[0]],SP[dnaSel[1]])+'!':'Pick '+(2-dnaSel.length)+' more';
-  $('#dnaMix').disabled=dnaSel.length<2;
+  const ks=Object.keys(S.dna).filter(k=>S.dna[k]>0&&SP[k]),used=k=>dnaSel.filter(x=>x===k).length,rec=mixRecipe(dnaSel);
+  $('#dnaList').innerHTML=ks.length?ks.map(k=>{const left=S.dna[k]-used(k);return`<button data-k="${k}" class="${used(k)?'on':''}" ${left>0?'':'disabled'}>${SP[k].e} ${SP[k].n} DNA ×${left}</button>`}).join(''):'<i>No DNA yet! Pick up 🧬 DNA tubes on safari, or walk up to a zoo animal and press X.</i>';
+  $('#dnaRecipe').innerHTML=rec.map(r=>`<span class="chip">${SP[r.k].e} ${r.n} × ${SP[r.k].n} <button data-rm="${r.k}" title="Take one out">−</button></span>`).join('');
+  $('#dnaName').placeholder=rec.length>=2?mixNameMany(rec):'Name your animal';
+  $('#dnaPick').textContent=rec.length>=2?(rec[0].n>rec[1].n?'It will look most like the '+SP[rec[0].k].n+'!':'Ready to mix!'):dnaSel.length?'Now pick a different kind of DNA too':'Tap DNA to put it in. Tap the same one again to put in more of it!';
+  $('#dnaMix').disabled=rec.length<2;
   $('#dnaMade').innerHTML=S.mixes.length?'Animals you made: '+S.mixes.map(m=>'🧬 '+m.n).join(', '):'';
 }
 function mixDNA(){
-  if(dnaSel.length<2)return;const[a,b]=dnaSel,n=mixName(SP[a],SP[b]);
-  S.dna[a]--;S.dna[b]--;const i=S.mixes.length;S.mixes.push({a,b,n});addMix(S.mixes[i],i);const k='mix:'+i;S.dex[k]=1;
+  const rec=mixRecipe(dnaSel);if(rec.length<2||rec.some(r=>(S.dna[r.k]||0)<r.n))return;const parts=dnaSel.slice(),typed=(($('#dnaName')||{}).value||'').trim().slice(0,30),n=typed||mixNameMany(rec);
+  for(const k of parts)S.dna[k]--;const i=S.mixes.length;S.mixes.push({a:rec[0].k,b:rec[1].k,parts,n});addMix(S.mixes[i],i);const k='mix:'+i;S.dex[k]=1;
   S.holding.push({uid:S.uid++,k});const made=autoHome();save();
   if(zoo.built){S.areas.forEach((ar,j)=>{if(!zoo.areas.has(ar.id)){buildArea(ar,j)}});if(made.length)rebuildPaths();syncVisitors();syncZooAnimals();if(curView==='zoo')renderZooUI()}
-  dnaSel=[];renderLab();syncLabShelves();toast('🧬✨ You made a brand-new animal: the '+n+'! It went to its '+HAB[SP[k].hab].name+' dome.',7000);
+  dnaSel=[];if($('#dnaName'))$('#dnaName').value='';renderLab();syncLabShelves();toast('🧬✨ You made a brand-new animal: the '+n+'! ('+recipeText(rec)+') It went to its '+HAB[SP[k].hab].name+' dome.',8000);
 }
-$('#dnaList').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k,i=dnaSel.indexOf(k);if(i>=0)dnaSel.splice(i,1);else if(dnaSel.length<2)dnaSel.push(k);renderLab()});
+$('#dnaList').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;if(dnaSel.filter(x=>x===k).length<S.dna[k]&&dnaSel.length<MAX_PARTS)dnaSel.push(k);else if(dnaSel.length>=MAX_PARTS)toast('The mixer is full! '+MAX_PARTS+' tubes is the most.');renderLab()});
+$('#dnaRecipe').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const i=dnaSel.lastIndexOf(b.dataset.rm);if(i>=0)dnaSel.splice(i,1);renderLab()});
 $('#dnaMix').onclick=mixDNA;$('#dnaClose').onclick=()=>$('#dnaPanel').hidden=true;$('#dnaOpen').onclick=openLab;
 
 /* ---------- inside the DNA Lab: hold a DNA tube and pour it into the mixer ---------- */
@@ -977,16 +981,20 @@ function lookAtLab(list,r){const f=V(0,0,-1).applyQuaternion(cam.quaternion);let
 function labHint(){
   if(!inLab())return'';
   if(!Object.keys(S.dna).some(k=>S.dna[k]>0))return'🧬 Your DNA shelves are empty! Collect DNA tubes on safari, or press <b>X</b> next to a zoo animal';
-  if(me.holdDNA)return Math.hypot(me.x-zoo.mixer.x,me.z-zoo.mixer.z)<5?'Press <b>E</b> to pour the '+SP[me.holdDNA].n+' DNA into the mixer ('+(zoo.mixer.pour.length+1)+'/2)':'You are holding '+SP[me.holdDNA].n+' DNA. Walk to the <b>DNA MIXER</b> and press <b>E</b>';
+  if(me.holdDNA)return Math.hypot(me.x-zoo.mixer.x,me.z-zoo.mixer.z)<5?'Press <b>E</b> to pour the '+SP[me.holdDNA].n+' DNA into the mixer (tube '+(zoo.mixer.pour.length+1)+')':'You are holding '+SP[me.holdDNA].n+' DNA. Walk to the <b>DNA MIXER</b> and press <b>E</b>';
+  if(zoo.mixer.pour.length&&Math.hypot(me.x-zoo.mixer.x,me.z-zoo.mixer.z)<5){const rec=mixRecipe(zoo.mixer.pour);return rec.length>=2?'In the mixer: '+recipeText(rec)+'. Press <b>E</b> to MIX, or get more DNA from the shelves':'In the mixer: '+recipeText(rec)+'. Get a different kind of DNA from the shelves too'}
   const t=lookAtLab(zoo.labTubes||[],4);return t?'Press <b>E</b> to pick up the '+SP[t.k].n+' DNA':'Look at a DNA tube on the shelves and press <b>E</b> to pick it up';
 }
 function labAction(){
   if(!inLab())return false;
   if(me.holdDNA){if(Math.hypot(me.x-zoo.mixer.x,me.z-zoo.mixer.z)>5){toast('Walk to the DNA MIXER in the middle to pour it in');return true}
-    const k=me.holdDNA;if(zoo.mixer.pour[0]===k){toast('Pour in a different kind of DNA to make a new animal!');return true}
-    me.holdDNA=null;zoo.mixer.pour.push(k);showHeldDNA();toast('💧 You poured in the '+SP[k].n+' DNA! ('+zoo.mixer.pour.length+'/2)');
-    if(zoo.mixer.pour.length===2){dnaSel=zoo.mixer.pour.slice();zoo.mixer.pour=[];zoo.mixer.bubble=3;mixDNA()}
+    const k=me.holdDNA;if(zoo.mixer.pour.length>=MAX_PARTS){toast('The mixer is full! Press E without a tube to mix it.');return true}
+    me.holdDNA=null;zoo.mixer.pour.push(k);showHeldDNA();const rec=mixRecipe(zoo.mixer.pour);
+    toast('💧 You poured in the '+SP[k].n+' DNA! In the mixer: '+recipeText(rec)+'.'+(rec.length>=2?' Pour in more, or press E at the mixer to MIX!':' Now get a different kind of DNA.'),5000);
     syncLabShelves();return true}
+  if(zoo.mixer.pour.length&&Math.hypot(me.x-zoo.mixer.x,me.z-zoo.mixer.z)<5){
+    if(mixRecipe(zoo.mixer.pour).length<2){toast('Pour in a different kind of DNA too, then press E here to mix!');return true}
+    dnaSel=zoo.mixer.pour.slice();zoo.mixer.pour=[];zoo.mixer.bubble=3;mixDNA();syncLabShelves();return true}
   const t=lookAtLab(zoo.labTubes||[],4);if(!t){toast(labHint().replace(/<[^>]+>/g,''));return true}
   me.holdDNA=t.k;showHeldDNA();syncLabShelves();toast('✋ You are holding the '+SP[t.k].n+' DNA. Pour it into the DNA MIXER!');return true
 }
@@ -1001,7 +1009,7 @@ function showHeldDNA(){
 function updateLab(dt){
   if(!zoo.mixer)return;const near=curView==='drive'&&world&&world.zoo&&Math.hypot((mode==='car'?car.x:me.x)-LAB.x,(mode==='car'?car.z:me.z)-(LAB.z+LAB.W/2))<9;
   zoo.labOpen=lerp(zoo.labOpen||0,near?1:0,Math.min(1,dt*3));for(const d of zoo.labDoors)d.position.x=d.userData.sd*(2+zoo.labOpen*3.8);
-  const m=zoo.mixer,target=m.bubble>0?1:m.pour.length*.45+.05;m.liq.scale.y=lerp(m.liq.scale.y,target*3.2,Math.min(1,dt*2));m.liq.position.y=1+m.liq.scale.y/2;
+  const m=zoo.mixer,target=m.bubble>0?1:Math.min(.95,m.pour.length*.15+.05);m.liq.scale.y=lerp(m.liq.scale.y,target*3.2,Math.min(1,dt*2));m.liq.position.y=1+m.liq.scale.y/2;
   if(m.bubble>0){m.bubble-=dt;m.liq.material.emissiveIntensity=1+Math.sin(performance.now()*.02)*.8}else m.liq.material.emissiveIntensity=.9;
   if(curView==='drive'&&world&&world.zoo){showHeldDNA();
     if(inLab())for(const e of me.holdEggs||[])if(!e.dnaTaken){e.dnaTaken=1;S.dna[e.k]=(S.dna[e.k]||0)+1;save();syncLabShelves();toast('🧬 The DNA Lab took some DNA from your '+SP[e.k].n+' egg! It is on the shelf now.',5000)}}
