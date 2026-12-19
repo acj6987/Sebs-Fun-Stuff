@@ -9,7 +9,13 @@ function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/429
 function hash(s){let h=7;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h}
 const MOBILE=matchMedia('(pointer:coarse)').matches;
 const LOWQ=/[?&]low\b/.test(location.search);
-const QUALITY=LOWQ?{grass:.12,trees:.4,pixel:.75,shadow:512,animalRes:56,animalCells:2.5e5}:MOBILE?{grass:.45,trees:.55,pixel:1.25,shadow:1024,animalRes:64,animalCells:4e5}:{grass:1,trees:1,pixel:1.6,shadow:2048,animalRes:80,animalCells:7e5};
+// 🎨 Graphics: Normal, High or Super (saved), or the lightest with ?low
+const GFX_LEVELS={normal:{grass:.45,trees:.55,pixel:1.25,shadow:1024,animalRes:64,animalCells:4e5,fur:6,furN:4},
+  high:{grass:1,grassThin:2,trees:1,pixel:1.6,shadow:2048,animalRes:80,animalCells:7e5,fur:12,furN:8},
+  super:{grass:1.3,grassThin:2.6,trees:1.3,pixel:2,shadow:4096,animalRes:100,animalCells:1.2e6,fur:20,furN:14}};
+let GFX_PICKED=null;try{GFX_PICKED=localStorage.getItem('safariZooGfx')}catch(e){}
+const GFX=GFX_LEVELS[GFX_PICKED]?GFX_PICKED:MOBILE?'normal':'high';
+const QUALITY=LOWQ?{grass:.12,trees:.4,pixel:.75,shadow:512,animalRes:56,animalCells:2.5e5,fur:0,furN:0}:Object.assign({},GFX_LEVELS[GFX]);
 
 const HAB={
   savanna:{name:'Savanna',c:'#e3c46c',i:'🌾'},

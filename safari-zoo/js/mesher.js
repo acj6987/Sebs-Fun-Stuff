@@ -127,7 +127,7 @@ function build(prims,opts){
     if(i>0&&j>0&&in0!==(F[i+nx*(j+ny*(k+1))]<0))quad(ci(i-1,j-1,k),ci(i,j-1,k),ci(i,j,k),ci(i-1,j,k));
   }
   // per-vertex: bone weights, colours, uvs
-  const nv=P.length/3,col=new Float32Array(nv*3),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),uv=new Float32Array(nv*2);
+  const nv=P.length/3,furA=new Float32Array(nv),col=new Float32Array(nv*3),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),uv=new Float32Array(nv*2);
   const nb=opts.bones;
   const bd=new Float32Array(nb),pd=new Float32Array(prims.length);
   const ccx=(mn[0]+mx[0])/2,ccy=(mn[1]+mx[1])/2;
@@ -143,6 +143,7 @@ function build(prims,opts){
     for(let q=0;q<4;q++){si[v*4+q]=ids[q]||0;sw[v*4+q]=ids[q]==null?0:ws[q]/tot}
     const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2];
     let c1=opts.paint(prims[best],x,y,z,nx2,ny2,nz2);
+    {const hb=prims[best].hard||prims[best].detail?0:1;furA[v]=hb;if(second>=0){const hs=prims[second].hard||prims[second].detail?0:1;if(hs!==hb)furA[v]=hb+(hs-hb)*Math.exp(-(sdist-bdist)/(h*1.5+.01))*.5}}
     if(second>=0&&prims[second].col!==prims[best].col||second>=0&&prims[second].pat!==prims[best].pat){
       const w=Math.exp(-(sdist-bdist)/(h*1.5+.01))*.5;
       if(w>.01){const c2=opts.paint(prims[second],x,y,z,nx2,ny2,nz2);c1=[c1[0]+(c2[0]-c1[0])*w,c1[1]+(c2[1]-c1[1])*w,c1[2]+(c2[2]-c1[2])*w]}}
@@ -154,6 +155,7 @@ function build(prims,opts){
   g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
   g.setAttribute('color',new THREE.BufferAttribute(col,3));
   g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.setAttribute('fur',new THREE.BufferAttribute(furA,1));
   g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
   g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
   g.setIndex(I.length/3>65535?I:I);

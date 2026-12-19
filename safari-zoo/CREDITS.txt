@@ -1,0 +1,4 @@
+Photo skies (sky/*.jpg): Poly Haven, CC0 - kloofendal_48d_partly_cloudy_puresky,
+  kloofendal_43d_clear_puresky, sunflowers_puresky (https://polyhaven.com)
+Photo ground (ground/*.jpg): ambientCG, CC0 - Ground109, Ground076, Ground037, Grass004,
+  Ground097, Snow014, Ground093A, Ground024 (https://ambientcg.com)

@@ -31,7 +31,8 @@ async function buildSafari(c,progress){
   const E=ENV[c.hab],r=rng(hash(c.id));
   const scene=new T.Scene();safariScene=scene;
   world={c,E,scene,ponds:[],cols:new Map(),animals:[],net:null,respawn:[],waters:[],sea:!!c.sea,maxAn:c.sea?75:c.id==='africa'?65:50};
-  world.sky=NATURE.setupSky(R,scene,E);
+  const skyKey=NATURE.skyFor(c.hab);if(progress)progress('Painting the sky…');await Promise.all([NATURE.loadSky(skyKey),NATURE.loadGround([c.hab])]);
+  world.sky=NATURE.setupSky(R,scene,E,{sky:skyKey});
   if(c.sea){world.islands=[{x:0,z:0,r:72,hill:4}];
     for(let t=0;t<400&&world.islands.length<8;t++){const I={x:(r()-.5)*(WS-150),z:(r()-.5)*(WS-150),r:32+r()*45,hill:r()*9};
       if(world.islands.every(J=>Math.hypot(I.x-J.x,I.z-J.z)>(I.r+J.r)*1.55+20))world.islands.push(I)}}
@@ -50,7 +51,7 @@ async function buildSafari(c,progress){
     const j=.92+MESHER.noise3(x*.3,1,z*.3)*.16;cols.set([tmp.r*j*1.18,tmp.g*j*1.18,tmp.b*j*1.18],i*3)}
   geo.setAttribute('color',new T.BufferAttribute(cols,3));geo.computeVertexNormals();
   const gt=NATURE.groundTextures(c.hab),map=gt.map.clone(),nm=gt.normal.clone();map.needsUpdate=nm.needsUpdate=true;map.repeat.set(SZ/7,SZ/7);nm.repeat.set(SZ/7,SZ/7);
-  const ground=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map,normalMap:nm,normalScale:new T.Vector2(.9,.9),roughness:c.hab==='polar'?.55:1,envMapIntensity:.6}));
+  const ground=new T.Mesh(geo,NATURE.photoGround(new T.MeshStandardMaterial({vertexColors:true,map,normalMap:nm,normalScale:new T.Vector2(.9,.9),roughness:c.hab==='polar'?.55:1,envMapIntensity:.6})));
   ground.receiveShadow=true;scene.add(ground);
   for(const p of world.ponds){const w=NATURE.waterMesh(p.r*1.1,E.water);w.position.set(p.x,p.lvl,p.z);scene.add(w);world.waters.push(w)}
   if(c.hab==='dino')addVolcano(scene);
@@ -318,6 +319,7 @@ function sprintAt(a,prey){const px=mode==='car'?car.x:me.x,pz=mode==='car'?car.z
   if(prey.state==='wander'){prey.state='chased';prey.hunter=a;prey.chT=16;if(prey.grp)prey.grp.fleeT=6;
     if(Math.hypot(a.x-px,a.z-pz)<120)toast('Look! The '+a.sp.n.toLowerCase()+' is chasing the '+prey.sp.n.toLowerCase()+'!')}}
 function updateAnimals(dt,time){
+  ANIMALS.furFrame();
   const px=mode==='car'?car.x:me.x,pz=mode==='car'?car.z:me.z;
   world.huntT=(world.huntT??6)-dt;if(world.huntT<=0){world.huntT=10+Math.random()*12;startHunt()}
   for(const a of world.animals){
@@ -428,7 +430,7 @@ function updateAnimals(dt,time){
     a.m.inner.rotation.x=pitch;
     // far animals: simpler model, very far: hidden
     const vis=d<260;a.m.g.visible=vis;if(!vis)continue;
-    const far=d>50;if(far!==a.far){a.far=far;ANIMALS.setLOD(a.m,far)}
+    const far=d>50;if(far!==a.far){a.far=far;ANIMALS.setLOD(a.m,far)}ANIMALS.furTick(a.m,d);
     ANIMALS.animate(a.m,dt,a.state==='caught'?0:spd,time,{graze:a.graze,alt:a.alt});
     const g=a.m.g;g.position.set(a.x,H(a.x,a.z)+a.alt+(a.m.hop||0),a.z);g.rotation.y=a.yaw;
     const ic=a.icon;if(a.state==='flee'||a.state==='chased'){ic.visible=true;ic.material.map=ICON.run}else if(a.state==='tired'||a.state==='sleep'){ic.visible=true;ic.material.map=ICON.tired}else ic.visible=false;

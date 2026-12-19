@@ -38,13 +38,13 @@ function pavingTexture(){
 
 function buildZoo(){
   const scene=new T.Scene();zoo.scene=scene;
-  zoo.sky=NATURE.setupSky(R,scene,ZOO_ENV,{fogNear:240,fogFar:1100,az:2.2});
+  zoo.sky=NATURE.setupSky(R,scene,ZOO_ENV,{fogNear:240,fogFar:1100,az:2.2,sky:'partly'});
   const gt=NATURE.groundTextures('woodland'),map=gt.map.clone(),nm=gt.normal.clone();map.needsUpdate=nm.needsUpdate=true;map.repeat.set(430,430);nm.repeat.set(430,430);
   const gg=new T.PlaneGeometry(3200,3200,100,100);gg.rotateX(-Math.PI/2);gg.translate(0,0,-1200);
   const pc=gg.attributes.position,col=new Float32Array(pc.count*3),a=new T.Color(ZOO_ENV.ground),b=new T.Color(ZOO_ENV.patch),t=new T.Color();
   for(let i=0;i<pc.count;i++){t.copy(a).lerp(b,MESHER.fbm(pc.getX(i)*.02,0,pc.getZ(i)*.02));col.set([t.r*1.2,t.g*1.2,t.b*1.2],i*3)}
   gg.setAttribute('color',new T.BufferAttribute(col,3));
-  const ground=new T.Mesh(gg,new T.MeshStandardMaterial({vertexColors:true,map,normalMap:nm,roughness:1}));ground.receiveShadow=true;scene.add(ground);
+  const ground=new T.Mesh(gg,NATURE.photoGround(new T.MeshStandardMaterial({vertexColors:true,map,normalMap:nm,roughness:1})));ground.receiveShadow=true;scene.add(ground);
   // grass everywhere except on paths and inside the domes
   const [mc,mg]=NATURE.canvas(1024);zoo.mask={c:mc,g:mg,tex:NATURE.toTex(mc,false)};zoo.mask.tex.wrapS=zoo.mask.tex.wrapT=T.ClampToEdgeWrapping;
   zoo.grass=NATURE.makeGrass(ZOO_ENV,[],{flat:1,tile:120,maskTex:zoo.mask.tex,maskRect:new T.Vector3(MASK.x0,MASK.z0,MASK.size)});scene.add(zoo.grass);
@@ -106,7 +106,7 @@ function buildArea(area,i){
   const pr=R0*(dreamy?.42:sea?.4:.12),px=-R0*.35,pz=R0*.05;
   let ggeo;if(sea){const sh=new T.Shape();sh.absarc(0,0,R0,0,Math.PI*2);const hole=new T.Path();hole.absarc(px,-pz,pr,0,Math.PI*2,true);sh.holes.push(hole);ggeo=new T.ShapeGeometry(sh,96);map.repeat.set(1/3.5,1/3.5);nm.repeat.set(1/3.5,1/3.5)}
   else ggeo=new T.CircleGeometry(R0,96);
-  const gm=new T.Mesh(ggeo,new T.MeshStandardMaterial({color:gc,map,normalMap:nm,roughness:area.hab==='polar'?.55:1}));
+  const gm=new T.Mesh(ggeo,NATURE.photoGround(new T.MeshStandardMaterial({color:gc,map,normalMap:nm,roughness:area.hab==='polar'?.55:1})));
   gm.rotation.x=-Math.PI/2;gm.position.y=.06;gm.receiveShadow=true;gm.userData.area=area.id;grp.add(gm);zoo.grounds.push(gm);
   const cols=[];
   const w=NATURE.waterMesh(pr,E.water);w.position.set(px,.12,pz);grp.add(w);zoo.waters.push(w);
@@ -235,6 +235,7 @@ function poolSpot(A,r=Math.random){const a=r()*6.28,d=Math.sqrt(r())*A.pond.r*.8
 const swims=an=>!!SP[an.k].def.swim;
 function randomSpot(A,r=Math.random){const h=homeOf(A);for(let i=0;i<30;i++){const a=r()*6.28,d=Math.sqrt(r())*h.r,x=h.x+Math.sin(a)*d,z=h.z+Math.cos(a)*d;if(Math.hypot(x-A.pond.x,z-A.pond.z)<A.pond.r+2)continue;return{x,z}}return{x:h.x,z:h.z}}
 function updateZooAnimals(dt,time){
+  ANIMALS.furFrame();
   const driving=curView==='drive'&&world&&world.zoo,px=mode==='car'?car.x:me.x,pz=mode==='car'?car.z:me.z;
   for(const o of zoo.animals){
     if(o.follow&&driving&&mode==='foot'){const b=V(Math.sin(look.yaw),0,Math.cos(look.yaw)),side=o.follow===1?-1:1;o.tx=me.x+b.x*4+b.z*side*2.5;o.tz=me.z+b.z*4-b.x*side*2.5;o.t=1}
@@ -253,7 +254,7 @@ function updateZooAnimals(dt,time){
       if(o.t<=0){o.t=3+Math.random()*6;const p=nextSpot(o);o.tx=p.x;o.tz=p.z;o.pile=p.pile||null}}
     if(o.pile&&o.pile.left<=0)o.pile=null;
     if(o.A.pen==='barn'){const b=o.A.b;o.x=clamp(o.x,b.x0,b.x1);o.z=clamp(o.z,b.z0,b.z1);o.tx=clamp(o.tx,b.x0,b.x1);o.tz=clamp(o.tz,b.z0,b.z1)}
-    const far=Math.hypot(o.x-cam.position.x,o.z-cam.position.z)>110;if(far!==o.far){o.far=far;ANIMALS.setLOD(o.inst,far)}
+    const cd=Math.hypot(o.x-cam.position.x,o.z-cam.position.z),far=cd>110;if(far!==o.far){o.far=far;ANIMALS.setLOD(o.inst,far)}ANIMALS.furTick(o.inst,cd);
     ANIMALS.animate(o.inst,dt,spd,time,{graze:spd<.1&&(!!o.pile||Math.sin(time*.3+o.an.uid)>.3)});
     const sw=SP[o.an.k].def.swim;let base=.06;
     if(o.A.islands&&o.A.islands.length){const onI=o.A.islands.some(q=>Math.hypot(o.x-q.x,o.z-q.z)<q.r*.8),inPool=Math.hypot(o.x-o.A.pond.x,o.z-o.A.pond.z)<o.A.pond.r;
@@ -295,7 +296,7 @@ function zooFrame(dt,time){
   R.render(zoo.scene,cam);
 }
 async function enterZoo(progress){
-  if(!zoo.built)buildZoo();
+  if(!zoo.built){await Promise.all([NATURE.loadSky('partly'),NATURE.loadGround(Object.keys(HAB))]);buildZoo()}
   for(const c of S.cages.slice())if(SP[c.k].def.mate){S.cages.splice(S.cages.indexOf(c),1);delete c.pen;S.holding.push(c)}
   deliver(); // home! the animals in your truck go straight into their domes
   checkDream();const made=autoHome();if(made.length)setTimeout(()=>toast('New dome built for your '+made.map(h=>HAB[h].name).join(', ')+' animals!'),400);

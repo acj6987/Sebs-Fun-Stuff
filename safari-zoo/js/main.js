@@ -97,12 +97,12 @@ function inputStatus(){
 }
 const fps={t:0,n:0,done:false};
 function autoQuality(dt){
-  if(curView!=='drive'||!safari.running||fps.done){return}
+  if(curView!=='drive'||!safari.running||fps.done||GFX_PICKED){return}
   fps.t+=dt;fps.n++;
   if(fps.t>4){const f=fps.n/fps.t;fps.done=true;
     if(f<24&&R){R.setPixelRatio(Math.max(.6,R.getPixelRatio()*.65));R.setSize(innerWidth,innerHeight,false);
       if(world&&world.grass)world.grass.geometry.instanceCount=Math.round(world.grass.geometry.instanceCount*.4);
-      R.shadowMap.enabled=f>12;toast('Your computer was a bit slow, so I made the graphics lighter to help the truck drive smoothly.')}}
+      R.shadowMap.enabled=f>12;QUALITY.furN=Math.min(QUALITY.furN||0,3);toast('Your computer was a bit slow, so I made the graphics lighter to help the truck drive smoothly.')}}
 }
 function startDriving(){
   $('#startDrive').hidden=true;try{window.focus();cv.focus()}catch(e){}
@@ -270,3 +270,10 @@ $('#encGrid').addEventListener('click',e=>{const b=e.target.closest('[data-enc]'
 setInterval(()=>{let h=0;for(const a of S.areas)for(const an of a.animals)if(happy(an,a))h++;if(h){S.coins+=h;save();coins()}},5000);
 
 show('map');
+
+// 🎨 Graphics button: Normal, High or Super. The game restarts to use the new setting (your zoo is saved)
+{const names={normal:'Normal',high:'High',super:'Super'},order=['normal','high','super'];
+ const b=document.getElementById('gfxBtn');if(b){b.textContent='🎨 Graphics: '+(LOWQ?'Low':names[GFX]);
+  b.onclick=()=>{const nx=order[(order.indexOf(GFX)+1)%3];try{localStorage.setItem('safariZooGfx',nx)}catch(e){}save();
+    toast('🎨 Graphics: '+names[nx]+'! '+(nx==='super'?'Super is the most real, but needs a strong computer.':nx==='normal'?'Normal is lighter, for tablets and phones.':'High has fur and lots of grass.')+' Restarting…',2500);
+    setTimeout(()=>location.reload(),1400)}}}

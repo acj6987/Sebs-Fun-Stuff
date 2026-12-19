@@ -38,16 +38,41 @@ function cloudTexture(){
     gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,256,128)}
   return texCache.cloud=toTex(c,true);
 }
+/* ---------- real photo skies (Poly Haven, CC0): the sun is in the middle of each picture ---------- */
+const SKIES={partly:{el:.835,hor:'#a1a4b3'},clear:{el:.749,hor:'#c7cfd9'},clouds:{el:.751,hor:'#c3cbc8'}};
+const HAB_SKY={savanna:'partly',woodland:'partly',dream:'partly',rainforest:'clouds',jungle:'clouds',dino:'clouds',outback:'clear',polar:'clear',ocean:'partly'};
+const skyTex={};
+function skyFor(hab){return HAB_SKY[hab]||'partly'}
+function loadSky(key){
+  if(skyTex[key]!==undefined)return Promise.resolve(skyTex[key]);
+  return new Promise(res=>new T.TextureLoader().load('sky/'+key+'.jpg',t=>{t.encoding=T.sRGBEncoding;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.wrapS=T.RepeatWrapping;res(skyTex[key]=t)},undefined,()=>res(skyTex[key]=null)));
+}
+function photoSkyMaterial(tex,az,tint){
+  return new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
+    uniforms:{map:{value:tex},az:{value:az},tint:{value:new T.Color(tint||'#ffffff')}},
+    vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform sampler2D map;uniform float az;uniform vec3 tint;varying vec3 vD;
+      void main(){vec3 d=normalize(vD);float u=fract((atan(d.z,d.x)-az)/6.2831853+.5);float el=asin(clamp(d.y,-1.,1.));
+        float v=clamp((el+.2618)/1.8326,.002,.998);gl_FragColor=vec4(texture2D(map,vec2(u,v)).rgb*tint,1.);
+        #include <encodings_fragment>
+      }`});
+}
 // sky dome, clouds, sun light and image-based lighting for the scene
 function setupSky(R,scene,E,opts={}){
-  const el=E.sunEl,az=opts.az||.9,sunDir=V(Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)).normalize();
-  const sky=new T.Mesh(new T.SphereGeometry(950,32,16),skyMaterial(E,sunDir));sky.renderOrder=-10;scene.add(sky);
+  const key=opts.sky,photo=key&&skyTex[key]&&!opts.noPhoto?skyTex[key]:null;
+  if(photo){E._fog0=E._fog0||E.fog;E._hor0=E._hor0||E.hor;const h=new T.Color(SKIES[key].hor);
+    E.fog='#'+new T.Color(E._fog0).lerp(h,.65).getHexString();E.hor='#'+new T.Color(E._hor0).lerp(h,.65).getHexString()}
+  else if(E._fog0){E.fog=E._fog0;E.hor=E._hor0}
+  const el=photo?SKIES[key].el:E.sunEl,az=opts.az||.9,sunDir=V(Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)).normalize();
+  const tint=E===ENV.polar?'#eef6ff':E===ENV.outback?'#fff2e4':E===ENV.dino?'#f4f0e4':'#ffffff';
+  const skyMat=()=>photo?photoSkyMaterial(photo,az,tint):skyMaterial(E,sunDir);
+  const sky=new T.Mesh(new T.SphereGeometry(950,48,24),skyMat());sky.renderOrder=-10;scene.add(sky);
   const cl=new T.Group();sky.add(cl);const cm=new T.SpriteMaterial({map:cloudTexture(),fog:false,depthWrite:false,transparent:true,opacity:.95});
   const r=rng(hash(E.zen));
-  for(let i=0;i<(opts.clouds??26);i++){const s=new T.Sprite(cm);const a=r()*6.28,d=300+r()*500;s.position.set(Math.cos(a)*d,180+r()*160,Math.sin(a)*d);s.scale.set(220+r()*200,90+r()*60,1);cl.add(s)}
+  for(let i=0;i<(photo?0:opts.clouds??26);i++){const s=new T.Sprite(cm);const a=r()*6.28,d=300+r()*500;s.position.set(Math.cos(a)*d,180+r()*160,Math.sin(a)*d);s.scale.set(220+r()*200,90+r()*60,1);cl.add(s)}
   scene.fog=new T.Fog(E.fog,opts.fogNear||110,opts.fogFar||620);scene.background=new T.Color(E.hor);
   // environment light from the sky
-  const pm=new T.PMREMGenerator(R),es=new T.Scene();es.add(new T.Mesh(new T.SphereGeometry(50,32,16),skyMaterial(E,sunDir)));
+  const pm=new T.PMREMGenerator(R),es=new T.Scene();es.add(new T.Mesh(new T.SphereGeometry(50,32,16),skyMat()));
   const gnd=new T.Mesh(new T.CircleGeometry(48,32),new T.MeshBasicMaterial({color:E.ground}));gnd.rotation.x=-Math.PI/2;gnd.position.y=-2;es.add(gnd);
   scene.environment=pm.fromScene(es,.02,.1,200).texture;pm.dispose();
   const sun=new T.DirectionalLight('#fff1dc',2.0);sun.castShadow=true;sun.shadow.mapSize.set(QUALITY.shadow,QUALITY.shadow);
@@ -58,7 +83,25 @@ function setupSky(R,scene,E,opts={}){
 }
 
 /* ---------- ground ---------- */
+/* ---------- real photo ground (ambientCG, CC0), kept as detail on top of each place's own colours ---------- */
+const GROUND_FOR={savanna:'savanna',rainforest:'rainforest',jungle:'jungle',woodland:'woodland',outback:'outback',polar:'polar',ocean:'ocean',dino:'dino',carnivore:'dino',dream:'woodland'};
+const gPhoto={};
+function loadGround(habs){
+  const want=[...new Set(habs.map(h=>GROUND_FOR[h]).filter(Boolean))].filter(g=>gPhoto[g]===undefined);
+  const ld=f=>new Promise(res=>new T.TextureLoader().load('ground/'+f+'.jpg',res,undefined,()=>res(null)));
+  return Promise.all(want.map(g=>Promise.all([ld(g),ld(g+'_n')]).then(([m,n])=>{if(!m||!n){gPhoto[g]=null;return}
+    m.encoding=T.sRGBEncoding;for(const t of[m,n]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.userData.photo=2.2}gPhoto[g]={map:m,normal:n}})));
+}
+// the photo is used at two sizes and blended, so you can't see it repeating across the hills
+function photoGround(mat){
+  const m=mat.map;if(!m||!m.userData||!m.userData.photo)return mat;const k=m.userData.photo.toFixed(2),k2=(m.userData.photo*.23).toFixed(3);
+  mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader
+    .replace('#include <map_fragment>',`vec4 tA=texture2D(map,vUv*${k});vec4 tB=texture2D(map,vUv*${k2}+vec2(.37,.71));diffuseColor*=mix(tA,tB,.42);`)
+    .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vUv )',`mix(texture2D(normalMap,vUv*${k}),texture2D(normalMap,vUv*${k2}+vec2(.37,.71)),.42)`))};
+  mat.customProgramCacheKey=()=>'pground'+k;return mat;
+}
 function groundTextures(hab){
+  if(GROUND_FOR[hab]&&gPhoto[GROUND_FOR[hab]])return gPhoto[GROUND_FOR[hab]];
   if(texCache['g'+hab])return texCache['g'+hab];
   const S=512,[c,g]=canvas(S),r=rng(hash(hab));
   const tone=(l,a)=>`rgba(${l},${l},${l},${a})`;
@@ -98,7 +141,7 @@ float groundH(vec2 p,out float wet){wet=0.;if(uFlat>.5)return 0.;float h=baseH(p
   for(int i=0;i<8;i++){if(i>=uNP)break;vec4 q=uPonds[i];float dd=length(p-q.xy);if(dd<q.z*1.4){float t=smoothstep(q.z*.75,q.z*1.4,dd);h=h*t+(q.w-.9)*(1.-t);}if(dd<q.z*1.12)wet=1.;}
   return h;}`;
 function makeGrass(E,ponds,opts={}){
-  const N=Math.round((opts.count||E.grassN)*QUALITY.grass);if(!N||!E.grass)return null;
+  const N=Math.round((opts.count||E.grassN)*QUALITY.grass*(QUALITY.grassThin||1));if(!N||!E.grass)return null;
   const tile=opts.tile||84,r=rng(77);
   const blade=new T.PlaneGeometry(1,1,1,4);blade.translate(0,.5,0);
   const geo=new T.InstancedBufferGeometry();geo.index=blade.index;geo.attributes.position=blade.attributes.position;geo.attributes.uv=blade.attributes.uv;
@@ -107,34 +150,39 @@ function makeGrass(E,ponds,opts={}){
   const pu=[];for(let i=0;i<8;i++){const p=ponds[i];pu.push(p?new T.Vector4(p.x,p.z,p.r,p.lvl):new T.Vector4(0,0,0,0))}
   const mat=new T.ShaderMaterial({side:T.DoubleSide,
     uniforms:{uPonds:{value:pu},uNP:{value:Math.min(8,ponds.length)},uFlat:{value:opts.flat?1:0},uHalf:{value:opts.half||320},
-      uCam:{value:V(0,0,0)},uTile:{value:tile},uTime:{value:0},uH:{value:E.grassH*(opts.hScale||1)},
+      uCam:{value:V(0,0,0)},uThin:{value:QUALITY.grassThin?1/Math.sqrt(QUALITY.grassThin):1},uSunV:{value:V(0,1,0)},uTile:{value:tile},uTime:{value:0},uH:{value:E.grassH*(opts.hScale||1)},
       uBase:{value:new T.Color(E.grass[0])},uTip:{value:new T.Color(E.grass[1])},uSun:{value:V(0,1,0)},
       uFogCol:{value:new T.Color(E.fog)},uFogNear:{value:110},uFogFar:{value:620},uMaskTex:{value:opts.maskTex||null},uMaskOn:{value:opts.maskTex?1:0},uMaskRect:{value:opts.maskRect||V(0,0,1)}},
-    vertexShader:HGLSL+`attribute vec3 aOff;uniform vec3 uCam;uniform float uTile;uniform float uTime;uniform float uH;uniform vec3 uBase;uniform vec3 uTip;uniform sampler2D uMaskTex;uniform float uMaskOn;uniform vec3 uMaskRect;
-      varying vec3 vCol;varying float vFog;varying float vY;
+    vertexShader:HGLSL+`attribute vec3 aOff;uniform float uThin;uniform vec3 uCam;uniform float uTile;uniform float uTime;uniform float uH;uniform vec3 uBase;uniform vec3 uTip;uniform sampler2D uMaskTex;uniform float uMaskOn;uniform vec3 uMaskRect;
+      varying vec3 vCol;varying float vFog;varying float vY;varying float vLit;
+      float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+      uniform vec3 uSunV;
       void main(){
         vec2 wp=mod(aOff.xy-uCam.xz+uTile*.5,uTile)-uTile*.5+uCam.xz;
         float rnd=aOff.z,wet;float g=groundH(wp,wet);
         float dist=length(wp-uCam.xz);
-        float hgt=uH*(.45+.8*fract(rnd*13.7))*smoothstep(uTile*.5,uTile*.32,dist)*(1.-wet);
+        float clump=.35+1.05*vn(wp*.16);float hgt=uH*(.45+.8*fract(rnd*13.7))*clump*smoothstep(uTile*.5,uTile*.32,dist)*(1.-wet);
         if(uMaskOn>.5){vec2 mu=(wp-uMaskRect.xy)/uMaskRect.z;if(mu.x>0.&&mu.x<1.&&mu.y>0.&&mu.y<1.)hgt*=step(.5,texture2D(uMaskTex,vec2(mu.x,1.-mu.y)).r);}
-        float w=(.05+.05*fract(rnd*7.1))*(1.-position.y*.9);
+        float w=(.05+.05*fract(rnd*7.1))*(1.-position.y*.92)*uThin;
         float rot=rnd*6.283;vec3 p=vec3(cos(rot)*position.x*w/1.,position.y*hgt,sin(rot)*position.x*w);
         float wind=sin(uTime*1.6+wp.x*.12+wp.y*.08)*.6+sin(uTime*3.3+rnd*30.)*.25;
         float bend=position.y*position.y*hgt*.32*(wind+.6);
         p.x+=bend;p.z+=bend*.3;p.y-=bend*bend*.15;
         vec3 world=vec3(wp.x,g,wp.y)+p;
-        vec3 c=mix(uBase*.55,uTip,position.y)*(.75+.5*fract(rnd*3.7));
+        float dry=vn(wp*.05+7.3);vec3 tip=mix(uTip,uTip*vec3(1.12,1.,.78),dry)*mix(vec3(1.),vec3(.86,1.05,.8),step(.82,fract(rnd*5.3)));
+        vec3 c=mix(uBase*.42,tip,pow(position.y,.75))*(.78+.4*fract(rnd*3.7));
+        vec3 bn=vec3(-sin(rot),0.,cos(rot));vLit=abs(dot(bn,uSunV))*.55+.45;
         vCol=c;vY=position.y;
         vec4 mv=viewMatrix*vec4(world,1.);vFog=-mv.z;gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`uniform vec3 uFogCol;uniform float uFogNear;uniform float uFogFar;uniform vec3 uSun;varying vec3 vCol;varying float vFog;varying float vY;
-      void main(){vec3 c=vCol*(.55+.6*max(uSun.y,0.)*(.6+.4*vY));
+    fragmentShader:`uniform vec3 uFogCol;uniform float uFogNear;uniform float uFogFar;uniform vec3 uSun;varying vec3 vCol;varying float vFog;varying float vY;varying float vLit;
+      void main(){vec3 c=vCol*(.5+.65*max(uSun.y,0.)*(.55+.45*vY)*vLit);
         c=mix(c,uFogCol,smoothstep(uFogNear,uFogFar,vFog));gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }`});
   const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;
-  mesh.userData.update=(cam,time,fog,sunDir)=>{mat.uniforms.uCam.value.copy(cam);mat.uniforms.uTime.value=time;if(fog){mat.uniforms.uFogNear.value=fog.near;mat.uniforms.uFogFar.value=fog.far}if(sunDir)mat.uniforms.uSun.value.copy(sunDir)};
+  mesh.userData.update=(cam,time,fog,sunDir)=>{mat.uniforms.uCam.value.copy(cam);mat.uniforms.uTime.value=time;if(fog){mat.uniforms.uFogNear.value=fog.near;mat.uniforms.uFogFar.value=fog.far}if(sunDir){mat.uniforms.uSun.value.copy(sunDir);mat.uniforms.uSunV.value.copy(sunDir)}};
   return mesh;
 }
 
@@ -266,5 +314,5 @@ function scatter(scene,types,count,place,r){
       im.castShadow=true;im.receiveShadow=true;if(mat.userData.depth)im.customDepthMaterial=mat.userData.depth;scene.add(im)}});
   return cols;
 }
-return{setupSky,groundTextures,waterMesh,makeGrass,treeTypes,scatter,rockGeo,rockMat,barkMat,solidMat,leafMat,merge,limb,cards,canvas,toTex,normalFrom};
+return{setupSky,loadSky,skyFor,loadGround,photoGround,groundTextures,waterMesh,makeGrass,treeTypes,scatter,rockGeo,rockMat,barkMat,solidMat,leafMat,merge,limb,cards,canvas,toTex,normalFrom};
 })();

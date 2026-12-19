@@ -31,7 +31,7 @@ function realLeg(k,p,i,x,z,front,hipY,by,lw,lc){
   k.cap(joint,fet,lw*(cat?.9:.66),lw*(cat?.85:.6),'low'+i,Object.assign({k:lw*.3},o));
   if(cat)k.ell([fet[0],lw*.7,fet[2]+lw*.5],[lw*1.05,lw*.7,lw*1.4],'low'+i,Object.assign({k:lw*.3},o));
   else{k.ell(fet,[lw*.78,lw*.85,lw*.82],'low'+i,Object.assign({k:lw*.3},o));
-    k.cap([fet[0],lw*1.2,fet[2]+lw*.15],[fet[0],.03,fet[2]+lw*.45],lw*.7,lw*.82,'low'+i,{k:lw*.25,col:p.hoof||'#2b2420'})}
+    k.cap([fet[0],lw*1.2,fet[2]+lw*.15],[fet[0],.03,fet[2]+lw*.45],lw*.7,lw*.82,'low'+i,{k:lw*.25,col:p.hoof||'#2b2420',hard:1})}
 }
 function quad(p){
   const k=kit(),{L,W,Hb,leg}=p,lw=p.legW||W*.15,by=leg+Hb*.42;
@@ -63,7 +63,7 @@ function quad(p){
     k.ell([x*.92,hipY-Hb*.08,z],[lw*1.9,Hb*.42,lw*(front?2.2:2.8)],'leg'+i,{k:Hb*.3,pat:1,col:p.panda?'#161616':null});
     k.cap(top,knee,lw*1.45,lw*.92,'leg'+i,{k:lw*.9,pat:1,col:lc||(p.panda?'#161616':null)});
     k.cap(knee,foot,lw*.86,lw*.64,'low'+i,{k:lw*.5,pat:p.tex==='giraffe'?0:1,col:lc||(p.panda?'#161616':p.tex==='giraffe'?'#efe0bd':null)});
-    k.cap([foot[0],.1,foot[2]],[foot[0],.03,foot[2]+lw*.25],lw*.74,lw*.8,'low'+i,{k:lw*.3,col:p.hoof||(p.paws?(lc||null):'#2b2420'),pat:p.paws?1:0});
+    k.cap([foot[0],.1,foot[2]],[foot[0],.03,foot[2]+lw*.25],lw*.74,lw*.8,'low'+i,{k:lw*.3,col:p.hoof||(p.paws?(lc||null):'#2b2420'),pat:p.paws?1:0,hard:p.paws?0:1});
   });
   // neck and head
   const na=p.neckAng,nd=[0,Math.cos(na),Math.sin(na)],up=[0,Math.sin(na),-Math.cos(na)];
@@ -822,7 +822,8 @@ function species(sp){
   const geo=MESHER.build(prims(),Object.assign({res:QUALITY.animalRes*(p.resK||1),maxCells:QUALITY.animalCells*Math.pow(p.resK||1,3)},opts));
   const geoLow=MESHER.build(prims(),Object.assign({res:30,maxCells:5e4,maxRes:40,low:1},opts));
   const bb=geo.boundingBox,sz=p.sz||1;
-  return cache[sp.k]={k,geo,geoLow,mat:matFor(p),h:(bb.max.y)*sz,rad:Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z)/2*sz,len:(bb.max.z-bb.min.z)*sz,sz};
+  const shag=p.shag||p.lionMane||p.mane||p.fluffy?1.7:1;
+  return cache[sp.k]={k,geo,geoLow,mat:matFor(p),furLen:Math.min(.04,Math.max(.005,bb.max.y*.011))*shag,h:(bb.max.y)*sz,rad:Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z)/2*sz,len:(bb.max.z-bb.min.z)*sz,sz};
 }
 function isBuilt(sp){return!!cache[sp.k]}
 function make(sp){
@@ -838,9 +839,43 @@ function make(sp){
   for(const e of k.extras){const b=B[e.bone],bp=k.bones.find(x=>x.name===e.bone).pos;const m=extraMesh(e,p);
     // bone world position at rest = sum of chain; extras are placed relative to their bone
     m.position.set(e.pos[0]-bp[0],e.pos[1]-bp[1],e.pos[2]-bp[2]);b.add(m);if(e.kind==='sparkles')spark=m}
-  return{g,inner,mesh,low,B,A:k.anim,h:S.h,rad:S.rad,len:S.len,ph:Math.random()*6,seed:Math.random()*10,rest:B.root.position.y,spark,invis:p.invis,browse:p.browse};
+  const a={g,inner,mesh,low,B,A:k.anim,h:S.h,rad:S.rad,len:S.len,ph:Math.random()*6,seed:Math.random()*10,rest:B.root.position.y,spark,invis:p.invis,browse:p.browse};
+  if(furry(p))addFur(a,S);
+  return a;
 }
-function setLOD(a,far){a.mesh.visible=!far;a.low.visible=far;a.B.root.traverse(o=>{if(o.isMesh)o.visible=!far})}
+function setLOD(a,far){a.mesh.visible=!far;a.low.visible=far;a.B.root.traverse(o=>{if(o.isMesh)o.visible=!far});if(a.fur&&far)a.fur.visible=false}
+
+/* ---------- 🦁 fur: see-through layers around the body, made of thousands of little hairs ---------- */
+const FUR_PLANS={quad:1,ape:1,hopper:1,hedgehog:1};
+function furry(p){return QUALITY.fur>0&&FUR_PLANS[p.plan||'quad']&&!p.noFur&&matFor(p)===mats().fur}
+let shellAttr=null;
+function furMat(S){
+  if(S.furMat)return S.furMat;
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1}),fl=S.furLen,freq=Math.min(700,Math.max(160,6.5/fl));
+  m.onBeforeCompile=sh=>{sh.uniforms.uFurLen={value:fl};sh.uniforms.uFreq={value:freq};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float shell;attribute float fur;uniform float uFurLen;varying float vShell;varying vec3 vRest;varying float vFurA;')
+      .replace('#include <skinning_vertex>','#include <skinning_vertex>\n{float fl=uFurLen*fur;transformed+=normalize(objectNormal)*shell*fl;transformed.y-=shell*shell*fl*.35;}vShell=shell;vRest=position;vFurA=fur;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uFreq;varying float vShell;varying vec3 vRest;varying float vFurA;\nfloat fh3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}')
+      .replace('void main() {','void main() {\n{if(vFurA<.35)discard;vec3 q=vRest*uFreq;vec3 ci=floor(q),f=fract(q)-.5;float h=fh3(ci);float len=(.45+.55*fract(h*7.13))*vFurA;if(vShell>len)discard;if(length(f)>.62*(1.-vShell/len)*(.75+.25*h))discard;}')
+      .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(.5,1.08,vShell)*(.86+.28*fh3(floor(vRest*uFreq)));')};
+  m.customProgramCacheKey=()=>'fur1';return S.furMat=m;
+}
+function addFur(a,S){
+  const N=QUALITY.fur;if(!shellAttr||shellAttr.count!==N){const f=new Float32Array(N);for(let i=0;i<N;i++)f[i]=(i+1)/N;shellAttr=new T.InstancedBufferAttribute(f,1)}
+  const geo=new T.InstancedBufferGeometry();geo.index=S.geo.index;for(const n of['position','normal','color','skinIndex','skinWeight','fur'])geo.setAttribute(n,S.geo.attributes[n]);
+  geo.setAttribute('shell',shellAttr);geo.instanceCount=N;
+  const fm=new T.SkinnedMesh(geo,furMat(S));fm.frustumCulled=false;fm.castShadow=false;fm.receiveShadow=true;fm.visible=false;
+  a.inner.add(fm);fm.bind(a.mesh.skeleton,a.mesh.bindMatrix);a.fur=fm;
+}
+// only the nearest animals get fur, so the game stays smooth: call furTick for each animal, then furFrame once a frame
+let furCand=[],furOn=[];
+function furTick(a,d){if(a.fur&&d<34&&a.mesh.visible)furCand.push([d,a])}
+function furFrame(){
+  furCand.sort((x,y)=>x[0]-y[0]);const pick=furCand.slice(0,QUALITY.furN||0);
+  for(const a of furOn)a.fur.visible=false;furOn=[];
+  for(const[d,a]of pick){a.fur.visible=a.mesh.visible;a.fur.geometry.instanceCount=Math.max(3,Math.round(QUALITY.fur*Math.min(1,Math.max(.4,1.3-d/28))));furOn.push(a)}
+  furCand=[];
+}
 function animate(a,dt,spd,time,o={}){
   const B=a.B,A=a.A;a.ph+=dt*spd/A.stride*Math.PI;
   const ph=a.ph,amp=Math.min(.6,spd*.28),sd=a.seed;
@@ -905,5 +940,5 @@ function animate(a,dt,spd,time,o={}){
   // the White Jiggly Hippo wobbles like jelly
   if(A.jiggle){const j=Math.sin(time*9+sd)*(.035+Math.min(.05,spd*.02));B.root.scale.set(1+j,1-j*1.2,1+j*.6)}
 }
-window.ANIMALS={make,species,isBuilt,animate,setLOD,shade};
+window.ANIMALS={make,species,isBuilt,animate,setLOD,shade,furTick,furFrame};
 })();
