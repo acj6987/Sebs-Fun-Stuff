@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Robo Dig World</title>
+<meta name="claude:search" content="A blocky 3D game where you play as a robot who digs for treasure, makes things and collects animals. You dig blocks for dirt, stone, iron, gold and crystals, keep them in a 20-space bag, hatch eggs into 32 kinds of animals, keep them in enclosures at your base, and fly around. Everything works with big on-screen buttons and a joystick, like a mining and pet-collecting sandbox game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#fff;--panel:#1d2340;--panel2:#2a3258;--yellow:#ffd83c;--green:#46c85a;--blue:#3f8cff;--orange:#ff962a;--red:#e65050;--purple:#a05af0;--pink:#e65aa0;--grey:#5a6076;--dim:#b4bad6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:Fredoka,"Trebuchet MS",system-ui,sans-serif;color:var(--ink)}
+canvas{display:block;touch-action:none}
+button{font:inherit;color:#fff;border:0;border-radius:14px;cursor:pointer;min-height:44px;padding:6px 12px;font-weight:700;text-shadow:0 2px 0 rgba(0,0,0,.25);box-shadow:0 4px 0 rgba(0,0,0,.3);touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.hud{position:fixed;z-index:5}
+#stats{top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(29,35,64,.82);padding:6px 16px;border-radius:14px;font-size:16px;white-space:nowrap;max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis}
+#toast{top:calc(max(8px,env(safe-area-inset-top)) + 44px);left:50%;transform:translateX(-50%);background:rgba(20,22,40,.92);border:2px solid var(--yellow);padding:8px 16px;border-radius:14px;font-size:18px;text-align:center;width:max-content;max-width:calc(100vw - 24px);opacity:0;transition:opacity .4s;pointer-events:none}
+#toast.show{opacity:1}
+#menu{left:max(8px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#menu button{width:104px;font-size:17px;border:2px solid rgba(255,255,255,.7)}
+#joy{left:calc(max(14px,env(safe-area-inset-left)) + 120px);bottom:max(18px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.6);touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#acts{right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;gap:10px;align-items:end;justify-items:center}
+#dig{width:118px;height:118px;border-radius:50%;background:var(--orange);font-size:28px;line-height:1.05;border:4px solid #ffe696}
+#jump{width:88px;height:88px;border-radius:50%;background:var(--blue);font-size:19px;border:3px solid #fff}
+#fly{width:118px;background:#3cbee6;font-size:20px;border:3px solid #fff}
+#flypad{display:none;flex-direction:column;gap:10px}
+#flypad button{width:88px;height:70px;background:var(--blue);font-size:18px;line-height:1.05;border:3px solid #fff}
+body.flying #flypad{display:flex}body.flying #jump{display:none}
+body.flying #fly{background:var(--orange)}
+#aim{position:absolute;pointer-events:none}
+.overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(10,12,30,.45);padding:12px}
+.overlay.open{display:flex}
+.card{background:var(--panel);border:3px solid var(--blue);border-radius:20px;width:min(780px,100%);max-height:min(620px,100%);display:flex;flex-direction:column;overflow:hidden}
+.card header{display:flex;align-items:center;gap:10px;padding:10px 12px 6px 16px}
+.card h2{margin:0;font-size:24px;flex:1}
+.card .x{background:var(--red);width:52px}
+.body{overflow-y:auto;padding:6px 12px 12px;flex:1}
+.foot{display:none;gap:8px;flex-wrap:wrap;align-items:center;background:var(--panel2);margin:0 12px 12px;padding:8px 10px;border-radius:14px}
+.foot.on{display:flex}.foot .msg{flex:1 1 180px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.slot{position:relative;height:88px;border-radius:14px;background:#283050;border:3px solid #505a80;box-shadow:none;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-shadow:none}
+.slot:active{transform:none}
+.slot.sel{border-color:var(--yellow)}
+.slot .n{position:absolute;left:6px;top:2px;font-size:12px;color:var(--dim);font-weight:500}
+.slot .c{position:absolute;right:6px;top:2px;font-size:15px;color:var(--yellow)}
+.slot .i{font-size:32px;line-height:1}
+.slot .t{font-size:12px;font-weight:500;line-height:1.1;text-align:center;padding:0 3px}
+.row{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:14px;padding:8px 10px;margin-bottom:8px;border:2px solid transparent;flex-wrap:wrap}
+.row .ic{font-size:34px;width:48px;text-align:center;flex:none}
+.row .tx{flex:1 1 180px}
+.row .nm{font-size:19px;font-weight:700}
+.row .ds{font-size:14px;color:var(--dim)}
+.row .bt{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.ok{color:#7cf08a}.no{color:#ff8080}
+.btn-g{background:var(--green)}.btn-b{background:var(--blue)}.btn-p{background:var(--purple)}.btn-o{background:var(--orange)}.btn-r{background:var(--red)}.btn-x{background:var(--grey)}.btn-m{background:#7a6040}
+.cur{outline:3px solid #fff;outline-offset:-3px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel2);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.top .tx{flex:1 1 220px;font-size:16px;line-height:1.5}
+#hatch .card{width:min(360px,100%);text-align:center;padding:14px;border-color:var(--yellow);border-width:5px;animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+#hatch .big{font-size:110px;line-height:1.1}
+#hatch .nm{font-size:32px;font-weight:700}
+@keyframes pop{from{transform:scale(.2)}to{transform:scale(1)}}
+#help .card{padding:16px 20px;border-color:var(--green)}
+#help h1{margin:0 0 6px;font-size:clamp(30px,6vw,46px);line-height:1.05;color:var(--yellow)}
+#help ul{margin:6px 0 14px;padding-left:22px;font-size:17px;line-height:1.5}
+#help .go{background:var(--green);font-size:24px;padding:10px 28px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;background:#8fd3ff;z-index:30;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+@media (max-height:520px),(max-width:700px){
+ #menu button{width:84px;font-size:14px;min-height:40px;padding:4px 6px}
+ #menu{gap:6px}
+ #joy{width:110px;height:110px;left:calc(max(10px,env(safe-area-inset-left)) + 96px)}
+ #knob{width:48px;height:48px;margin:-24px 0 0 -24px}
+ #dig{width:96px;height:96px;font-size:23px}#jump{width:72px;height:72px;font-size:16px}#fly{width:96px;font-size:17px}
+ #flypad button{width:72px;height:58px;font-size:15px}
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #stats{font-size:13px}
+}
+@media (max-height:420px){#menu button{min-height:36px;font-size:13px}#menu{gap:4px}}
+@media (prefers-reduced-motion:reduce){#hatch .card{animation:none}}
+</style>
+</head>
+<body>
+<div id="loading">Building your robot world...</div>
+
+<div id="stats" class="hud">Loading...</div>
+<div id="toast" class="hud"></div>
+
+<div id="menu" class="hud">
+  <button class="btn-b" data-act="tab" data-tab="bag">🎒 Bag</button>
+  <button class="btn-o" data-act="tab" data-tab="make">🔨 Make</button>
+  <button class="btn-g" data-act="tab" data-tab="animals">🐾 Animals</button>
+  <button class="btn-p" data-act="home">🏠 Home</button>
+  <button style="background:var(--pink)" data-act="color">🎨 Colour</button>
+  <button class="btn-x" data-act="help">❓ Help</button>
+</div>
+
+<div id="joy" class="hud" aria-label="Move joystick"><div id="knob"></div></div>
+
+<div id="acts" class="hud">
+  <div id="flypad"><button id="up">⬆️<br>Up</button><button id="down">⬇️<br>Down</button></div>
+  <button id="jump">Jump</button>
+  <button id="fly">✈️ Fly</button>
+  <button id="dig">⛏️<br>DIG!</button>
+</div>
+
+<div id="panel" class="overlay">
+  <div class="card" role="dialog">
+    <header><h2 id="ptitle"></h2><button class="x" data-act="close" aria-label="Close">✖</button></header>
+    <div class="body" id="pbody"></div>
+    <div class="foot" id="pfoot"></div>
+  </div>
+</div>
+
+<div id="hatch" class="overlay">
+  <div class="card" data-act="closehatch">
+    <div style="font-size:22px">🎉 You hatched... 🎉</div>
+    <div class="big" id="hIcon"></div>
+    <div class="nm" id="hName"></div>
+    <div id="hWhere" style="color:var(--dim);font-size:17px;margin-top:4px"></div>
+  </div>
+</div>
+
+<div id="help" class="overlay">
+  <div class="card">
+    <h1>🤖 Robo Dig World</h1>
+    <div style="font-size:18px">You are a robot! Dig, make stuff and collect animals.</div>
+    <ul>
+      <li>🕹️ Move with the joystick. Drag the screen to look around.</li>
+      <li>⛏️ Tap a block to dig it, or hold <b>DIG!</b></li>
+      <li>🥚 Find eggs and hatch them in 🎒 Bag or 🐾 Animals.</li>
+      <li>🔨 Make drills, enclosures, boots and decorations.</li>
+      <li>🏡 Put animals in their enclosures at your base.</li>
+      <li>✈️ Tap Fly to zoom into the sky. 🏠 Home takes you back.</li>
+    </ul>
+    <button class="go" data-act="closehelp">Let's go!</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+if (!window.THREE) {
+  document.getElementById('loading').textContent = 'Oh no! The game could not load. Try again in a moment.';
+  throw new Error('three.js missing');
+}
+
+/* ================= GAME DATA ================= */
+const SAVE_KEY = 'roboDigWorld_v1', BACKUP_KEY = 'roboDigWorld_v1_backup';
+const BAG_SIZE = 20, STACK_MAX = 99, MAX_FOLLOW = 3, PEN_CAP = 6, MAX_PENS = 4, MAX_DECOR = 12, MAX_ANIMALS = 300;
+
+const ITEMS = {
+  Dirt:{name:'Dirt',icon:'🟫',color:'#7c5434'}, Stone:{name:'Stone',icon:'🧱',color:'#82828a'},
+  Coal:{name:'Coal',icon:'⚫',color:'#2d2d32'}, Iron:{name:'Iron',icon:'🔩',color:'#cda082'},
+  Gold:{name:'Gold',icon:'🟡',color:'#d8a820'}, Crystal:{name:'Crystal',icon:'💎',color:'#3cb4dc'},
+  Egg:{name:'Animal Egg',icon:'🥚',color:'#c8b48c',hatch:'normal'}, SuperEgg:{name:'Super Egg',icon:'🌟',color:'#d264b4',hatch:'super'},
+  Lamp:{name:'Robo Lamp',icon:'💡',color:'#c8a83c',place:true}, Statue:{name:'Robot Statue',icon:'🤖',color:'#80808c',place:true},
+  Tree:{name:'Tree',icon:'🌳',color:'#3c8c3c',place:true}, Flowers:{name:'Flowers',icon:'🌷',color:'#c85a8c',place:true},
+  Fountain:{name:'Fountain',icon:'⛲',color:'#3c82c8',place:true},
+};
+const RECIPES = [
+  {id:'Pen',name:'Animal Enclosure',icon:'🏡',kind:'pen',desc:'A fenced home at your base for 6 animals.',needs:[['Dirt',6],['Stone',6]]},
+  {id:'Egg',name:'Animal Egg',icon:'🥚',kind:'item',give:'Egg',desc:'Hatch it to get a new animal!',needs:[['Dirt',8],['Stone',4]]},
+  {id:'IronDrill',name:'Iron Drill',icon:'⛏️',kind:'drill',level:2,desc:'Dig 2x stronger!',needs:[['Iron',4],['Coal',3]]},
+  {id:'GoldDrill',name:'Gold Drill',icon:'⛏️',kind:'drill',level:3,desc:'Dig 3x stronger!',needs:[['Gold',4],['Iron',4]]},
+  {id:'CrystalDrill',name:'Crystal Mega Drill',icon:'💎',kind:'drill',level:6,desc:'Dig SUPER strong!',needs:[['Crystal',3],['Gold',3]]},
+  {id:'Wheels',name:'Speed Wheels',icon:'⚙️',kind:'speed',desc:'Zoom around much faster.',needs:[['Iron',4],['Coal',4]]},
+  {id:'Boots',name:'Rocket Boots',icon:'🚀',kind:'jump',desc:'Jump really high!',needs:[['Gold',2],['Crystal',1]]},
+  {id:'SuperEgg',name:'Super Egg',icon:'🌟',kind:'item',give:'SuperEgg',desc:'Only hatches Rare, Epic or Legendary!',needs:[['Crystal',2],['Gold',2]]},
+  {id:'Lamp',name:'Robo Lamp',icon:'💡',kind:'item',give:'Lamp',desc:'A glowing lamp for your base.',needs:[['Coal',2],['Iron',1]]},
+  {id:'Tree',name:'Tree',icon:'🌳',kind:'item',give:'Tree',desc:'A big leafy tree for your base.',needs:[['Dirt',8]]},
+  {id:'Flowers',name:'Flowers',icon:'🌷',kind:'item',give:'Flowers',desc:'Pretty flowers for your base.',needs:[['Dirt',4],['Stone',1]]},
+  {id:'Statue',name:'Robot Statue',icon:'🤖',kind:'item',give:'Statue',desc:'A statue of a cool robot.',needs:[['Stone',8],['Gold',1]]},
+  {id:'Fountain',name:'Fountain',icon:'⛲',kind:'item',give:'Fountain',desc:'A splashy fountain for your base.',needs:[['Stone',10],['Crystal',1]]},
+];
+const RECIPE_BY_ID = Object.fromEntries(RECIPES.map(r => [r.id, r]));
+const RARITIES = [['Common','#d7d7d7'],['Uncommon','#5adc5a'],['Rare','#4696ff'],['Epic','#be5aff'],['Legendary','#ffc828']];
+const RCOL = Object.fromEntries(RARITIES), RRANK = Object.fromEntries(RARITIES.map((r, i) => [r[0], i]));
+const EGG_ODDS = {normal:{Common:55,Uncommon:28,Rare:12,Epic:4.5,Legendary:0.5}, super:{Rare:55,Epic:35,Legendary:10}};
+
+const W_ = 0xf5f5f5, B_ = 0x1e1e1e;
+const ANIMALS = [
+  ['Dog','🐶','Common',{c:0xbe8c5a,c2:0xf0dcbe,ears:'flop',tail:'short',snout:1}],
+  ['Cat','🐱','Common',{c:0xffa550,c2:W_,s:.8,ears:'pointy',tail:'long'}],
+  ['Bunny','🐰','Common',{c:W_,c2:0xffb4c8,s:.7,ears:'long',tail:'fluffy',legH:.5}],
+  ['Pig','🐷','Common',{c:0xffafc3,c2:0xf082a0,ears:'pointy',tail:'short',snout:1,legH:.6}],
+  ['Cow','🐮','Common',{c:W_,c2:B_,s:1.4,ears:'flop',tail:'long',spots:1,horns:1,snout:1}],
+  ['Sheep','🐑','Common',{c:W_,c2:0x46464b,headC:0x46464b,legC:0x46464b,s:1.1,ears:'flop',tail:'short',fluffy:1}],
+  ['Chicken','🐔','Common',{c:W_,c2:W_,s:.6,legs:2,beak:1,wings:'small',comb:1}],
+  ['Duck','🦆','Common',{c:0xffe650,c2:0xffd23c,s:.6,legs:2,beak:1,wings:'small'}],
+  ['Mouse','🐭','Common',{c:0xa0a0aa,c2:0xffb4c8,s:.5,ears:'round',tail:'long',legH:.4}],
+  ['Frog','🐸','Common',{c:0x5ac850,c2:0xc8f096,s:.7,legs:0,bigEyes:1,belly:1}],
+  ['Fox','🦊','Uncommon',{c:0xf07828,c2:W_,s:.9,ears:'pointy',tail:'fluffy',snout:1}],
+  ['Panda','🐼','Uncommon',{c:W_,c2:B_,s:1.3,ears:'round',legC:B_,tail:'short'}],
+  ['Penguin','🐧','Uncommon',{c:0x282832,c2:W_,s:.8,legs:2,beak:1,wings:'small',belly:1}],
+  ['Koala','🐨','Uncommon',{c:0x9696a0,c2:W_,s:.8,ears:'round',snout:1}],
+  ['Monkey','🐵','Uncommon',{c:0x825532,c2:0xe6be96,s:.8,ears:'round',tail:'long',snout:1}],
+  ['Owl','🦉','Uncommon',{c:0x8c643c,c2:0xe6c896,s:.7,legs:2,beak:1,wings:'small',bigEyes:1,belly:1}],
+  ['Turtle','🐢','Uncommon',{c:0x6ebe5a,c2:0x785028,s:.9,shell:1,legH:.4,tail:'short'}],
+  ['Horse','🐴','Uncommon',{c:0x8c5a32,c2:0x3c2819,s:1.5,ears:'pointy',tail:'long',mane:1,legH:1.2,snout:1}],
+  ['Tiger','🐯','Rare',{c:0xfa8c28,c2:B_,s:1.4,ears:'round',tail:'long',stripes:1}],
+  ['Lion','🦁','Rare',{c:0xe6b45a,c2:0x96501e,s:1.4,ears:'round',tail:'long',mane:1}],
+  ['Elephant','🐘','Rare',{c:0x9696a0,c2:0x9696a0,s:2.1,ears:'big',tail:'short',trunk:1,legH:1}],
+  ['Giraffe','🦒','Rare',{c:0xfac850,c2:0x965a28,s:1.4,ears:'pointy',tail:'long',neck:3,spots:1,legH:1.5}],
+  ['Zebra','🦓','Rare',{c:W_,c2:B_,s:1.5,ears:'pointy',tail:'long',stripes:1,mane:1,legH:1.2,snout:1}],
+  ['PolarBear','🐻','Rare',{c:W_,c2:W_,s:1.7,ears:'round',tail:'short',snout:1},'Polar Bear'],
+  ['Crocodile','🐊','Rare',{c:0x46823c,c2:0xaac878,s:1.2,long:1,legH:.35,tail:'big',snout:1}],
+  ['Flamingo','🦩','Rare',{c:0xff82b4,c2:0xffa0c8,s:.9,legs:2,legH:2,beak:1,wings:'small'}],
+  ['Unicorn','🦄','Epic',{c:W_,c2:0xff78dc,s:1.5,ears:'pointy',tail:'long',mane:1,horn:1,legH:1.2,glow:1}],
+  ['RoboDog','🤖','Epic',{c:0xaaafbe,c2:0x3c3c46,ears:'pointy',tail:'short',robot:1,eyeC:0xff2828},'Robo Dog'],
+  ['RoboCat','🤖','Epic',{c:0x468cff,c2:0x28283c,s:.85,ears:'pointy',tail:'long',robot:1,eyeC:0x50ff78},'Robo Cat'],
+  ['Dragon','🐉','Epic',{c:0x3caa50,c2:0xfad250,s:1.8,tail:'big',wings:'big',horns:1,long:1,snout:1}],
+  ['GoldRoboDragon','🐲','Legendary',{c:0xffc828,c2:0x50505a,s:2,tail:'big',wings:'big',horns:1,long:1,snout:1,robot:1,eyeC:0x00ffff,glow:1},'Golden Robo Dragon'],
+  ['CrystalUnicorn','💎','Legendary',{c:0x96ebff,c2:0xdca0ff,s:1.6,ears:'pointy',tail:'long',mane:1,horn:1,legH:1.2,glass:1,glow:1},'Crystal Unicorn'],
+  ['Phoenix','🔥','Legendary',{c:0xff5a1e,c2:0xffd232,s:1,legs:2,beak:1,wings:'big',comb:1,neon:1,glow:1}],
+].map(([id, icon, rarity, look, name]) => ({id, icon, rarity, look, name: name || id}));
+const ANIMAL_BY_ID = Object.fromEntries(ANIMALS.map(a => [a.id, a]));
+const ROBOT_COLORS = [['Silver',0xb9bec8],['Blue',0x3c82e6],['Red',0xdc3c3c],['Green',0x3cbe5a],['Gold',0xf0be32],['Purple',0x9650dc],['Orange',0xfa8c28],['Black',0x32323c],['Pink',0xff82c8]];
+
+/* ================= SAVE DATA ================= */
+function defaultData() {
+  const bag = Array.from({length: BAG_SIZE}, () => ({id: '', n: 0}));
+  bag[0] = {id: 'Egg', n: 2};
+  return {v: 1, bag, animals: [], nextId: 1, drill: 1, pens: 1, speed: false, jump: false, placed: [], color: 1, seenHelp: false, savedAt: 0};
+}
+// Fill gaps WITHOUT throwing anything away.
+function fixData(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.bag)) return defaultData();
+  const def = defaultData();
+  for (const k in def) if (d[k] === undefined) d[k] = def[k];
+  for (let i = 0; i < BAG_SIZE; i++) {
+    const s = d.bag[i];
+    if (!s || typeof s.id !== 'string' || typeof s.n !== 'number' || (s.n > 0 && !ITEMS[s.id])) d.bag[i] = s && ITEMS[s.id] ? {id: s.id, n: Math.max(0, s.n | 0)} : {id: '', n: 0};
+  }
+  if (!Array.isArray(d.animals)) d.animals = [];
+  let big = 0;
+  for (const a of d.animals) {
+    if (typeof a.id === 'number' && a.id > big) big = a.id;
+    if (!['follow', 'pen', 'rest'].includes(a.s)) a.s = 'rest';
+  }
+  if (typeof d.nextId !== 'number' || d.nextId <= big) d.nextId = big + 1;
+  if (!Array.isArray(d.placed)) d.placed = [];
+  if (!ROBOT_COLORS[d.color - 1]) d.color = 1;
+  return d;
+}
+function readLocal() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(BACKUP_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+let G = null; // the player's game data
+const cloud = {doc: null, ready: false, writing: false, again: false};
+let saveTimer = 0, saveState = 'local';
+
+function saveNow() {
+  if (!G) return;
+  G.savedAt = Date.now();
+  const json = JSON.stringify(G);
+  try {
+    const old = localStorage.getItem(SAVE_KEY);
+    if (old) localStorage.setItem(BACKUP_KEY, old);
+    localStorage.setItem(SAVE_KEY, json);
+  } catch (e) {}
+  cloudWrite();
+}
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1500); }
+async function cloudWrite() {
+  if (!cloud.ready || !cloud.doc) return;
+  if (cloud.writing) { cloud.again = true; return; }
+  cloud.writing = true;
+  try { await cloud.doc.set({json: JSON.stringify(G), savedAt: G.savedAt}); saveState = 'cloud'; }
+  catch (e) { saveState = 'local'; }
+  cloud.writing = false;
+  updateStats();
+  if (cloud.again) { cloud.again = false; cloudWrite(); }
+}
+async function connectCloud() {
+  try {
+    const c = window.claude;
+    if (!c || !c.use) return;
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+    if (!db || !user) return;
+    const id = await user.id();
+    if (!id) return;
+    const doc = db.doc('data/users/' + id + '/save');
+    for (let i = 0; i < 6; i++) {
+      const snap = await doc.get();
+      if (snap.exists) {
+        const d = snap.data();
+        if (d && d.json && (d.savedAt || 0) > (G.savedAt || 0)) {
+          try { adopt(fixData(JSON.parse(d.json))); toast('💾 Loaded your saved game!'); } catch (e) {}
+        }
+        cloud.ready = true; break;
+      }
+      if (!(snap.metadata && snap.metadata.fromCache)) { cloud.ready = true; break; }
+      await new Promise(r => setTimeout(r, 3000));
+    }
+    cloud.doc = doc;
+    if (cloud.ready) { saveState = 'cloud'; saveNow(); }
+  } catch (e) { console.warn('cloud save off', e); }
+}
+
+/* ================= BAG ================= */
+const bagCount = id => G.bag.reduce((n, s) => n + (s.id === id ? s.n : 0), 0);
+const bagCanAdd = id => G.bag.some(s => (s.id === id && s.n < STACK_MAX) || s.n <= 0);
+function bagAdd(id, amount) {
+  let left = amount;
+  for (const s of G.bag) if (left > 0 && s.id === id && s.n > 0 && s.n < STACK_MAX) { const p = Math.min(left, STACK_MAX - s.n); s.n += p; left -= p; }
+  for (const s of G.bag) if (left > 0 && s.n <= 0) { const p = Math.min(left, STACK_MAX); s.id = id; s.n = p; left -= p; }
+  return amount - left;
+}
+function bagRemove(id, amount) {
+  let left = amount;
+  for (let i = G.bag.length - 1; i >= 0 && left > 0; i--) {
+    const s = G.bag[i];
+    if (s.id === id && s.n > 0) { const t = Math.min(left, s.n); s.n -= t; left -= t; if (s.n <= 0) { s.id = ''; s.n = 0; } }
+  }
+}
+function weighted(w) {
+  let total = 0; for (const k in w) total += w[k];
+  let r = Math.random() * total;
+  for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return Object.keys(w)[0];
+}
+
+/* ================= 3D SETUP ================= */
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const SKY = 0x8fd3ff;
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 35, 85);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a7a50, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+sun.position.set(30, 60, 20);
+scene.add(sun);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// clouds
+for (let i = 0; i < 14; i++) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshLambertMaterial({color: 0xffffff, emissive: 0xdddddd});
+  for (let k = 0; k < 3; k++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(4 + Math.random() * 5, 1.4, 3 + Math.random() * 3), m);
+    b.position.set(k * 2.5, Math.random() * .6, Math.random() * 2);
+    g.add(b);
+  }
+  g.position.set(Math.random() * 90 - 20, 22 + Math.random() * 8, Math.random() * 90 - 20);
+  scene.add(g);
+}
+
+/* ================= TEXTURES ================= */
+function tex(base, opts = {}) {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d');
+  x.fillStyle = base; x.fillRect(0, 0, 16, 16);
+  for (let i = 0; i < 70; i++) {
+    x.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.1)';
+    x.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1 + (Math.random() * 2 | 0), 1);
+  }
+  if (opts.speck) {
+    for (let i = 0; i < 6; i++) {
+      x.fillStyle = opts.speck;
+      const px = 1 + Math.random() * 12 | 0, py = 1 + Math.random() * 12 | 0;
+      x.fillRect(px, py, 2, 2); x.fillRect(px + 1, py + 1, 2, 1);
+    }
+  }
+  if (opts.planks) { x.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 3; y < 16; y += 4) x.fillRect(0, y, 16, 1); x.fillRect(5, 0, 1, 4); x.fillRect(11, 4, 1, 4); x.fillRect(3, 8, 1, 4); x.fillRect(9, 12, 1, 4); }
+  if (opts.grass) { x.fillStyle = 'rgba(40,110,30,.5)'; for (let i = 0; i < 20; i++) x.fillRect(Math.random() * 16 | 0, Math.random() * 16 | 0, 1, 2); }
+  if (opts.egg) {
+    x.fillStyle = '#fff3dc'; x.beginPath(); x.ellipse(8, 8.5, 4.5, 5.5, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ff8cb4'; x.fillRect(6, 6, 2, 2); x.fillRect(9, 10, 2, 2); x.fillStyle = '#78c8ff'; x.fillRect(9, 5, 1, 2); x.fillRect(6, 11, 2, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  return t;
+}
+// block types: 0 air, 1 grass, 2 dirt, 3 stone, 4 coal, 5 iron, 6 gold, 7 crystal, 8 egg, 9 bedrock, 10 base floor
+const BT = {
+  1: {hp: 1, drop: 'Dirt', mat: new THREE.MeshLambertMaterial({map: tex('#5fb450', {grass: 1})}), col: 0x5fb450},
+  2: {hp: 1, drop: 'Dirt', mat: new THREE.MeshLambertMaterial({map: tex('#7c5434')}), col: 0x7c5434},
+  3: {hp: 2, drop: 'Stone', mat: new THREE.MeshLambertMaterial({map: tex('#80808a')}), col: 0x80808a},
+  4: {hp: 2, drop: 'Coal', mat: new THREE.MeshLambertMaterial({map: tex('#80808a', {speck: '#1e1e22'})}), col: 0x2d2d32},
+  5: {hp: 3, drop: 'Iron', mat: new THREE.MeshLambertMaterial({map: tex('#80808a', {speck: '#e8b48c'})}), col: 0xe8b48c},
+  6: {hp: 4, drop: 'Gold', mat: new THREE.MeshLambertMaterial({map: tex('#80808a', {speck: '#ffd228'}), emissive: 0x332800}), col: 0xffd228},
+  7: {hp: 6, drop: 'Crystal', mat: new THREE.MeshLambertMaterial({map: tex('#50dcff', {speck: '#e0fbff'}), emissive: 0x0d4050, transparent: true, opacity: .88}), col: 0x50dcff},
+  8: {hp: 2, drop: 'Egg', mat: new THREE.MeshLambertMaterial({map: tex('#7c5434', {egg: 1}), emissive: 0x2a2010}), col: 0xfff0d0},
+  9: {hp: Infinity, mat: new THREE.MeshLambertMaterial({map: tex('#2c2c32')}), col: 0x2c2c32},
+  10: {hp: Infinity, mat: new THREE.MeshLambertMaterial({map: tex('#b4824e', {planks: 1})}), col: 0xb4824e},
+};
+
+/* ================= THE WORLD ================= */
+const W = 48, Y0 = -11, H = 12; // y from -11 (bedrock) to 0 (top). Top surface is at y = 1.
+const BASE = {x0: 1, x1: 21, z0: 14, z1: 34};
+const HOME = new THREE.Vector3(11, 1, 24);
+const inBase = (x, z) => x >= BASE.x0 && x < BASE.x1 && z >= BASE.z0 && z < BASE.z1;
+const vox = new Uint8Array(W * W * H);
+const idx = (x, y, z) => x + W * (z + W * (y - Y0));
+function get(x, y, z) {
+  if (y < Y0) return 9;
+  if (y > 0 || x < 0 || z < 0 || x >= W || z >= W) return 0;
+  return vox[idx(x, y, z)];
+}
+function set(x, y, z, t) { if (y >= Y0 && y <= 0 && x >= 0 && z >= 0 && x < W && z < W) vox[idx(x, y, z)] = t; }
+function solidForBody(x, y, z) { if (x < 0 || z < 0 || x >= W || z >= W) return true; return get(x, y, z) !== 0; }
+function layerPick(y) {
+  const L = -y;
+  if (L <= 2) return weighted({2: 78, 3: 12, 4: 6, 8: 4});
+  if (L <= 4) return weighted({2: 28, 3: 44, 4: 14, 5: 9, 8: 5});
+  if (L <= 6) return weighted({3: 52, 4: 12, 5: 18, 6: 10, 8: 6, 7: 2});
+  return weighted({3: 46, 5: 17, 6: 16, 7: 11, 8: 10});
+}
+function genType(x, y, z) {
+  if (inBase(x, z)) return y === 0 ? 10 : 9;
+  if (y === Y0) return 9;
+  if (y === 0) return 1;
+  return +layerPick(y);
+}
+for (let x = 0; x < W; x++) for (let z = 0; z < W; z++) for (let y = Y0; y <= 0; y++) set(x, y, z, genType(x, y, z));
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const instMeshes = {};
+const dummy = new THREE.Object3D();
+let worldDirty = true;
+function exposed(x, y, z) {
+  return get(x + 1, y, z) === 0 || get(x - 1, y, z) === 0 || get(x, y + 1, z) === 0 || get(x, y - 1, z) === 0 || get(x, y, z + 1) === 0 || get(x, y, z - 1) === 0
+    || get(x + 1, y, z) === 7 || get(x - 1, y, z) === 7 || get(x, y + 1, z) === 7 || get(x, y, z + 1) === 7 || get(x, y, z - 1) === 7;
+}
+function rebuildWorld() {
+  const lists = {};
+  for (let y = Y0; y <= 0; y++) for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+    const t = vox[idx(x, y, z)];
+    if (t && exposed(x, y, z)) (lists[t] || (lists[t] = [])).push(x, y, z);
+  }
+  for (const t in BT) {
+    const list = lists[t] || [];
+    const n = list.length / 3;
+    let m = instMeshes[t];
+    if (!m || m.userData.cap < n) {
+      if (m) { scene.remove(m); m.dispose && m.dispose(); }
+      const cap = Math.max(64, Math.ceil(n * 1.4));
+      m = new THREE.InstancedMesh(boxGeo, BT[t].mat, cap);
+      m.userData.cap = cap; m.frustumCulled = false;
+      scene.add(m); instMeshes[t] = m;
+    }
+    for (let i = 0; i < n; i++) {
+      dummy.position.set(list[i * 3] + .5, list[i * 3 + 1] + .5, list[i * 3 + 2] + .5);
+      dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+    }
+    m.count = n; m.instanceMatrix.needsUpdate = true;
+  }
+  worldDirty = false;
+}
+
+// grass skirt round the world so it looks like an island
+{
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({color: 0x3c9be6}));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -6, W / 2);
+  scene.add(sea);
+}
+
+/* ================= SIMPLE MESH HELPERS ================= */
+const matCache = new Map();
+function mat(color, kind = 'n') {
+  const k = color + kind;
+  let m = matCache.get(k);
+  if (m) return m;
+  if (kind === 'neon') m = new THREE.MeshBasicMaterial({color});
+  else if (kind === 'glass') m = new THREE.MeshLambertMaterial({color, transparent: true, opacity: .75, emissive: color, emissiveIntensity: .3});
+  else if (kind === 'metal') m = new THREE.MeshPhongMaterial({color, shininess: 90, specular: 0x999999});
+  else if (kind === 'glow') m = new THREE.MeshLambertMaterial({color, emissive: color, emissiveIntensity: .45});
+  else m = new THREE.MeshLambertMaterial({color});
+  matCache.set(k, m);
+  return m;
+}
+const BALL = new THREE.SphereGeometry(.5, 14, 10), CYL = new THREE.CylinderGeometry(.5, .5, 1, 18);
+function piece(g, geo, sx, sy, sz, x, y, z, color, kind, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat(color, kind));
+  m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  g.add(m);
+  return m;
+}
+const box = (g, ...a) => piece(g, boxGeo, ...a);
+const ball = (g, d, x, y, z, color, kind) => piece(g, BALL, d, d, d, x, y, z, color, kind);
+
+/* ================= ANIMALS (built from blocks) ================= */
+function buildAnimal(def) {
+  const L = def.look, s = L.s || 1, c = L.c, c2 = L.c2 ?? L.c;
+  const k = L.robot ? 'metal' : 'n';
+  const bk = L.glass ? 'glass' : L.neon ? 'glow' : k;
+  const g = new THREE.Group();
+  const legs = L.legs ?? 4;
+  const legH = legs === 0 ? 0 : (L.legH || .8) * s;
+  let bw = 1.4 * s, bh = 1.1 * s, bd = (L.long ? 3.4 : 2) * s;
+  if (legs === 2) { bw = 1.2 * s; bh = 1.4 * s; bd = 1.2 * s; }
+  if (legs === 0) { bw = 1.6 * s; bh = 1 * s; bd = 1.6 * s; }
+  const bodyY = legH + bh / 2;
+  box(g, bw, bh, bd, 0, bodyY, 0, c, L.fluffy ? 'n' : bk);
+  if (L.fluffy) for (const [x, y, z] of [[.5, .5, .6], [-.5, .5, -.6], [0, .55, 0], [.5, .1, -.7], [-.55, .1, .7]]) ball(g, .7 * s, x * bw, bodyY + y * bh, z * bd, 0xffffff);
+  if (legs === 4) {
+    const lw = .35 * s;
+    for (const x of [-bw / 2 + lw / 2 + .05 * s, bw / 2 - lw / 2 - .05 * s]) for (const z of [-bd / 2 + lw / 2 + .1 * s, bd / 2 - lw / 2 - .1 * s]) box(g, lw, legH, lw, x, legH / 2, z, L.legC ?? c, k);
+  } else if (legs === 2) {
+    for (const x of [-.3 * s, .3 * s]) box(g, .15 * s, legH, .15 * s, x, legH / 2, 0, L.legC ?? 0xffaa28, k);
+  }
+  const hs = (legs === 2 ? .8 : .9) * s;
+  let headY = legH + bh + hs * .1, headZ = -bd / 2 - hs * .25;
+  if (legs === 2) { headY = legH + bh + hs / 2 - .05 * s; headZ = -.05 * s; }
+  else if (legs === 0) { headY = legH + bh * .9; headZ = -bd / 2 + hs * .2; }
+  if (L.neck) {
+    const nl = L.neck * s * .5;
+    box(g, .45 * s, nl + .4 * s, .45 * s, 0, legH + bh + nl / 2 - .2 * s, -bd / 2 + .3 * s, c, k);
+    headY = legH + bh + nl; headZ = -bd / 2 + .1 * s;
+  }
+  box(g, hs, hs, hs, 0, headY, headZ, L.headC ?? c, bk);
+  const fz = headZ - hs / 2;
+  const eyeC = L.eyeC ?? 0x0f0f0f, eyeK = L.eyeC ? 'neon' : 'n';
+  const es = (L.bigEyes ? .32 : .18) * s;
+  for (const x of [-hs * .25, hs * .25]) {
+    if (L.bigEyes) { box(g, es * 1.3, es * 1.3, .08 * s, x, headY + hs * .2, fz - .02 * s, 0xffffff); box(g, es * .6, es * .6, .08 * s, x, headY + hs * .2, fz - .07 * s, eyeC, eyeK); }
+    else box(g, es, es, .08 * s, x, headY + hs * .15, fz - .03 * s, eyeC, eyeK);
+  }
+  if (L.beak) box(g, .3 * s, .2 * s, .4 * s, 0, headY - hs * .08, fz - .18 * s, 0xffa51e);
+  else if (L.trunk) box(g, .35 * s, hs * 1.1, .35 * s, 0, headY - hs * .5, fz - .17 * s, c, k);
+  else if (L.snout) { box(g, hs * .5, hs * .38, .35 * s, 0, headY - hs * .18, fz - .15 * s, c2, k); box(g, .16 * s, .12 * s, .06 * s, 0, headY - hs * .1, fz - .33 * s, 0x141414); }
+  else if (legs !== 0) box(g, .14 * s, .11 * s, .06 * s, 0, headY - hs * .05, fz - .03 * s, 0x1e1e1e);
+  const E = L.ears;
+  for (const sx of [-1, 1]) {
+    if (E === 'pointy') box(g, .25 * s, .4 * s, .14 * s, sx * hs * .3, headY + hs / 2 + .15 * s, headZ + hs * .1, c, k, 0, 0, -sx * .3);
+    else if (E === 'round') ball(g, .38 * s, sx * hs * .42, headY + hs * .45, headZ + hs * .1, c2, k);
+    else if (E === 'long') { box(g, .22 * s, .9 * s, .12 * s, sx * hs * .22, headY + hs / 2 + .42 * s, headZ + hs * .1, c, k); box(g, .12 * s, .7 * s, .05 * s, sx * hs * .22, headY + hs / 2 + .42 * s, headZ + hs * .1 - .07 * s, c2, k); }
+    else if (E === 'flop') box(g, .14 * s, hs * .65, hs * .4, sx * (hs / 2 + .07 * s), headY - hs * .05, headZ + hs * .1, c2, k);
+    else if (E === 'big') box(g, .14 * s, hs * 1.1, hs * .95, sx * (hs / 2 + .07 * s), headY, headZ + hs * .2, c, k);
+    if (L.horns) box(g, .14 * s, .45 * s, .14 * s, sx * hs * .3, headY + hs / 2 + .18 * s, headZ + hs * .2, 0xf5f0dc, k, .4, 0, -sx * .35);
+  }
+  if (L.horn) box(g, .16 * s, .75 * s, .16 * s, 0, headY + hs / 2 + .3 * s, headZ - hs * .2, 0xffd750, 'neon', -.45);
+  if (L.mane) box(g, hs * 1.3, hs * 1.3, hs * .45, 0, headY + hs * .05, headZ + hs * .4, c2, k);
+  if (L.comb) box(g, .1 * s, .28 * s, .4 * s, 0, headY + hs / 2 + .12 * s, headZ, 0xe62828);
+  const T = L.tail;
+  if (T === 'short') box(g, .25 * s, .25 * s, .3 * s, 0, bodyY + bh * .2, bd / 2 + .12 * s, c, k);
+  else if (T === 'long') box(g, .15 * s, .15 * s, 1.1 * s, 0, bodyY + bh * .35, bd / 2 + .45 * s, c, k, .6);
+  else if (T === 'fluffy') ball(g, .6 * s, 0, bodyY + bh * .15, bd / 2 + .22 * s, c2, k);
+  else if (T === 'big') box(g, bw * .55, bh * .45, bd * .6, 0, bodyY - bh * .15, bd / 2 + bd * .28, c, k);
+  for (const sx of [-1, 1]) {
+    if (L.wings === 'small') box(g, .12 * s, bh * .75, bd * .8, sx * (bw / 2 + .06 * s), bodyY + .05 * s, .05 * s, c2, k, 0, 0, sx * .15);
+    else if (L.wings === 'big') box(g, .12 * s, bh * 1.4, bd * .7, sx * (bw / 2 + bh * .55), bodyY + bh * .45, 0, c2, L.neon ? 'glow' : k, 0, 0, -sx * 1);
+  }
+  if (L.shell) ball(g, bw * 1.25, 0, bodyY + bh * .25, 0, c2);
+  if (L.stripes) for (const q of [-.3, 0, .3]) box(g, bw + .04, bh + .04, .16 * s, 0, bodyY, q * bd, c2, k);
+  if (L.spots) for (const [sx, sy, sz, x, y, z] of [[.05, .35, .45, .5, .1, -.25], [.05, .3, .35, .5, -.15, .4], [.05, .35, .4, -.5, 0, .1], [.05, .25, .3, -.5, .15, -.45], [.4, .05, .4, .05, .5, .2]])
+    box(g, sx * s + .02, sy * s + .02, sz * s + .02, x * bw * (sx < .1 ? 1 : 0) + (sx < .1 ? 0 : x), bodyY + (sy < .1 ? bh / 2 : y * s), z * bd, c2, k);
+  if (L.belly) box(g, bw * .7, bh * .7, .08 * s, 0, bodyY - bh * .05, -bd / 2 - .03 * s, c2, k);
+  if (L.robot) {
+    box(g, .08 * s, .5 * s, .08 * s, 0, headY + hs / 2 + .25 * s, headZ + hs * .2, 0x3c3c46, 'metal');
+    ball(g, .22 * s, 0, headY + hs / 2 + .55 * s, headZ + hs * .2, L.eyeC ?? 0xff3232, 'neon');
+    box(g, .06 * s, bh * .4, bw * .5, bw / 2 + .02, bodyY, 0, L.eyeC ?? 0xff3232, 'neon');
+  }
+  if (L.glow) {
+    const aura = new THREE.Mesh(BALL, new THREE.MeshBasicMaterial({color: L.eyeC ?? c, transparent: true, opacity: .16, depthWrite: false}));
+    aura.scale.setScalar(Math.max(bw, bh, bd) * 2); aura.position.y = bodyY; g.add(aura); g.userData.aura = aura;
+  }
+  const outer = new THREE.Group();
+  g.scale.setScalar(.42);
+  outer.add(g);
+  outer.userData.inner = g;
+  return outer;
+}
+
+/* ================= THE ROBOT (you!) ================= */
+const robot = new THREE.Group();
+const rParts = {};
+function buildRobot() {
+  while (robot.children.length) robot.remove(robot.children[0]);
+  const main = ROBOT_COLORS[G.color - 1][1];
+  const light = new THREE.Color(main).lerp(new THREE.Color(0xffffff), .3).getHex();
+  const dark = 0x3c3c48;
+  const legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
+  for (const [grp, sx] of [[legL, -1], [legR, 1]]) {
+    grp.position.set(sx * .15, .72, 0);
+    box(grp, .24, .62, .26, 0, -.31, 0, light, 'metal');
+    box(grp, .28, .16, .36, 0, -.64, -.04, G.jump ? 0xff7828 : dark, G.jump ? 'glow' : 'metal');
+    if (G.speed) piece(grp, CYL, .26, .1, .26, sx * .17, -.62, 0, 0x222222, 'n', 0, 0, Math.PI / 2);
+    robot.add(grp);
+  }
+  box(robot, .66, .62, .4, 0, 1.03, 0, main, 'metal');
+  box(robot, .3, .2, .03, 0, 1.08, -.21, 0x50e6ff, 'neon');
+  for (const [grp, sx] of [[armL, -1], [armR, 1]]) {
+    grp.position.set(sx * .43, 1.28, 0);
+    box(grp, .18, .56, .2, 0, -.26, 0, light, 'metal');
+    box(grp, .22, .14, .22, 0, -.58, 0, dark, 'metal');
+    robot.add(grp);
+  }
+  box(robot, .2, .08, .2, 0, 1.37, 0, dark, 'metal');
+  box(robot, .52, .44, .44, 0, 1.6, 0, main, 'metal');
+  box(robot, .44, .17, .03, 0, 1.63, -.23, 0x14161e);
+  for (const x of [-.11, .11]) box(robot, .1, .07, .03, x, 1.63, -.25, 0x50e6ff, 'neon');
+  for (const x of [-.3, .3]) box(robot, .08, .14, .14, x, 1.6, 0, dark, 'metal');
+  box(robot, .04, .26, .04, 0, 1.94, 0, dark, 'metal');
+  ball(robot, .13, 0, 2.1, 0, 0xff3c3c, 'neon');
+  Object.assign(rParts, {legL, legR, armL, armR});
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({color: 0, transparent: true, opacity: .25, depthWrite: false}));
+  shadow.rotation.x = -Math.PI / 2;
+  rParts.shadow = shadow;
+}
+scene.add(robot);
+let shadowMesh = null;
+
+/* ================= BASE: ENCLOSURES + DECORATIONS ================= */
+const baseGroup = new THREE.Group(); scene.add(baseGroup);
+const PENS = [{x: 3, z: 16}, {x: 13, z: 16}, {x: 3, z: 26}, {x: 13, z: 26}];
+const PEN_SIZE = 6;
+const DECOR_SPOTS = [[2.5, 14.6], [6.5, 14.6], [10.5, 14.6], [14.5, 14.6], [18.5, 14.6], [2.5, 33.4], [6.5, 33.4], [10.5, 33.4], [14.5, 33.4], [18.5, 33.4], [1.6, 20.5], [1.6, 27.5]];
+const penLabels = [];
+function textSprite(text, color = '#fff', w = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = 64;
+  const t = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: true, transparent: true}));
+  sp.scale.set(w / 64, 1, 1);
+  sp.userData.draw = (txt, col) => {
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, w, 64);
+    x.font = '700 38px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.6)'; x.strokeText(txt, w / 2, 34);
+    x.fillStyle = col || color; x.fillText(txt, w / 2, 34);
+    t.needsUpdate = true;
+  };
+  sp.userData.draw(text, color);
+  return sp;
+}
+const DECOR = {
+  Lamp(g) { box(g, .6, .2, .6, 0, .1, 0, 0x46464f, 'metal'); box(g, .16, 2.2, .16, 0, 1.2, 0, 0x9aa0aa, 'metal'); ball(g, .55, 0, 2.5, 0, 0xffe678, 'neon'); },
+  Statue(g) {
+    const s = 0xaaaab2; box(g, 1.2, .3, 1.2, 0, .15, 0, 0x78787f);
+    box(g, .26, .7, .26, -.18, .65, 0, s); box(g, .26, .7, .26, .18, .65, 0, s); box(g, .78, .78, .48, 0, 1.39, 0, s);
+    box(g, .2, .66, .2, -.5, 1.45, 0, s, 'n', 0, 0, .3); box(g, .2, .66, .2, .5, 1.6, 0, s, 'n', 0, 0, -2.6);
+    box(g, .6, .54, .54, 0, 2.05, 0, s); for (const x of [-.13, .13]) box(g, .12, .09, .03, x, 2.08, -.28, 0xffc828, 'neon');
+    box(g, .05, .3, .05, 0, 2.45, 0, s); ball(g, .14, 0, 2.65, 0, 0xffc828, 'neon');
+  },
+  Tree(g) { box(g, .45, 2, .45, 0, 1, 0, 0x6e4b2d); box(g, 2, 1.6, 2, 0, 2.5, 0, 0x46aa46); box(g, 1.4, 1, 1.4, 0, 3.6, 0, 0x55be50); ball(g, .25, .6, 2.1, -1, 0xe62828); ball(g, .25, -1, 2.6, -.3, 0xe62828); },
+  Flowers(g) {
+    box(g, 1.3, .12, 1.3, 0, .06, 0, 0x6e4b2d);
+    const cols = [0xff5078, 0xffdc3c, 0xaa64ff, 0xff8c28, 0x50b4ff];
+    for (let i = 0; i < 7; i++) { const a = i * .9, r = (i % 3) * .18 + .1, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .35 + (i % 2) * .15; box(g, .05, h, .05, x, .12 + h / 2, z, 0x3ca03c); ball(g, .2, x, .14 + h, z, cols[i % 5]); }
+  },
+  Fountain(g) {
+    piece(g, CYL, 2.2, .4, 2.2, 0, .2, 0, 0xaaaab2); piece(g, CYL, 1.9, .1, 1.9, 0, .42, 0, 0x50aaff, 'glass');
+    piece(g, CYL, .3, 1, .3, 0, .9, 0, 0xaaaab2); piece(g, CYL, .9, .15, .9, 0, 1.45, 0, 0xaaaab2); ball(g, .35, 0, 1.7, 0, 0x78d2ff, 'neon');
+    g.userData.drops = [];
+    for (let i = 0; i < 8; i++) { const d = ball(g, .1, 0, 1.7, 0, 0x8cd2ff, 'neon'); d.userData.t = i / 8; g.userData.drops.push(d); }
+  },
+};
+const fountains = [];
+function buildBase() {
+  while (baseGroup.children.length) baseGroup.remove(baseGroup.children[0]);
+  penLabels.length = 0; fountains.length = 0;
+  // home pad + sign
+  const pad = piece(baseGroup, CYL, 2.4, .06, 2.4, HOME.x, 1.03, HOME.z, ROBOT_COLORS[G.color - 1][1], 'glow');
+  pad.material = new THREE.MeshLambertMaterial({color: ROBOT_COLORS[G.color - 1][1], emissive: ROBOT_COLORS[G.color - 1][1], emissiveIntensity: .5, transparent: true, opacity: .8});
+  const sign = textSprite('🤖 My Robo Base', '#ffffff', 384); sign.position.set(HOME.x, 5, HOME.z); baseGroup.add(sign);
+  const fence = 0xa06e3c;
+  for (let p = 0; p < Math.min(G.pens, MAX_PENS); p++) {
+    const {x, z} = PENS[p];
+    box(baseGroup, PEN_SIZE, .05, PEN_SIZE, x + 3, 1.03, z + 3, 0x78c85a);
+    const gateZ = z < 24 ? z + PEN_SIZE : z; // side nearest the middle
+    const side = (x1, z1, x2, z2, gate) => {
+      const segs = gate ? [[x1, (x1 + x2) / 2 - 1], [(x1 + x2) / 2 + 1, x2]] : [[x1, x2]];
+      for (const [a, b] of segs) {
+        if (z1 === z2) { for (const h of [1.35, 1.75]) box(baseGroup, b - a, .1, .1, (a + b) / 2, h, z1, fence); for (const px of [a, b]) box(baseGroup, .16, 1, .16, px, 1.5, z1, fence); }
+      }
+      if (x1 === x2) { for (const h of [1.35, 1.75]) box(baseGroup, .1, .1, z2 - z1, x1, h, (z1 + z2) / 2, fence); for (const pz of [z1, z2, (z1 + z2) / 2]) box(baseGroup, .16, 1, .16, x1, 1.5, pz, fence); }
+    };
+    side(x, z, x + PEN_SIZE, z, gateZ === z);
+    side(x, z + PEN_SIZE, x + PEN_SIZE, z + PEN_SIZE, gateZ === z + PEN_SIZE);
+    side(x, z, x, z + PEN_SIZE); side(x + PEN_SIZE, z, x + PEN_SIZE, z + PEN_SIZE);
+    box(baseGroup, 1.2, .3, .5, x + PEN_SIZE - .9, 1.15, z + (gateZ === z ? PEN_SIZE - .6 : .6), 0x6e4b2d);
+    box(baseGroup, 1, .06, .35, x + PEN_SIZE - .9, 1.31, z + (gateZ === z ? PEN_SIZE - .6 : .6), 0x50aaff, 'glass');
+    const lab = textSprite('Pen ' + (p + 1)); lab.position.set(x + 3, 3.2, z + 3); baseGroup.add(lab); penLabels[p] = lab;
+  }
+  G.placed.slice(0, MAX_DECOR).forEach((id, k) => {
+    if (!DECOR[id]) return;
+    const g = new THREE.Group(); DECOR[id](g);
+    const [x, z] = DECOR_SPOTS[k]; g.position.set(x, 1, z);
+    g.rotation.y = Math.atan2(-(HOME.x - x), -(HOME.z - z)) + Math.PI;
+    baseGroup.add(g);
+    if (g.userData.drops) fountains.push(g);
+  });
+  updatePenLabels();
+}
+function penCounts() { const c = [0, 0, 0, 0]; for (const a of G.animals) if (a.s === 'pen' && a.p >= 1 && a.p <= 4) c[a.p - 1]++; return c; }
+function updatePenLabels() { const c = penCounts(); penLabels.forEach((l, i) => l && l.userData.draw('🏡 Pen ' + (i + 1) + ' (' + c[i] + '/' + PEN_CAP + ')')); }
+
+/* ================= PETS IN THE WORLD ================= */
+const pets = new Map();
+function randomInPen(p) { const {x, z} = PENS[p - 1]; return new THREE.Vector3(x + .9 + Math.random() * (PEN_SIZE - 1.8), 1.06, z + .9 + Math.random() * (PEN_SIZE - 1.8)); }
+function refreshPets() {
+  const want = new Map();
+  for (const a of G.animals) if (a.s === 'follow' || (a.s === 'pen' && a.p)) want.set(a.id, a);
+  for (const [id, pet] of pets) {
+    const a = want.get(id);
+    if (!a || a.s !== pet.mode || a.p !== pet.pen) { scene.remove(pet.obj); pets.delete(id); }
+  }
+  for (const [id, a] of want) {
+    if (pets.has(id)) continue;
+    const def = ANIMAL_BY_ID[a.t]; if (!def) continue;
+    const obj = buildAnimal(def);
+    const pos = a.s === 'pen' ? randomInPen(a.p) : player.pos.clone();
+    obj.position.copy(pos); scene.add(obj);
+    pets.set(id, {obj, mode: a.s, pen: a.p, pos, facing: 0, target: null, wait: 0, slot: 0, phase: Math.random() * 6});
+  }
+  let slot = 0;
+  for (const a of G.animals) if (a.s === 'follow' && pets.has(a.id)) pets.get(a.id).slot = slot++;
+  updatePenLabels();
+}
+function groundAt(x, z, fromY) {
+  const bx = Math.floor(x), bz = Math.floor(z);
+  for (let y = Math.min(Math.floor(fromY), 0); y >= Y0; y--) if (get(bx, y, bz)) return y + 1;
+  return Y0 + 1;
+}
+const FOLLOW = [[-1.3, 1.4], [1.3, 1.4], [0, 2.6]];
+function updatePets(dt, now) {
+  for (const pet of pets.values()) {
+    let target = null, speed = 0;
+    if (pet.mode === 'follow') {
+      const [ox, oz] = FOLLOW[pet.slot] || FOLLOW[0];
+      const yaw = robot.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+      const wx = player.pos.x + ox * c + oz * s, wz = player.pos.z - ox * s + oz * c;
+      target = new THREE.Vector3(wx, flying ? player.pos.y : groundAt(wx, wz, player.pos.y + 1), wz);
+      const far = target.distanceTo(pet.pos);
+      if (far > 25) pet.pos.copy(target);
+      speed = Math.max(5, far * 2.5);
+    } else if (pet.mode === 'pen') {
+      if (!pet.target && now > pet.wait) pet.target = randomInPen(pet.pen);
+      target = pet.target; speed = 1.4;
+    }
+    let moving = false;
+    if (target) {
+      const dx = target.x - pet.pos.x, dz = target.z - pet.pos.z, d = Math.hypot(dx, dz);
+      if (d > .15) {
+        const st = Math.min(d, speed * dt);
+        pet.pos.x += dx / d * st; pet.pos.z += dz / d * st;
+        pet.facing = Math.atan2(-dx, -dz); moving = true;
+      } else if (pet.mode === 'pen') { pet.target = null; pet.wait = now + 1 + Math.random() * 4; }
+      pet.pos.y += (target.y - pet.pos.y) * Math.min(1, dt * 10);
+      if (pet.mode === 'follow' && !moving) pet.facing = Math.atan2(-(player.pos.x - pet.pos.x), -(player.pos.z - pet.pos.z));
+    }
+    const bob = moving ? Math.abs(Math.sin(now * 12 + pet.phase)) * .18 : 0;
+    pet.obj.position.set(pet.pos.x, pet.pos.y + bob, pet.pos.z);
+    let dr = pet.facing - pet.obj.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    pet.obj.rotation.y += dr * Math.min(1, dt * 10);
+    const aura = pet.obj.userData.inner.userData.aura;
+    if (aura) aura.material.opacity = .12 + Math.sin(now * 3) * .06;
+  }
+}
+
+/* ================= PLAYER MOVEMENT ================= */
+const player = {pos: HOME.clone(), vel: new THREE.Vector3(), onGround: false};
+let flying = false, flyUp = false, flyDown = false, jumpPressed = false;
+const HW = .3, PH = 1.8;
+function collides(p) {
+  for (let x = Math.floor(p.x - HW); x <= Math.floor(p.x + HW - 1e-6); x++)
+    for (let y = Math.floor(p.y); y <= Math.floor(p.y + PH - 1e-6); y++)
+      for (let z = Math.floor(p.z - HW); z <= Math.floor(p.z + HW - 1e-6); z++)
+        if (solidForBody(x, y, z)) return true;
+  return false;
+}
+function moveAxis(axis, amt) {
+  if (!amt) return false;
+  const p = player.pos.clone(); p[axis] += amt;
+  if (!collides(p)) { player.pos.copy(p); return false; }
+  if (axis !== 'y' && player.onGround && !flying) { // little step up
+    const up = p.clone(); up.y = Math.floor(player.pos.y + .01) + 1;
+    if (up.y - player.pos.y <= 1.05 && !collides(up)) { player.pos.copy(up); return false; }
+  }
+  return true;
+}
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space' && !flying) jumpPressed = true; });
+addEventListener('keyup', e => { keys[e.code] = false; });
+let joyX = 0, joyY = 0, camYaw = Math.PI * .75, camPitch = .45, camDist = 7;
+function updatePlayer(dt) {
+  let mx = joyX, mz = joyY;
+  if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1;
+  if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+  const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw), rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+  const speed = (G.speed ? 8 : 5) * (flying ? 1.8 : 1);
+  const vx = (rightX * mx - fwdX * mz) * speed, vz = (rightZ * mx - fwdZ * mz) * speed;
+  if (flying) {
+    const up = (flyUp || keys.Space || keys.KeyE ? 1 : 0) - (flyDown || keys.ShiftLeft || keys.KeyQ ? 1 : 0);
+    player.vel.y = up * 7;
+    if (player.pos.y > 40 && player.vel.y > 0) player.vel.y = 0;
+  } else {
+    player.vel.y -= 25 * dt;
+    if (jumpPressed && player.onGround) player.vel.y = G.jump ? 13 : 9;
+  }
+  jumpPressed = false;
+  moveAxis('x', vx * dt); moveAxis('z', vz * dt);
+  const wasDown = player.vel.y <= 0, dy = player.vel.y * dt;
+  if (moveAxis('y', dy)) {
+    player.onGround = wasDown;
+    if (wasDown) { // land neatly on top of the block
+      const p = player.pos.clone(); p.y = Math.floor(player.pos.y + dy) + 1;
+      if (p.y <= player.pos.y && !collides(p)) player.pos.copy(p);
+    }
+    player.vel.y = 0;
+  } else player.onGround = false;
+  if (player.pos.y < Y0 - 5) { player.pos.copy(HOME); player.vel.set(0, 0, 0); }
+  robot.position.copy(player.pos);
+  const moving = Math.hypot(vx, vz) > .1;
+  if (moving) {
+    const want = Math.atan2(-vx, -vz);
+    let d = want - robot.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+    robot.rotation.y += d * Math.min(1, dt * 12);
+  }
+  const t = performance.now() / 1000;
+  const sw = moving && !flying ? Math.sin(t * 12) * .6 : 0;
+  rParts.legL.rotation.x = sw; rParts.legR.rotation.x = -sw;
+  rParts.armL.rotation.x = flying ? -.3 : -sw * .8; rParts.armR.rotation.x = flying ? -.3 : sw * .8;
+  rParts.armL.rotation.z = flying ? -.5 : 0; rParts.armR.rotation.z = flying ? .5 : 0;
+  if (shadowMesh) { shadowMesh.position.set(player.pos.x, groundAt(player.pos.x, player.pos.z, player.pos.y + .5) + .03, player.pos.z); }
+}
+
+/* ================= CAMERA ================= */
+function rayVoxel(o, d, max, skipStart) {
+  let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+  const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+  const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
+  let tmx = sx > 0 ? (x + 1 - o.x) * tdx : sx < 0 ? (o.x - x) * tdx : Infinity;
+  let tmy = sy > 0 ? (y + 1 - o.y) * tdy : sy < 0 ? (o.y - y) * tdy : Infinity;
+  let tmz = sz > 0 ? (z + 1 - o.z) * tdz : sz < 0 ? (o.z - z) * tdz : Infinity;
+  let t = 0;
+  if (!skipStart && get(x, y, z)) return {x, y, z, t: 0};
+  while (t <= max) {
+    if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += tdx; }
+    else if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; }
+    else { z += sz; t = tmz; tmz += tdz; }
+    if (t > max) break;
+    if (get(x, y, z)) return {x, y, z, t};
+  }
+  return null;
+}
+const camTarget = new THREE.Vector3();
+function updateCamera() {
+  camTarget.set(player.pos.x, player.pos.y + 1.5, player.pos.z);
+  const dir = new THREE.Vector3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
+  const hit = rayVoxel(camTarget, dir, camDist, true);
+  const dist = hit ? Math.max(.6, hit.t - .25) : camDist;
+  camera.position.copy(camTarget).addScaledVector(dir, dist);
+  camera.lookAt(camTarget);
+}
+
+/* ================= DIGGING ================= */
+const hpLeft = new Map();
+const regrow = [];
+const sel = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)), new THREE.LineBasicMaterial({color: 0xffffff}));
+sel.visible = false; scene.add(sel);
+const crack = new THREE.Mesh(new THREE.BoxGeometry(1.03, 1.03, 1.03), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0, depthWrite: false}));
+scene.add(crack);
+let selTimer = 0;
+const parts = [];
+function burst(x, y, z, color, n = 10) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(boxGeo, mat(color));
+    m.scale.setScalar(.12 + Math.random() * .12);
+    m.position.set(x + .5, y + .5, z + .5);
+    scene.add(m);
+    parts.push({m, v: new THREE.Vector3((Math.random() - .5) * 6, Math.random() * 6 + 2, (Math.random() - .5) * 6), life: .7 + Math.random() * .4});
+  }
+}
+function canReach(x, y, z) {
+  return Math.hypot(x + .5 - player.pos.x, y + .5 - (player.pos.y + 1), z + .5 - player.pos.z) <= 6.5;
+}
+function hit(x, y, z) {
+  const t = get(x, y, z), info = BT[t];
+  if (!t) return;
+  sel.position.set(x + .5, y + .5, z + .5); sel.visible = true; selTimer = 1.2;
+  if (info.hp === Infinity) { toast(t === 10 ? "🏠 That's your base floor, it can't be dug." : "🪨 That's bedrock. Too hard to dig!"); return; }
+  const key = x + ',' + y + ',' + z;
+  const hp = (hpLeft.get(key) ?? info.hp) - G.drill;
+  burst(x, y, z, info.col, 5);
+  if (hp > 0) {
+    hpLeft.set(key, hp);
+    crack.position.copy(sel.position); crack.material.opacity = .5 * (1 - hp / info.hp) + .1;
+    return;
+  }
+  hpLeft.delete(key);
+  crack.material.opacity = 0;
+  set(x, y, z, 0); worldDirty = true;
+  burst(x, y, z, info.col, 14);
+  regrow.push({x, y, z, at: performance.now() / 1000 + 90});
+  const added = bagAdd(info.drop, 1);
+  if (!added) toast('🎒 Your bag is full! Make stuff or throw things away.');
+  else if (info.drop === 'Egg') toast('🥚 You found an ANIMAL EGG! Hatch it in 🎒 Bag!');
+  else toast(ITEMS[info.drop].icon + ' +1 ' + ITEMS[info.drop].name, 1200);
+  afterChange();
+}
+function digNearby() {
+  const yaw = robot.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const px = player.pos.x, py = Math.floor(player.pos.y + .01), pz = player.pos.z;
+  const ax = Math.round(fx), az = Math.round(fz);
+  const cands = [];
+  if (ax || az) { cands.push([Math.floor(px + fx * .9), py, Math.floor(pz + fz * .9)], [Math.floor(px + fx * .9), py + 1, Math.floor(pz + fz * .9)]); }
+  cands.push([Math.floor(px), py - 1, Math.floor(pz)]);
+  for (const [x, y, z] of cands) {
+    const t = get(x, y, z);
+    if (t && BT[t].hp !== Infinity) { hit(x, y, z); return; }
+  }
+  const b = get(Math.floor(px), py - 1, Math.floor(pz));
+  if (b === 10) toast('🏠 You can\'t dig your base. Walk onto the grass to dig!');
+  else if (flying) toast('✈️ Land first, then dig!');
+}
+function updateRegrow(now) {
+  for (let i = regrow.length - 1; i >= 0; i--) {
+    const r = regrow[i];
+    if (now < r.at) continue;
+    if (Math.hypot(r.x + .5 - player.pos.x, r.z + .5 - player.pos.z) < 6) { r.at = now + 5; continue; }
+    if (!get(r.x, r.y, r.z)) { set(r.x, r.y, r.z, genType(r.x, r.y, r.z)); worldDirty = true; }
+    regrow.splice(i, 1);
+  }
+}
+
+/* ================= INPUT: JOYSTICK, LOOK, TAP ================= */
+const joy = document.getElementById('joy'), knob = document.getElementById('knob');
+let joyId = null;
+function joyMove(e) {
+  const r = joy.getBoundingClientRect(), R = r.width / 2;
+  let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+  const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+  joyX = dx / R; joyY = dy / R;
+}
+joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e); });
+joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; joyX = joyY = 0; knob.style.transform = ''; } };
+joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+
+const cv = renderer.domElement;
+const looks = new Map();
+cv.addEventListener('pointerdown', e => { looks.set(e.pointerId, {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now()}); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const l = looks.get(e.pointerId); if (!l) return;
+  camYaw -= (e.clientX - l.x) * .008;
+  camPitch = Math.max(-.2, Math.min(1.35, camPitch + (e.clientY - l.y) * .006));
+  l.x = e.clientX; l.y = e.clientY;
+});
+const ray = new THREE.Raycaster();
+cv.addEventListener('pointerup', e => {
+  const l = looks.get(e.pointerId); looks.delete(e.pointerId);
+  if (!l || Math.hypot(e.clientX - l.sx, e.clientY - l.sy) > 10 || performance.now() - l.t > 500) return;
+  ray.setFromCamera({x: e.clientX / innerWidth * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1}, camera);
+  const h = rayVoxel(camera.position, ray.ray.direction, 40, false);
+  if (!h) return;
+  if (!canReach(h.x, h.y, h.z)) { toast('🚶 Too far away! Walk closer to dig that.'); return; }
+  hit(h.x, h.y, h.z);
+});
+cv.addEventListener('pointercancel', e => looks.delete(e.pointerId));
+cv.addEventListener('wheel', e => { camDist = Math.max(3, Math.min(14, camDist + e.deltaY * .01)); }, {passive: true});
+
+function holdButton(el, onStart, onEnd) {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); onStart(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => onEnd());
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+let digHold = false, digT = 0;
+holdButton(document.getElementById('dig'), () => { digHold = true; digT = 0; }, () => { digHold = false; });
+holdButton(document.getElementById('jump'), () => { jumpPressed = true; }, () => {});
+holdButton(document.getElementById('up'), () => { flyUp = true; }, () => { flyUp = false; });
+holdButton(document.getElementById('down'), () => { flyDown = true; }, () => { flyDown = false; });
+document.getElementById('fly').addEventListener('click', () => {
+  flying = !flying;
+  document.body.classList.toggle('flying', flying);
+  document.getElementById('fly').textContent = flying ? '🛬 Land' : '✈️ Fly';
+  player.vel.y = 0;
+  if (flying) toast('✈️ You\'re flying! Hold ⬆️ Up and ⬇️ Down. Tap 🛬 Land to stop.');
+});
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+let toastT = 0;
+function toast(text, ms = 3200) {
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+function updateStats() {
+  if (!G) return;
+  const used = G.bag.filter(s => s.n > 0).length;
+  const dn = {1: 'Basic', 2: 'Iron', 3: 'Gold', 6: 'Crystal'}[G.drill] || 'Lv' + G.drill;
+  $('stats').textContent = `⛏️ ${dn} Drill · 🎒 ${used}/${BAG_SIZE} · 🐾 ${G.animals.length} animals · ${saveState === 'cloud' ? '💾 Saved' : '💾 Saved on this device'}`;
+}
+let tab = null, selSlot = null, trashArmed = false, moveFrom = null;
+function openTab(t) {
+  if (tab === t) return closePanel();
+  tab = t; selSlot = null; trashArmed = false; moveFrom = null;
+  $('panel').classList.add('open'); $('pbody').scrollTop = 0;
+  render();
+}
+function closePanel() { tab = null; $('panel').classList.remove('open'); }
+function render() {
+  if (!tab) return;
+  const keep = $('pbody').scrollTop;
+  ({bag: renderBag, make: renderMake, animals: renderAnimals})[tab]();
+  $('pbody').scrollTop = keep;
+}
+function renderBag() {
+  $('ptitle').textContent = '🎒 Your Bag (20 spaces)';
+  $('pbody').innerHTML = '<div class="grid">' + G.bag.map((s, i) => {
+    const it = s.n > 0 && ITEMS[s.id];
+    const bg = it ? `background:${it.color}` : '';
+    return `<button class="slot ${selSlot === i ? 'sel' : ''}" style="${bg}" data-act="slot" data-i="${i}"><span class="n">${i + 1}</span>${it ? `<span class="c">x${s.n}</span><span class="i">${it.icon}</span><span class="t">${it.name}</span>` : ''}</button>`;
+  }).join('') + '</div>';
+  const f = $('pfoot'); f.classList.add('on');
+  const s = selSlot !== null && G.bag[selSlot], it = s && s.n > 0 && ITEMS[s.id];
+  if (moveFrom !== null) f.innerHTML = '<span class="msg">↔️ Now tap the space to move it to!</span><button class="btn-x" data-act="cancelmove">Cancel</button>';
+  else if (it) f.innerHTML = `<span class="msg">${it.icon} ${it.name} x${s.n}</span>`
+    + (it.hatch ? '<button class="btn-g" data-act="hatch">🐣 Hatch!</button>' : '')
+    + (it.place ? '<button class="btn-g" data-act="place">🏠 Put at base</button>' : '')
+    + '<button class="btn-b" data-act="move">↔️ Move</button>'
+    + `<button class="${trashArmed ? 'btn-r' : 'btn-x'}" data-act="trash">${trashArmed ? '❗ Sure? Tap again' : '🗑️ Throw away'}</button>`;
+  else f.innerHTML = '<span class="msg">👆 Tap a space to use what\'s in it.</span>' + (G.placed.length ? '<button class="btn-p" data-act="pickup">📦 Pick up decoration</button>' : '');
+}
+function recipeDone(r) {
+  return (r.kind === 'drill' && G.drill >= r.level) || (r.kind === 'speed' && G.speed) || (r.kind === 'jump' && G.jump) || (r.kind === 'pen' && G.pens >= MAX_PENS);
+}
+function renderMake() {
+  $('ptitle').textContent = '🔨 Make Stuff';
+  $('pfoot').classList.remove('on');
+  $('pbody').innerHTML = RECIPES.map(r => {
+    let can = true;
+    const needs = r.needs.map(([id, n]) => { const have = bagCount(id), ok = have >= n; if (!ok) can = false; return `<span class="${ok ? 'ok' : 'no'}">${ITEMS[id].icon} ${ITEMS[id].name} ${Math.min(have, n)}/${n}</span>`; }).join(' &nbsp; ');
+    const done = recipeDone(r);
+    const label = done ? (r.kind === 'pen' ? '✅ All built!' : '✅ Got it!') : can ? '🔨 Make!' : '🔒 Need more';
+    const cls = done ? 'btn-x' : can ? 'btn-g' : 'btn-m';
+    return `<div class="row" ${can && !done ? 'style="border-color:var(--yellow)"' : ''}><div class="ic">${r.icon}</div><div class="tx"><div class="nm">${r.name}${r.kind === 'pen' ? ` <span class="ds">(you have ${G.pens}/${MAX_PENS})</span>` : ''}</div><div class="ds">${r.desc}</div><div style="font-size:15px;margin-top:2px">${needs}</div></div><div class="bt"><button class="${cls}" style="min-width:130px" data-act="craft" data-id="${r.id}">${label}</button></div></div>`;
+  }).join('');
+}
+function renderAnimals() {
+  $('ptitle').textContent = '🐾 Your Animals';
+  $('pfoot').classList.remove('on');
+  const following = G.animals.filter(a => a.s === 'follow').length;
+  const kinds = new Set(G.animals.map(a => a.t)).size;
+  const free = penCounts().slice(0, G.pens).reduce((n, c) => n + PEN_CAP - c, 0);
+  const egg = G.bag.findIndex(s => s.n > 0 && ITEMS[s.id] && ITEMS[s.id].hatch);
+  let html = `<div class="top"><div class="tx">🐾 <b>${G.animals.length}</b> animals · 🚶 Following ${following}/${MAX_FOLLOW}<br>🏡 ${G.pens} enclosures (${free} spaces free)<br><span style="color:var(--yellow)">📖 Kinds found: ${kinds} / ${ANIMALS.length}</span></div>`
+    + `<button class="${egg >= 0 ? 'btn-g' : 'btn-x'}" data-act="hatchany" style="min-width:170px">${egg >= 0 ? '🐣 Hatch an egg!' : '🥚 No eggs yet'}</button></div>`;
+  if (!G.animals.length) html += '<div style="text-align:center;font-size:19px;color:var(--dim);padding:24px">No animals yet! Dig to find 🥚 eggs, then hatch them.</div>';
+  const rank = {follow: 0, pen: 1, rest: 2};
+  const list = G.animals.slice().sort((a, b) => rank[a.s] - rank[b.s] || (RRANK[ANIMAL_BY_ID[b.t]?.rarity] || 0) - (RRANK[ANIMAL_BY_ID[a.t]?.rarity] || 0) || a.id - b.id);
+  html += list.map(a => {
+    const d = ANIMAL_BY_ID[a.t] || {name: a.t, icon: '❓', rarity: 'Common'};
+    const where = a.s === 'follow' ? '🚶 Following you' : a.s === 'pen' ? '🏡 In Pen ' + a.p : '😴 Resting';
+    const b = (m, txt, cls) => `<button class="${a.s === m ? cls + ' cur' : 'btn-x'}" data-act="animal" data-id="${a.id}" data-m="${m}">${txt}</button>`;
+    return `<div class="row" style="border-color:${RCOL[d.rarity]}"><div class="ic">${d.icon}</div><div class="tx"><div class="nm" style="color:${RCOL[d.rarity]}">${d.name}</div><div class="ds">${d.rarity} · ${where}</div></div><div class="bt">${b('follow', '🚶 Follow', 'btn-b')}${b('pen', '🏡 Pen', 'btn-g')}${b('rest', '😴 Rest', 'btn-p')}</div></div>`;
+  }).join('');
+  $('pbody').innerHTML = html;
+}
+function afterChange() { updateStats(); render(); saveSoon(); }
+
+/* ================= ACTIONS ================= */
+const countFollow = () => G.animals.filter(a => a.s === 'follow').length;
+function firstPenWithSpace() { const c = penCounts(); for (let p = 0; p < G.pens; p++) if (c[p] < PEN_CAP) return p + 1; return 0; }
+function hatch(i) {
+  const s = G.bag[i], it = s && s.n > 0 && ITEMS[s.id];
+  if (!it || !it.hatch) return;
+  if (G.animals.length >= MAX_ANIMALS) return toast('😮 You have SO many animals! (' + MAX_ANIMALS + ' is the most)');
+  s.n--; if (s.n <= 0) { s.id = ''; s.n = 0; }
+  const rar = weighted(EGG_ODDS[it.hatch]);
+  const pool = ANIMALS.filter(a => a.rarity === rar);
+  const def = pool[Math.random() * pool.length | 0];
+  const a = {id: G.nextId++, t: def.id, s: 'rest'};
+  let where = 'is resting (see 🐾 Animals).';
+  if (countFollow() < MAX_FOLLOW) { a.s = 'follow'; where = 'is following you!'; }
+  else { const p = firstPenWithSpace(); if (p) { a.s = 'pen'; a.p = p; where = 'went to Pen ' + p + ' at your base!'; } }
+  G.animals.push(a);
+  refreshPets();
+  $('hIcon').textContent = def.icon; $('hName').textContent = def.name; $('hName').style.color = RCOL[def.rarity];
+  $('hatch').querySelector('.card').style.borderColor = RCOL[def.rarity];
+  $('hWhere').textContent = def.rarity.toUpperCase() + '! It ' + where;
+  $('hatch').classList.add('open');
+  const c = $('hatch').querySelector('.card'); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
+  afterChange();
+}
+function craft(id) {
+  const r = RECIPE_BY_ID[id]; if (!r) return;
+  if (recipeDone(r)) return toast(r.kind === 'pen' ? '🏡 You have the most enclosures!' : '✅ You already have that!');
+  if (r.kind === 'item' && !bagCanAdd(r.give)) return toast('🎒 Your bag is full! Throw something away first.');
+  const missing = r.needs.filter(([i, n]) => bagCount(i) < n).map(([i, n]) => (n - bagCount(i)) + ' more ' + ITEMS[i].name);
+  if (missing.length) return toast('You need ' + missing.join(' and ') + '. Keep digging! ⛏️');
+  for (const [i, n] of r.needs) bagRemove(i, n);
+  if (r.kind === 'drill') G.drill = r.level;
+  else if (r.kind === 'pen') { G.pens++; buildBase(); refreshPets(); }
+  else if (r.kind === 'speed') { G.speed = true; buildRobot(); }
+  else if (r.kind === 'jump') { G.jump = true; buildRobot(); }
+  else bagAdd(r.give, 1);
+  toast('🔨 You made: ' + r.icon + ' ' + r.name + '!');
+  afterChange();
+}
+function setAnimal(id, m) {
+  const a = G.animals.find(x => x.id === id); if (!a || a.s === m) return;
+  if (m === 'follow' && countFollow() >= MAX_FOLLOW) return toast('Only ' + MAX_FOLLOW + ' animals can follow you. Send one to a pen or to rest first!');
+  if (m === 'pen') { const p = firstPenWithSpace(); if (!p) return toast('🏡 Your enclosures are full! Make another one in 🔨 Make.'); a.p = p; }
+  else delete a.p;
+  a.s = m;
+  refreshPets(); afterChange();
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act;
+  if (act === 'tab') openTab(el.dataset.tab);
+  else if (act === 'close') closePanel();
+  else if (act === 'home') { player.pos.copy(HOME); player.vel.set(0, 0, 0); toast('🏠 Welcome home!', 1500); }
+  else if (act === 'color') { G.color = G.color % ROBOT_COLORS.length + 1; buildRobot(); buildBase(); toast('🎨 You are now a ' + ROBOT_COLORS[G.color - 1][0] + ' robot!'); afterChange(); }
+  else if (act === 'help') $('help').classList.add('open');
+  else if (act === 'closehelp') { $('help').classList.remove('open'); if (!G.seenHelp) { G.seenHelp = true; saveSoon(); } }
+  else if (act === 'closehatch') $('hatch').classList.remove('open');
+  else if (act === 'slot') {
+    const i = +el.dataset.i;
+    if (moveFrom !== null && moveFrom !== i) { [G.bag[moveFrom], G.bag[i]] = [G.bag[i], G.bag[moveFrom]]; moveFrom = null; selSlot = i; saveSoon(); }
+    else { moveFrom = null; selSlot = selSlot === i ? null : i; }
+    trashArmed = false; render();
+  }
+  else if (act === 'cancelmove') { moveFrom = null; render(); }
+  else if (act === 'move') { moveFrom = selSlot; render(); }
+  else if (act === 'hatch') hatch(selSlot);
+  else if (act === 'hatchany') { const i = G.bag.findIndex(s => s.n > 0 && ITEMS[s.id] && ITEMS[s.id].hatch); if (i >= 0) hatch(i); else toast('🥚 No eggs! Dig to find some, or make one in 🔨 Make.'); }
+  else if (act === 'place') {
+    const s = G.bag[selSlot], it = s && s.n > 0 && ITEMS[s.id];
+    if (!it || !it.place) return;
+    if (G.placed.length >= MAX_DECOR) return toast('🏠 Your base is full of decorations! Pick one up first.');
+    G.placed.push(s.id); s.n--; if (s.n <= 0) { s.id = ''; s.n = 0; }
+    buildBase(); toast(it.icon + ' ' + it.name + ' is now at your base!'); afterChange();
+  }
+  else if (act === 'pickup') {
+    const id = G.placed[G.placed.length - 1]; if (!id) return;
+    if (!bagAdd(id, 1)) return toast('🎒 Your bag is full!');
+    G.placed.pop(); buildBase(); toast('📦 Put the ' + ITEMS[id].name + ' back in your bag.'); afterChange();
+  }
+  else if (act === 'trash') {
+    if (!trashArmed) { trashArmed = true; return render(); }
+    const s = G.bag[selSlot]; if (s) { toast('🗑️ Threw away the ' + (ITEMS[s.id]?.name || 'thing') + '.'); s.id = ''; s.n = 0; }
+    trashArmed = false; selSlot = null; afterChange();
+  }
+  else if (act === 'craft') craft(el.dataset.id);
+  else if (act === 'animal') setAnimal(+el.dataset.id, el.dataset.m);
+});
+$('panel').addEventListener('click', e => { if (e.target === $('panel')) closePanel(); });
+addEventListener('keydown', e => { if (e.code === 'Escape') { closePanel(); $('hatch').classList.remove('open'); } });
+
+/* ================= START ================= */
+function adopt(d) {
+  G = d;
+  buildRobot(); buildBase();
+  for (const pet of pets.values()) scene.remove(pet.obj);
+  pets.clear(); refreshPets();
+  updateStats(); render();
+}
+let started = false;
+function start(hot) {
+  if (started) return;
+  started = true;
+  let d = hot && hot.bag ? hot : readLocal();
+  G = fixData(d ? JSON.parse(JSON.stringify(d)) : null);
+  buildRobot();
+  shadowMesh = rParts.shadow; scene.add(shadowMesh);
+  buildBase(); rebuildWorld(); refreshPets(); updateStats();
+  $('loading').remove();
+  if (!G.seenHelp) $('help').classList.add('open');
+  else toast(G.animals.length ? '🤖 Welcome back! Your animals missed you! 🐾' : '🤖 Welcome back!');
+  const hotApi = window.claude && window.claude.hot;
+  if (hotApi && hotApi.snapshot) hotApi.snapshot(() => G);
+  connectCloud();
+  setInterval(() => { if (G) saveNow(); }, 30000);
+  let last = performance.now();
+  function frame(nowMs) {
+    const dt = Math.min(.05, (nowMs - last) / 1000); last = nowMs;
+    const now = nowMs / 1000;
+    updatePlayer(dt);
+    if (digHold) { digT -= dt; if (digT <= 0) { digNearby(); digT = .25; } }
+    updateRegrow(now);
+    if (worldDirty) rebuildWorld();
+    updatePets(dt, now);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.life -= dt; p.v.y -= 20 * dt; p.m.position.addScaledVector(p.v, dt);
+      if (p.life <= 0) { scene.remove(p.m); parts.splice(i, 1); }
+    }
+    if (selTimer > 0) { selTimer -= dt; if (selTimer <= 0) { sel.visible = false; crack.material.opacity = 0; } }
+    for (const f of fountains) for (const d of f.userData.drops) {
+      d.userData.t = (d.userData.t + dt * .9) % 1; const t = d.userData.t, a = d.userData.t * 40 + fountains.indexOf(f);
+      d.position.set(Math.cos(a) * t * .7, 1.7 + t * 1.2 - t * t * 2.4, Math.sin(a) * t * .7);
+    }
+    updateCamera();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+addEventListener('pagehide', () => { if (G) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G) saveNow(); });
+const hot = window.claude && window.claude.hot;
+if (hot && hot.ready) { hot.ready(start); setTimeout(() => start({}), 2500); }
+else start(hot && hot.data ? hot.data : {});
+}
+</script>
+</body>
+</html>
