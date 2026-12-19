@@ -13,7 +13,8 @@ addEventListener('resize',resize);
 function loop(t){
   const dt=Math.min(.25,(t-lastT)/1000||0);lastT=t;const time=t/1000;
   pollPad(dt);inputStatus();autoQuality(dt);
-  if(curView==='drive'&&safari.running)safari.frame(dt,time);
+  if(RANGER.modal){} // the game waits while the Field Guide or a quiz is open
+  else if(curView==='drive'&&safari.running)safari.frame(dt,time);
   else if(curView==='zoo'&&zoo.running)zooFrame(dt,time);
   requestAnimationFrame(loop);
 }
@@ -29,27 +30,27 @@ function loading(on,txt){$('#loading').hidden=!on;if(txt)$('#loadTxt').textConte
 /* ---------- world map ---------- */
 function renderMap(){
   $('#conts').innerHTML=CONT.map(c=>{
-    const sp=c.animals.map((a,i)=>SP[c.id+':'+i]),found=sp.filter(s=>S.dex[s.k]).length;
+    const sp=c.animals.map((a,i)=>SP[c.id+':'+i]).filter(s=>!s.def.gone||S.dex[s.k]),found=sp.filter(s=>S.dex[s.k]).length;
     return `<button class="cont" data-c="${c.id}" style="--g:linear-gradient(180deg,${ENV[c.hab].zen},${ENV[c.hab].hor} 60%,${ENV[c.hab].ground})">
       <div class="sky">${c.deco.join('')}</div>
       <div class="info"><span class="place">${c.place}</span><h3>${c.name}</h3>
       <div class="dex">${sp.filter(s=>!s.def.x||S.dex[s.k]).map(s=>`<span class="${S.dex[s.k]?'':'no'}" title="${S.dex[s.k]?s.n:'Not found yet'}">${s.e}</span>`).join('')}${sp.some(s=>s.def.x&&!S.dex[s.k])?`<span class="no" title="More animals to find">+${sp.filter(s=>s.def.x&&!S.dex[s.k]).length}</span>`:''}</div>
       <div class="bar"><i style="width:${found/sp.length*100}%"></i></div>
       <span style="font-size:13px;font-weight:800">${found} of ${sp.length} animals found</span>
-      <div style="font-size:12px;font-weight:700;margin-top:2px">✅ ${(S.caught&&S.caught[c.id]||[]).length} of ${countable(c).length} caught here${S.wins&&S.wins[c.id]?' · 🏆×'+S.wins[c.id]:''} · ${S.potionsGot&&S.potionsGot[c.id]?'🧪 potion found':'🧪 potion still guarded'}</div></div></button>`}).join('');
+      <div style="font-size:12px;font-weight:700;margin-top:2px">✅ ${(S.caught&&S.caught[c.id]||[]).length} of ${countable(c).length} caught here${S.wins&&S.wins[c.id]?' · 🏆×'+S.wins[c.id]:''} · ${S.potionsGot&&S.potionsGot[c.id]?'🧪 potion found':'🧪 potion still guarded'}</div>${RANGER.cardLine(c)}</div></button>`}).join('');
 }
 $('#conts').addEventListener('click',e=>{const b=e.target.closest('.cont');if(b)startSafari(CONT.find(c=>c.id===b.dataset.c))});
 
 async function startSafari(c){
-  if(!initRenderer())return;
+  if(!initRenderer())return;RANGER.hide();
   show('drive');loading(true,'Driving to '+c.name+'…');await nextFrame();
   me.pack=[];me.mount=null;car.x=0;car.z=0;car.yaw=0;car.v=0;car.steer=0;me.x=me.z=0;mode='car';look.yaw=0;look.pitch=-.12;
   try{await buildSafari(c,t=>$('#loadTxt').textContent=t)}catch(e){console.error(e);loading(false);toast('Something went wrong building '+c.name+'.');show('map');return}
   footRig.visible=false;setDriveUI();$('#where').textContent=c.name+' · '+c.place;$('#cagesTxt').hidden=false;$('#toZoo2').textContent='🏛️ Drive to zoo';
-  loading(false);safari.running=true;fps.t=fps.n=0;fps.done=false;$('#startDrive').hidden=false;
+  loading(false);safari.running=true;fps.t=fps.n=0;fps.done=false;$('#startDrive').hidden=false;RANGER.tracker();
 }
 async function openZoo(){
-  if(!initRenderer())return;
+  if(!initRenderer())return;RANGER.hide();
   show('zoo');loading(true,'Opening your zoo…');await nextFrame();
   await enterZoo(t=>$('#loadTxt').textContent=t);
   loading(false);zoo.running=true;renderZooUI();
@@ -269,6 +270,7 @@ $('#encGrid').addEventListener('click',e=>{const b=e.target.closest('[data-enc]'
 // visitors pay for happy animals
 setInterval(()=>{let h=0;for(const a of S.areas)for(const an of a.animals)if(happy(an,a))h++;if(h){S.coins+=h;save();coins()}},5000);
 
+RANGER.init();
 show('map');
 
 // 🎨 Graphics button: Normal, High or Super. The game restarts to use the new setting (your zoo is saved)

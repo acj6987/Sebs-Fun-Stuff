@@ -70,7 +70,7 @@ async function buildSafari(c,progress){
   // build each animal shape once, showing progress
   // every curated animal comes each visit, plus a random mix of the extra ones (animals you haven't found yet come first)
   {const got=new Set(caughtList(c)),all=c.animals.map((a,i)=>c.id+':'+i).filter(k=>!SP[k].def.gone&&(!got.has(k)||SP[k].def.always)),ex=all.filter(k=>SP[k].def.x).sort(()=>Math.random()-.5).sort((a,b)=>(S.dex[a]?1:0)-(S.dex[b]?1:0));
-   world.pool=all.filter(k=>!SP[k].def.x).concat(ex.slice(0,c.sea?16:22).sort(()=>Math.random()-.5))}
+   world.pool=all.filter(k=>!SP[k].def.x).concat(RANGER.pickTrip(c,ex,c.sea?16:22).sort(()=>Math.random()-.5))}
   const list=world.pool.map(k=>SP[k]).concat(S.cages.map(x=>SP[x.k]),PET_KEYS.map(k=>SP[k]),c.kingdom?[...new Set((S.park||[]).map(an=>an.k))].map(k=>SP[k]):[]);
   for(let i=0;i<list.length;i++){if(!ANIMALS.isBuilt(list[i])){progress('Waking up the animals… '+(i+1)+'/'+list.length);await nextFrame();ANIMALS.species(list[i])}}
   // pterodactyls circling high in the sky over Dino Zone
@@ -488,8 +488,8 @@ function trailerPos(){return car.trailer.localToWorld(V(0,0,0))}
 function cageIt(own=me){
   if(!own.pack.length)return;
   const names=[],caged=[];let coinsWon=0,fresh=false;
-  const store=(a,pen)=>{if(!S.dex[a.sp.k])fresh=true;S.dex[a.sp.k]=(S.dex[a.sp.k]||0)+1;S.cages.push(Object.assign(pen==null?{uid:S.uid++,k:a.sp.k}:{uid:S.uid++,k:a.sp.k,pen},{h:[[Date.now(),'was caught in the '+(world.c.place||world.c.name)]]}));
-    coinsWon+=VALUE[a.sp.r];names.push(a.sp.n);caged.push(a);
+  const store=(a,pen)=>{RANGER.caught(a.sp.k,!S.dex[a.sp.k]);if(!S.dex[a.sp.k])fresh=true;S.dex[a.sp.k]=(S.dex[a.sp.k]||0)+1;S.cages.push(Object.assign(pen==null?{uid:S.uid++,k:a.sp.k}:{uid:S.uid++,k:a.sp.k,pen},{h:[[Date.now(),'was caught in the '+(world.c.place||world.c.name)]]}));
+    coinsWon+=Math.round(VALUE[a.sp.r]*RANGER.coinBonus());names.push(a.sp.n);caged.push(a);
     if(a.sp.n==='Blue'&&!S.blueBonus){S.blueBonus=1;S.coins+=1e10;S.shop.shuttles=(S.shop.shuttles||0)+800000;S.shop.workers=(S.shop.workers||0)+80000;
       setTimeout(()=>{coins();bigAlert('🦖💙','£10,000,000,000!','You caught <b>BLUE</b>!<br>+ 800,000 safari cars for visitors · + 80,000 zoo workers who guard and feed your animals',15000)},400)}};
   // whole herds and packs go into a big pen together
@@ -504,6 +504,7 @@ function cageIt(own=me){
   S.coins+=coinsWon;save();refreshCages();checkDream();caughtNow(caged.map(a=>a.sp.k));
   const count={};names.forEach(n=>count[n]=(count[n]||0)+1);
   toast((fresh?'NEW ANIMAL! ':'')+Object.entries(count).map(([n,c])=>c>1?c+' '+n+'s':n).join(', ')+' in the truck'+(own!==me?' (your assistant brought them)':'')+' · +'+coinsWon+' coins'+(own.pack.length?' · No room for '+own.pack.length+' more!':''));
+  RANGER.afterCatch();
 }
 function releaseLeash(){if(!me.pack.length)return;for(const a of me.pack){world.scene.remove(a.net);a.net=null;world.scene.remove(a.rope);a.rope=null;a.state='wander'}
   toast(me.pack.length>1?'Your animals wriggled out of the nets!':'The '+me.pack[0].sp.n+' wriggled out of the net!');me.pack=[]}
@@ -657,11 +658,12 @@ function hud(){
   const tag=$('#tag'),pr=$('#prompt');let target=null;
   if(mode==='foot'||mode==='sub')target=aimTarget();
   else{let bd=60;for(const a of world.animals){const d=Math.hypot(a.x-car.x,a.z-car.z);if(d<bd&&!(a.sp.def.mate&&d>22&&a.state!=='follow')){const v=V(a.x,a.m.g.position.y+a.m.h,a.z).project(cam);if(v.z<1&&Math.abs(v.x)<.8&&Math.abs(v.y)<.9){bd=d;target={a,dist:d}}}}}
+  world.target=target;if(target)RANGER.spot(target.a.sp);
   $('#cross').classList.toggle('on',!!(target&&(mode==='foot'&&target.dist<=16||mode==='sub'&&target.dist<=26)));
   if(target){const a=target.a,v=V(a.x,a.m.g.position.y+a.m.h+.4,a.z).project(cam);
     tag.hidden=false;tag.style.left=((v.x+1)/2*innerWidth)+'px';tag.style.top=((1-v.y)/2*innerHeight)+'px';
     const st=a.state==='flee'?'<small>Running away! Let it get tired</small>':a.state==='tired'?'<small>Tired! Throw now!</small>':a.state==='netted'?'<small>In your net</small>':'';
-    tag.innerHTML=`<span class="${a.sp.r===3?'r3':''}">${a.sp.n} · ${RAR[a.sp.r]}</span> · ${Math.round(target.dist)} m${st}`}
+    tag.innerHTML=`<span class="${a.sp.r===3?'r3':''}">${a.sp.n} · ${RAR[a.sp.r]}</span> · ${Math.round(target.dist)} m${RANGER.tagHint(a.sp)}${st}`}
   else tag.hidden=true;
   let msg;hurtIndicator();const hn=!world.zoo&&hurtNear();
   const bn=!world.zoo&&!hn&&bonesNear();
@@ -831,7 +833,7 @@ function updatePlane(dt){
 
 function catchFlyer(f,how){
   if(smallUsed()>=CAGES){toast('Your truck cages are full!');return}
-  world.scene.remove(f.inst.g);world.flyers.splice(world.flyers.indexOf(f),1);const k='dino:3',fresh=!S.dex[k];S.dex[k]=(S.dex[k]||0)+1;S.cages.push({uid:S.uid++,k});S.coins+=VALUE[SP[k].r];save();refreshCages();
+  world.scene.remove(f.inst.g);world.flyers.splice(world.flyers.indexOf(f),1);const k='dino:3',fresh=!S.dex[k];RANGER.caught(k,fresh);S.dex[k]=(S.dex[k]||0)+1;S.cages.push({uid:S.uid++,k});S.coins+=VALUE[SP[k].r];save();refreshCages();
   toast((fresh?'NEW ANIMAL! ':'')+'You caught a '+SP[k].n+' '+how+'! It is in your truck.')}
 // a pterodactyl that has landed, right in front of you
 function landedFlyer(){const f0=V(0,0,-1).applyQuaternion(cam.quaternion);let best=null,bs=1e9;

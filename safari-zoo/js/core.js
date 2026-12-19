@@ -274,9 +274,17 @@ function fresh(){return{coins:150,holding:[],cages:[],dex:{},uid:1,aid:4,areas:[
   {id:1,type:'dome',hab:'savanna',animals:[]},
   {id:2,type:'dome',hab:'rainforest',animals:[]},
   {id:3,type:'dome',hab:'polar',animals:[]}]}}
-function load(){try{const t=localStorage.getItem('safariZoo1');return t?JSON.parse(t):null}catch(e){return null}}
-function save(){try{localStorage.setItem('safariZoo1',JSON.stringify(S))}catch(e){}}
-let S=load()||fresh();
+// every player on this device has their own zoo (see js/cloud.js). The first player keeps the original saved game.
+const SAVE_KEY=(()=>{try{const p=JSON.parse(localStorage.getItem('safariZooPlayers')||'null');if(p&&p.cur&&p.cur!=='main')return'safariZoo1_'+p.cur}catch(e){}return'safariZoo1'})();
+function load(){try{const t=localStorage.getItem(SAVE_KEY);return t?JSON.parse(t):null}catch(e){return null}}
+let saveNamesT=0;
+function save(){try{S.at=Date.now();if(S.at-saveNamesT>20000){saveNamesT=S.at;S.kn=keyNames()}localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(typeof CLOUD!=='undefined')CLOUD.changed()}catch(e){}}
+// saved games remember animals by their place in the list. They also remember the names, so a save still works if the lists ever change.
+function keyNames(){const m={},t=JSON.stringify(S,(k,v)=>k==='kn'?undefined:v).match(/"[a-z]+:\d+"/g)||[];for(const q of t){const k=q.slice(1,-1);if(SP[k]&&SP[k].cont!=='mix')m[k]=SP[k].n}return m}
+function fixKeys(o){if(!o||!o.kn)return o;const re={};
+  for(const k in o.kn){if(SP[k]&&SP[k].n===o.kn[k])continue;const c=k.split(':')[0],nk=Object.keys(SP).find(x=>SP[x].cont===c&&SP[x].n===o.kn[k]);if(nk)re[k]=nk}
+  if(!Object.keys(re).length)return o;delete o.kn;return JSON.parse(JSON.stringify(o).replace(/"([a-z]+:\d+)"/g,(m,k)=>re[k]?'"'+re[k]+'"':m))}
+let S=fixKeys(load())||fresh();
 S.cages=S.cages||[];
 // 🧬 animals you make in the DNA Lab by mixing two animals' DNA
 function mixDef(da,db){

@@ -293,7 +293,7 @@ function zooFrame(dt,time){
   if(zoo.prog)progCamera(dt,time);else zooCamera(dt);zooTick(dt,time);
   zoo.grass.userData.update(V(zoo.cam.tx,0,zoo.cam.tz),time,zoo.scene.fog,zoo.sky.sunDir);
   zoo.sky.follow(zoo.cam.tx,0,zoo.cam.tz);
-  POST.render(R,zoo.scene,cam,{sunDir:zoo.sky.sunDir,time});
+  POST.render(R,zoo.scene,cam,{sunDir:zoo.sky.sunDir,time,haze:cam.position.y>45?.15:1}); // less haze when looking down on the whole zoo
 }
 async function enterZoo(progress){
   if(!zoo.built){await Promise.all([NATURE.loadSky('partly'),NATURE.loadGround(Object.keys(HAB)),NATURE.loadPlants()]);buildZoo()}
