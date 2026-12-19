@@ -167,12 +167,15 @@ $('#back').onclick=goMap;
 $('#toZoo1').onclick=openZoo;
 $('#toKingdom').onclick=async()=>{const n=transferDinos();if(!(S.park||[]).length){toast('🦖 Your Dino Kingdom is ready, but it has no dinosaurs yet! Catch some in the Dino Zone first.',6000)}
   await startSafari(KINGDOM);if(n)toast('🦖 '+n+' dinosaur'+(n>1?'s':'')+' moved out of your zoo and into your Dino Kingdom!',6000)};
-$('#toZoo2').onclick=()=>{if(me.pack.length)releaseLeash();if(world&&world.zoo){show('zoo');zoo.running=true;renderZooUI();return}deliver();openZoo()};
+$('#toZoo2').onclick=()=>{if(me.pack.length)releaseLeash();if(world&&world.zoo){show('zoo');zoo.running=true;renderZooUI();return}openZoo()};
 $('#zooMap').onclick=()=>show('map');
-// everyone comes out at the zoo, Blue and Rexy too; the sea giants of the Sea Dome stay in the truck
-const stays=c=>!!SP[c.k].def.lagoon;
-function deliver(){const keep=S.cages.filter(stays);if(keep.length)setTimeout(()=>toast('🌊 '+keep.map(c=>SP[c.k].n).join(' and ')+' stayed in your truck. Take '+(keep.length>1?'them':'it')+' to the Sea Dome in your Dino Kingdom!',8000),900);
-  const go=S.cages.filter(c=>!stays(c));if(!go.length)return;const n=go.length;S.holding.push(...go.map(c=>(delete c.pen,c.wait=1,c)));S.cages=keep;save();setTimeout(()=>toast('You brought '+n+' animal'+(n>1?'s':'')+' to your zoo! They are waiting in the animal house next to their dome. Press 🔓 Release animals to let them out.',7000),50)}
+// everyone goes straight into their dome when you get home, Blue and Rexy too;
+// the sea giants of the Sea Dome and hurt animals (for the Animal Doctor) stay in the truck
+const stays=c=>!!SP[c.k].def.lagoon||!!c.hurt;
+function deliver(){const sea=S.cages.filter(c=>SP[c.k].def.lagoon),hurt=S.cages.filter(c=>c.hurt&&!SP[c.k].def.lagoon);
+  if(sea.length)setTimeout(()=>toast('🌊 '+sea.map(c=>SP[c.k].n).join(' and ')+' stayed in your truck. Take '+(sea.length>1?'them':'it')+' to the Sea Dome in your Dino Kingdom!',8000),900);
+  if(hurt.length)setTimeout(()=>toast('🩹 The hurt '+hurt.map(c=>SP[c.k].n).join(' and ')+' stayed in your truck. Drive to the Animal Doctor to make '+(hurt.length>1?'them':'it')+' better, then '+(hurt.length>1?'they go':'it goes')+' home!',8000),1800);
+  const go=S.cages.filter(c=>!stays(c));if(!go.length)return;const n=go.length;S.holding.push(...go.map(c=>(delete c.pen,delete c.wait,c)));S.cages=S.cages.filter(stays);save();setTimeout(()=>toast('You brought '+n+' animal'+(n>1?'s':'')+' to your zoo! They went straight into their domes. 🏠',7000),50)}
 
 /* ---------- zoo panel ---------- */
 let selected=null;
@@ -222,8 +225,8 @@ $('#acList').addEventListener('click',e=>{const area=S.areas.find(a=>a.id===zoo.
   if(fr){if(fr.dataset.sure!=='1'){fr.dataset.sure='1';fr.textContent='Tap again to set free';setTimeout(()=>{if(fr.isConnected){fr.dataset.sure='';fr.textContent='🌿 Set free'}},3000);return}
     const u=+fr.dataset.free,i=area.animals.findIndex(x=>x.uid===u),an=area.animals.splice(i,1)[0];save();syncZooAnimals();renderZooUI();
     toast('Bye bye '+SP[an.k].n+'! It went back to the wild.')}});
-$('#truckInfo').addEventListener('click',e=>{if(!e.target.closest('#unload'))return;{const go=S.cages.filter(c=>!stays(c));S.cages=S.cages.filter(stays);S.holding.push(...go.map(c=>(delete c.pen,c.wait=1,c)))}const made=autoHome();
-  [...new Set(S.areas.map(a=>a.id))].forEach((id,i)=>{if(!zoo.areas.has(id)){buildArea(S.areas[i],i);syncVisitors()}});if(made.length)rebuildPaths();syncZooAnimals();renderZooUI();toast('Your animals are waiting in the animal houses next to their domes. Press 🔓 Release animals to let them out!',6000)});
+$('#truckInfo').addEventListener('click',e=>{if(!e.target.closest('#unload'))return;{const go=S.cages.filter(c=>!stays(c));S.cages=S.cages.filter(stays);S.holding.push(...go.map(c=>(delete c.pen,delete c.wait,c)))}const made=autoHome();
+  [...new Set(S.areas.map(a=>a.id))].forEach((id,i)=>{if(!zoo.areas.has(id)){buildArea(S.areas[i],i);syncVisitors()}});if(made.length)rebuildPaths();syncZooAnimals();renderZooUI();toast('Your animals went straight into their domes! 🏠',6000)});
 $('#acClose').onclick=()=>{zoo.sel=null;renderAreaCard();const w=zoo.cam.w;w.dist=700;w.tx=0;w.tz=-400};
 $('#sideToggle').onclick=()=>$('#zooSide').classList.toggle('min');
 function build(type){const free=(S.freeDomes||0)>0,cost=free?0:250;

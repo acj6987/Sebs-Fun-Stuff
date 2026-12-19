@@ -297,6 +297,7 @@ function zooFrame(dt,time){
 async function enterZoo(progress){
   if(!zoo.built)buildZoo();
   for(const c of S.cages.slice())if(SP[c.k].def.mate){S.cages.splice(S.cages.indexOf(c),1);delete c.pen;S.holding.push(c)}
+  deliver(); // home! the animals in your truck go straight into their domes
   checkDream();const made=autoHome();if(made.length)setTimeout(()=>toast('New dome built for your '+made.map(h=>HAB[h].name).join(', ')+' animals!'),400);
   S.areas.forEach((a,i)=>{if(!zoo.areas.has(a.id))buildArea(a,i)});
   rebuildPaths();

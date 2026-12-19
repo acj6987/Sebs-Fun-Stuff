@@ -324,7 +324,8 @@ updateCaps();
 S.mixes=S.mixes||[];S.mixes.forEach(addMix);S.dna=S.dna||{};
 {const ok=x=>SP[x.k];S.holding=S.holding.filter(ok);S.cages=S.cages.filter(ok);S.areas.forEach(a=>a.animals=a.animals.filter(ok));
  for(const k in S.dex)if(!SP[k])delete S.dex[k]}
-S.areas.forEach(a=>a.type='dome'); // every area is a big glass dome now
+S.areas.forEach(a=>a.type='dome');
+if(!S.barnOut){S.barnOut=1;S.areas.forEach(a=>{if((a.barn||[]).length){a.animals.push(...a.barn);a.barn=[]}})} // animals waiting in the animal houses go into their domes // every area is a big glass dome now
 S.areas.forEach(a=>a.eggs=a.eggs||[]);
 // reptiles, birds, frogs and dinosaurs lay eggs; mammals have babies
 function laysEggs(sp){const p=sp.def.plan||'quad';return['bird','lizard','snake','frog','theropod','fish'].includes(p)||!!sp.def.scaly||sp.hab==='dino'}

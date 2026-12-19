@@ -1180,7 +1180,7 @@ function updateAmbulance(dt,time){
   if(A.job){const j=A.job,a=j.a;
     if(j.ph==='go'){if(!world.animals.includes(a)||a.state!=='caught'||a.dead>=HURT_T)j.ph='back';else if(drive(a.x+3,a.z+3,24)<a.m.rad+3){j.ph='load';j.t=2.5}}
     else if(j.ph==='load'){j.t-=dt;if(j.t<=0){if(world.animals.includes(a)&&a.dead<HURT_T){
-        S.holding.push({uid:S.uid++,k:a.sp.k,wait:1,h:[[Date.now(),'was saved by your vets and made better at the Animal Doctor']]});S.coins+=100;save();coins();
+        S.holding.push({uid:S.uid++,k:a.sp.k,h:[[Date.now(),'was saved by your vets and made better at the Animal Doctor']]});S.coins+=100;save();coins();
         for(const h of world.animals)if(h.prey===a){h.state='wander';h.prey=null;h.t=3}removeAnimal(a);
         toast('🚑 Your vets saved the hurt '+a.sp.n+'! It is on its way to the Animal Doctor at your zoo to get better. +100 coins',7000)}j.ph='back'}}
     else{const p=trailSpot(((car.helpers||[]).length+1)*16);if(drive(p.x,p.z,26)<5)A.job=null}}
