@@ -49,11 +49,11 @@ function loadSky(key){
 }
 function photoSkyMaterial(tex,az,tint){
   return new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
-    uniforms:{map:{value:tex},az:{value:az},tint:{value:new T.Color(tint||'#ffffff')}},
+    uniforms:{map:{value:tex},az:{value:az},tint:{value:new T.Color(tint||'#ffffff')},skyA:SKY_ALPHA},
     vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`uniform sampler2D map;uniform float az;uniform vec3 tint;varying vec3 vD;
+    fragmentShader:`uniform sampler2D map;uniform float az,skyA;uniform vec3 tint;varying vec3 vD;
       void main(){vec3 d=normalize(vD);float u=fract((atan(d.z,d.x)-az)/6.2831853+.5);float el=asin(clamp(d.y,-1.,1.));
-        float v=clamp((el+.2618)/1.8326,.002,.998);gl_FragColor=vec4(texture2D(map,vec2(u,v)).rgb*tint,1.);
+        float v=clamp((el+.2618)/1.8326,.002,.998);gl_FragColor=vec4(texture2D(map,vec2(u,v)).rgb*tint,skyA); // alpha 0 tells the camera effects "this is sky"
         #include <encodings_fragment>
       }`});
 }

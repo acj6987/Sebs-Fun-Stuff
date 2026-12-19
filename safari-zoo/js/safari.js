@@ -648,7 +648,7 @@ const safari={running:false,
     if(world.tick)world.tick(dt,time);
     if(world.grass)world.grass.userData.update(cam.position,time,world.scene.fog,world.sky.sunDir);
     for(const w of world.waters){w.userData.water.offset.x+=dt*.015;w.userData.water.offset.y+=dt*.01}
-    R.render(world.scene,cam);hud();
+    POST.render(R,world.scene,cam,{sunDir:world.sky.sunDir,time});hud();
   }};
 
 /* ---------- HUD ---------- */

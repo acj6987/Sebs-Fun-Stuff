@@ -293,7 +293,7 @@ function zooFrame(dt,time){
   if(zoo.prog)progCamera(dt,time);else zooCamera(dt);zooTick(dt,time);
   zoo.grass.userData.update(V(zoo.cam.tx,0,zoo.cam.tz),time,zoo.scene.fog,zoo.sky.sunDir);
   zoo.sky.follow(zoo.cam.tx,0,zoo.cam.tz);
-  R.render(zoo.scene,cam);
+  POST.render(R,zoo.scene,cam,{sunDir:zoo.sky.sunDir,time});
 }
 async function enterZoo(progress){
   if(!zoo.built){await Promise.all([NATURE.loadSky('partly'),NATURE.loadGround(Object.keys(HAB))]);buildZoo()}
