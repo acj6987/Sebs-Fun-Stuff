@@ -48,12 +48,27 @@ const MK={
   hadro:(m,a,b)=>({L:3.4*m,W:1.15*m,Hb:1.5*m,leg:1.5*m,legW:.24*m,neck:1.1*m,neckW:.32*m,neckAng:.65,headL:.8*m,headW:.3*m,headH:.34*m,hp:.55,real:1,heavy:1,skin:1,col:a,col2:b,belly:hx(a,.3),tex:'stripes',freq:3,thin:.6,ears:'none',tail:'dino',tl:3*m,scaly:1,graze:1}),
   ptero:(m,a,b)=>({plan:'ptero',s:2*m,body:a,wing:b,head:a,beak:'#c8b48a',crestCol:'#8a2a1a',legCol:'#3a2e26',fly:1}),
   marine:(m,a,b)=>({swim:1,plan:'fish',s:3*m,tall:.2,wide:.14,col:a,belly:b||'#e0e4e8',flukes:1,dorsalS:.1,fin2:1,fin:a,beak:1}),
+  // small creatures and sea creatures
+  bat:(m,a,b)=>({plan:'ptero',bat:1,s:.7*m,body:a,wing:b||hx(a,-.25),head:a,beak:hx(a,.2),legCol:hx(a,-.3),fly:1,sz:1.5}),
+  insect:(m,a,b)=>({plan:'bug',shape:'insect',s:.3*m,col:a,col2:b,sz:1.6}),
+  beetle:(m,a,b)=>({plan:'bug',shape:'beetle',s:.3*m,col:a,col2:b,sz:1.6}),
+  butterfly:(m,a,b)=>({plan:'bug',shape:'butterfly',s:.3*m,col:'#2a2420',wingCol:a,wingCol2:b||hx(a,.5),fly:1,sz:1.6}),
+  spider:(m,a,b)=>({plan:'bug',shape:'spider',s:.32*m,col:a,col2:b,sz:1.6}),
+  scorpion:(m,a,b)=>({plan:'bug',shape:'scorpion',s:.4*m,col:a,col2:b,sz:1.5}),
+  crab:(m,a,b)=>({plan:'bug',shape:'crab',s:.4*m,col:a,col2:b,sz:1.5,amph:1}),
+  lobster:(m,a,b)=>({plan:'bug',shape:'lobster',s:.5*m,col:a,col2:b,sz:1.5,amph:1,nearWater:1}),
+  octopus:(m,a,b)=>({swim:1,plan:'octo',s:1.1*m,col:a,tex:'dots',col2:b||hx(a,.4),noBelly:1}),
+  squid:(m,a,b)=>({swim:1,plan:'squid',s:1.3*m,col:a,tex:'dots',col2:b||hx(a,.4),noBelly:1}),
+  jelly:(m,a,b)=>({swim:1,herd:[2,4],plan:'jelly',s:.8*m,col:a,col2:b||hx(a,.3),glow:a,noBelly:1}),
+  starfish:(m,a,b)=>({herd:[2,3],plan:'star',s:.45*m,sz:1.6,col:a,tex:'dots',col2:b||hx(a,.4),noBelly:1}),
+  seahorse:(m,a,b)=>({swim:1,herd:[2,3],plan:'seahorse',s:.55*m,sz:2,col:a,tex:'dots',col2:b||hx(a,.4),noBelly:1,fin:b||hx(a,.4)}),
+  eel:(m,a,b)=>({swim:1,plan:'fish',s:1.3*m,tall:.085,wide:.07,col:a,col2:b,belly:hx(a,.35),fin:hx(a,-.15),dorsalS:.03,sz:1.4}),
 };
-const EMO={cat:'🐈',dog:'🐕',deer:'🦌',bovid:'🐃',bear:'🐻',rodent:'🐀',weasel:'🦦',pig:'🐗',horse:'🐎',ape:'🐒',apeN:'🦍',bird:'🐦',wader:'🦩',hawk:'🦅',owl:'🦉',parrot:'🦜',fowl:'🐓',duck:'🦆',ratite:'🪶',penguin:'🐧',lizard:'🦎',croc:'🐊',turtle:'🐢',snake:'🐍',frog:'🐸',fish:'🐟',shark:'🦈',whale:'🐋',dolphin:'🐬',ray:'🐟',seal:'🦭',hopper:'🦘',spiny:'🦔',rex:'🦖',raptor:'🦖',orni:'🦖',sauropod:'🦕',cerat:'🦕',stego:'🦕',ankylo:'🦕',hadro:'🦕',ptero:'🦅',marine:'🌊'};
+const EMO={cat:'🐈',dog:'🐕',deer:'🦌',bovid:'🐃',bear:'🐻',rodent:'🐀',weasel:'🦦',pig:'🐗',horse:'🐎',ape:'🐒',apeN:'🦍',bird:'🐦',wader:'🦩',hawk:'🦅',owl:'🦉',parrot:'🦜',fowl:'🐓',duck:'🦆',ratite:'🪶',penguin:'🐧',lizard:'🦎',croc:'🐊',turtle:'🐢',snake:'🐍',frog:'🐸',fish:'🐟',shark:'🦈',whale:'🐋',dolphin:'🐬',ray:'🐟',seal:'🦭',hopper:'🦘',spiny:'🦔',rex:'🦖',raptor:'🦖',orni:'🦖',sauropod:'🦕',cerat:'🦕',stego:'🦕',ankylo:'🦕',hadro:'🦕',ptero:'🦅',marine:'🌊',bat:'🦇',insect:'🐜',beetle:'🪲',butterfly:'🦋',spider:'🕷️',scorpion:'🦂',crab:'🦀',lobster:'🦞',octopus:'🐙',squid:'🦑',jelly:'🪼',starfish:'⭐',seahorse:'🐠',eel:'🐟'};
 const PRED=['cat','dog','bear','croc','shark','hawk','rex','raptor','weasel'],PREY=['deer','rodent','pig','fowl','fish','orni','hadro','bird','duck','hopper'];
 // extras: rosette/stripes/spots/dots = coat pattern; antlers; h:<kind> horns; noh = no horns; tusk; trunk; mane; hump; shag=<colour>; water; nofly; big = a little bigger on screen
 function make(line){
-  const f=line.split(',').map(x=>x.trim());const[name,emo,tpl,r,m,a,b,c]=f;const d=MK[tpl](+m,a,b,c);
+  const f=Array.isArray(line)?line:line.split(',').map(x=>x.trim());const[name,emo,tpl,r,m,a,b]=f,c=f[7]&&f[7][0]==='#'?f[7]:undefined;const d=MK[tpl](+m,a,b,c);
   for(const t of f.slice(7)){if(!t||t[0]==='#')continue;
     if(['rosette','stripes','spots','dots'].includes(t)){d.tex=t;d.col2=b;if(t==='stripes'){d.freq=d.freq||12;d.thin=.4}}
     else if(t==='antlers')d.antlers=1;else if(t==='h:none')delete d.horns;else if(t.startsWith('h:'))d.horns=t.slice(2);else if(t==='noh')delete d.horns;
@@ -1056,6 +1071,34 @@ for(const[id,txt]of Object.entries(DATA)){const c=CONT.find(c=>c.id===id);if(!c)
  if(oc&&!oc.animals.some(a=>a[0]==='Grumpy Romper Hippopotamus'))oc.animals.push(['Grumpy Romper Hippopotamus','🦛',3,1.6,{L:2.8,W:1.4,Hb:1.2,leg:.75,legW:.22,neck:1.9,neckW:.26,neckAng:.32,headL:.85,headW:.6,headH:.45,muzzle:1.7,topEyes:1,snout:'#8a6e66',
    real:1,heavy:1,resK:1.4,col:'#776860',tex:'giraffe',giraF:2.2,col2:'#5a3a26',lineCol:'#8e7c72',skin:'wet',ossicones:1,ears:'round',tail:'tuft',tl:.6,hoof:'#3e3436',
    amph:1,dive:1,browse:1,herd:[1,2],always:1}]);}
+// small creatures get the right shape from their name: bees get wings, stag beetles get jaws, tarantulas are hairy…
+function bugLook(an){const n=an[0],d=an[4],t=d.tpl,E=(re,e)=>{if(re.test(n)&&an[1]===EMO[t])an[1]=e};
+  if(t==='insect'){
+    if(/dragonfly|damselfly|darner|glider|meganeura/i.test(n)){d.v='dragonfly';d.wings=1;d.fly=1}
+    else if(/mantis/i.test(n))d.v='mantis';
+    else if(/stick|leaf insect/i.test(n))d.v='stick';
+    else if(/locust|grasshopper|cricket|katydid|weta/i.test(n))d.v='hopper';
+    else if(/\bbee\b|bumble|hornet|wasp|tarantula hawk/i.test(n)){d.v='bee';d.wings=1;d.fly=1}
+    else if(/centipede|millipede|arthropleura|worm/i.test(n))d.v='pede';
+    else if(/\bant\b|termite/i.test(n))d.v='ant';
+    else if(/fly\b|midge|cicada|bug\b|mosquito/i.test(n)){d.v='fly';d.wings=1;d.fly=1}
+    E(/\bbee\b|bumble|hornet|wasp/i,'🐝');E(/locust|grasshopper|cricket|katydid|weta|mantis/i,'🦗');E(/cockroach/i,'🪳');E(/centipede|millipede|worm|arthropleura/i,'🐛');E(/fly\b|midge|cicada|mosquito/i,'🪰')}
+  if(t==='beetle'){if(/rhinoceros|hercules|atlas|elephant|horn/i.test(n))d.horn=1;else if(/stag|titan/i.test(n))d.jaws=1;E(/lady/i,'🐞');E(/cockroach/i,'🪳')}
+  if(t==='butterfly'&&/moth/i.test(n))d.moth=1;
+  if(t==='spider'&&/tarantula|birdeater|baboon|huntsman|whistling|wolf/i.test(n))d.hairy=1;
+  if(t==='lobster')E(/shrimp|prawn|krill/i,'🦐');
+  return an}
+// ---- the big animal encyclopedia (js/enc.js and js/enc/*.js): facts for every animal, and thousands more animals ----
+// New animals go on the end of each list, after everything above, so saved games keep working.
+if(typeof ENC_DATA!=='undefined')for(const c of CONT){const txt=ENC_DATA[c.id];if(!txt)continue;const by=new Map(c.animals.map(a=>[a[0],a]));
+  for(const raw of txt.split('\n')){const line=raw.trim();if(!line)continue;
+    if(line[0]==='!'){ // a double of another animal, or one that does not really live here: it stops appearing in the wild
+      const f=line.slice(1).split('|').map(x=>x.trim()),a=by.get(f[0]);if(a&&c.id!=='dino'&&!a[4].always){a[4].gone=1;a[4].goneWhy=f[1]}continue}
+    const f=raw.split('|').map(x=>x.trim());if(f.length<8)continue;let a=by.get(f[0]);
+    if(!a){if(!f[8])continue;const q=f[8].split(',').map(x=>x.trim());if(!MK[q[1]])continue;a=bugLook(make([f[0]].concat(q)));
+      if(c.sea&&q[1]==='lobster'){a[4].swim=1;a[4].bottom=1;delete a[4].nearWater;delete a[4].amph}
+      by.set(f[0],a);c.animals.push(a)}
+    a[4].info={sci:f[1],grp:f[2],diet:f[3],st:f[4],size:f[5],where:f[6],fact:f[7]}}}
 // hunters hunt the smaller animals that live in the same place
 for(const c of CONT){const prey=c.animals.filter(a=>PREY.includes(a[4].tpl)).map(a=>a[0]);
   for(const a of c.animals){const d=a[4];if(d.x&&PRED.includes(d.tpl)&&!d.hunts&&prey.length)d.hunts=prey.filter(n=>n!==a[0]).sort(()=>Math.random()-.5).slice(0,8)}}

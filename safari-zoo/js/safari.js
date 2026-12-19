@@ -31,7 +31,7 @@ async function buildSafari(c,progress){
   const E=ENV[c.hab],r=rng(hash(c.id));
   const scene=new T.Scene();safariScene=scene;
   world={c,E,scene,ponds:[],cols:new Map(),animals:[],net:null,respawn:[],waters:[],sea:!!c.sea,maxAn:c.sea?75:c.id==='africa'?65:50};
-  const skyKey=NATURE.skyFor(c.hab);if(progress)progress('Painting the sky…');await Promise.all([NATURE.loadSky(skyKey),NATURE.loadGround([c.hab])]);
+  const skyKey=NATURE.skyFor(c.hab);if(progress)progress('Painting the sky…');await Promise.all([NATURE.loadSky(skyKey),NATURE.loadGround([c.hab]),NATURE.loadPlants()]);
   world.sky=NATURE.setupSky(R,scene,E,{sky:skyKey});
   if(c.sea){world.islands=[{x:0,z:0,r:72,hill:4}];
     for(let t=0;t<400&&world.islands.length<8;t++){const I={x:(r()-.5)*(WS-150),z:(r()-.5)*(WS-150),r:32+r()*45,hill:r()*9};
@@ -61,7 +61,7 @@ async function buildSafari(c,progress){
   const types=NATURE.treeTypes(c.hab);
   const place=rr=>{const x=(rr()-.5)*(WS+380),z=(rr()-.5)*(WS+380);if(Math.hypot(x,z)<28||inPond(x,z))return null;
     if(c.sea)return H(x,z)>1.3?V(x,H(x,z),z):null;
-    if(Math.max(Math.abs(x),Math.abs(z))>HALF+40&&rr()<.55)return null;return V(x,H(x,z),z)};
+    if(Math.max(Math.abs(x),Math.abs(z))>HALF+40&&rr()<.55)return null;const h=H(x,z);if(h>40&&rr()<sm(40,95,h))return null;return V(x,h,z)}; // trees thin out up the mountains
   const count={rainforest:2600,jungle:2000,woodland:2000,savanna:1500,outback:1300,polar:800,ocean:3000}[c.hab];
   {const tc=NATURE.scatter(scene,types,Math.round(count*QUALITY.trees),place,r);tc.forEach(addCol);world.berryTrees=tc.filter(t=>t.berry);if(world.berryTrees.length)addBerries(scene)}
   world.grass=NATURE.makeGrass(E,world.ponds,{half:HALF});if(world.grass)scene.add(world.grass);
@@ -69,7 +69,7 @@ async function buildSafari(c,progress){
   sub.on=false;sub.g=null;plane.on=false;plane.g=null;plane.star=0;
   // build each animal shape once, showing progress
   // every curated animal comes each visit, plus a random mix of the extra ones (animals you haven't found yet come first)
-  {const got=new Set(caughtList(c)),all=c.animals.map((a,i)=>c.id+':'+i).filter(k=>!got.has(k)||SP[k].def.always),ex=all.filter(k=>SP[k].def.x).sort(()=>Math.random()-.5).sort((a,b)=>(S.dex[a]?1:0)-(S.dex[b]?1:0));
+  {const got=new Set(caughtList(c)),all=c.animals.map((a,i)=>c.id+':'+i).filter(k=>!SP[k].def.gone&&(!got.has(k)||SP[k].def.always)),ex=all.filter(k=>SP[k].def.x).sort(()=>Math.random()-.5).sort((a,b)=>(S.dex[a]?1:0)-(S.dex[b]?1:0));
    world.pool=all.filter(k=>!SP[k].def.x).concat(ex.slice(0,c.sea?16:22).sort(()=>Math.random()-.5))}
   const list=world.pool.map(k=>SP[k]).concat(S.cages.map(x=>SP[x.k]),PET_KEYS.map(k=>SP[k]),c.kingdom?[...new Set((S.park||[]).map(an=>an.k))].map(k=>SP[k]):[]);
   for(let i=0;i<list.length;i++){if(!ANIMALS.isBuilt(list[i])){progress('Waking up the animals… '+(i+1)+'/'+list.length);await nextFrame();ANIMALS.species(list[i])}}
@@ -297,7 +297,7 @@ function spawnAnimal(initial,force){
   }
 }
 // fish stay in the deep water, land animals stay on the islands; turtles and the Sparkle Zebraffe go anywhere
-function livesAt(sp,x,z){if(!world.sea){if(sp.def.swim)return inPond(x,z);if(sp.def.nearWater&&!world.ponds.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+25))return false;return sp.def.amph||!inPond(x,z)}const h=H(x,z),d=sp.def;return d.swim?h<-2.2:d.amph?true:h>.8}
+function livesAt(sp,x,z){if(!world.sea){if(sp.def.swim)return inPond(x,z);if(sp.def.nearWater&&!world.ponds.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+25))return false;return sp.def.amph||!inPond(x,z)}const h=H(x,z),d=sp.def;return d.swim?(d.bottom?h<-1.2&&h>-9:h<-2.2):d.amph?true:h>.8}
 function removeAnimal(a){world.scene.remove(a.m.g);if(a.blood){world.scene.remove(a.blood);a.blood=null}world.animals.splice(world.animals.indexOf(a),1);
   if(a.grp){a.grp.members=a.grp.members.filter(m=>m!==a)}world.respawn.push(10)}
 // hunters chase their prey; if they catch it, it falls over and is gone
@@ -416,7 +416,7 @@ function updateAnimals(dt,time){
     a.sy0=a.sy0||a.m.inner.scale.y;a.m.inner.scale.y=lerp(a.m.inner.scale.y,a.sy0*(a.state==='stalk'?.8:1),Math.min(1,dt*4));
     let pitch=0;
     if(world.sea){const h=H(a.x,a.z),d=a.sp.def;
-      if(d.swim){let y=-(d.dorsalS&&a.m.h>1?a.m.h*.7:a.m.h*.85);
+      if(d.swim){let y=d.bottom?h:-(d.dorsalS&&a.m.h>1?a.m.h*.7:a.m.h*.85); // lobsters and shrimps walk on the sea bed
         // dolphins leap out of the water
         if(d.jump&&a.state!=='netted'){a.jt=(a.jt||0)-dt;if(a.jt<-8&&spd>.4&&Math.random()<dt*.15)a.jt=1.3;if(a.jt>0){const q=(1.3-a.jt)/1.3;y+=Math.sin(q*Math.PI)*3.4;pitch=-Math.cos(q*Math.PI)*.7}}
         a.alt=Math.max(h,y)-h}
@@ -868,7 +868,7 @@ function updateDNA(time){
 
 /* ---------- ✅ catch them all: once you catch a kind of animal, it is gone from that place until you have caught every kind there ---------- */
 function caughtList(c){return c&&S.caught&&S.caught[c.id]||[]}
-function countable(c){return c.animals.map((a,i)=>c.id+':'+i).filter(k=>{const d=SP[k].def;return!d.bornOnly&&!d.mate&&!d.lagoon&&!d.always})}
+function countable(c){return c.animals.map((a,i)=>c.id+':'+i).filter(k=>{const d=SP[k].def;return!d.bornOnly&&!d.mate&&!d.lagoon&&!d.always&&!d.gone})}
 function caughtNow(ks){
   const c=world&&world.c;if(!c||c.kingdom||world.zoo||!CONT.includes(c))return;
   S.caught=S.caught||{};const got=S.caught[c.id]=S.caught[c.id]||[];

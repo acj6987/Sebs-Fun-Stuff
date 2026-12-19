@@ -2,3 +2,7 @@ Photo skies (sky/*.jpg): Poly Haven, CC0 - kloofendal_48d_partly_cloudy_puresky,
   kloofendal_43d_clear_puresky, sunflowers_puresky (https://polyhaven.com)
 Photo ground (ground/*.jpg): ambientCG, CC0 - Ground109, Ground076, Ground037, Grass004,
   Ground097, Snow014, Ground093A, Ground024 (https://ambientcg.com)
+Photo leaves and bark (plants/*): made from Poly Haven CC0 plant scans - island_tree_01,
+  jacaranda_tree, fir_tree_01, fern_02, shrub_03, pine_tree_01 (https://polyhaven.com)
+Animal facts (js/enc/*.js): written for this game. Conservation status follows the IUCN Red List
+  categories (LC, NT, VU, EN, CR, EW, EX); always check the Red List for the latest status.

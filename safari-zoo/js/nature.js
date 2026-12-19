@@ -182,12 +182,21 @@ function makeGrass(E,ponds,opts={}){
         #include <encodings_fragment>
       }`});
   const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;
-  mesh.userData.update=(cam,time,fog,sunDir)=>{mat.uniforms.uCam.value.copy(cam);mat.uniforms.uTime.value=time;if(fog){mat.uniforms.uFogNear.value=fog.near;mat.uniforms.uFogFar.value=fog.far}if(sunDir){mat.uniforms.uSun.value.copy(sunDir);mat.uniforms.uSunV.value.copy(sunDir)}};
+  mesh.userData.update=(cam,time,fog,sunDir)=>{WIND.value=time;mat.uniforms.uCam.value.copy(cam);mat.uniforms.uTime.value=time;if(fog){mat.uniforms.uFogNear.value=fog.near;mat.uniforms.uFogFar.value=fog.far}if(sunDir){mat.uniforms.uSun.value.copy(sunDir);mat.uniforms.uSunV.value.copy(sunDir)}};
   return mesh;
 }
 
-/* ---------- trees and plants built from branches and leaf cards ---------- */
+/* ---------- trees and plants built from branches and leafy sprays ---------- */
+// real photo leaves and bark (Poly Haven, CC0). Each leaf picture is a leafy twig with its stem at the bottom middle.
+const PLANT_LEAVES=['broad','bush','dry','bamboo','euca','acacia','pine','blossom','palm','fern'],plantTex={};let plantsAsked=null;
+const WIND={value:0};
+function loadPlants(){
+  if(plantsAsked)return plantsAsked;
+  const ld=(f,k,srgb,rep)=>new Promise(res=>new T.TextureLoader().load('plants/'+f,t=>{if(srgb)t.encoding=T.sRGBEncoding;t.anisotropy=4;t.wrapS=t.wrapT=rep?T.RepeatWrapping:T.ClampToEdgeWrapping;plantTex[k]=t;res()},undefined,()=>res()));
+  return plantsAsked=Promise.all([...PLANT_LEAVES.map(k=>ld(k+'.webp',k,1,0)),...['bark','bark_dark','bark_pale'].map(k=>ld(k+'.jpg',k,1,1)),...['bark_n','bark_dark_n'].map(k=>ld(k+'.jpg',k,0,1))]);
+}
 function leafTexture(kind){
+  if(plantTex[kind])return plantTex[kind];
   if(texCache['leaf'+kind])return texCache['leaf'+kind];
   const tall=kind==='palm'||kind==='fern';const[c,g]=canvas(tall?128:256,tall?512:256),r=rng(hash(kind)),W=c.width,Hh=c.height;
   const pal={broad:['#3f6a28','#4f7d30','#2f5a20','#5f8a38'],acacia:['#6a7f34','#7c903c','#5a6e2c'],pine:['#22451f','#2c5426','#1a3a1a'],bamboo:['#5f8f30','#78a840','#4a7a28'],
@@ -203,6 +212,9 @@ function leafTexture(kind){
   const t=toTex(c,true);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.minFilter=T.LinearMipmapNearestFilter;return texCache['leaf'+kind]=t;
 }
 function barkTexture(light){
+  if(light==='dark'&&plantTex.bark_dark&&plantTex.bark_dark_n)return{map:plantTex.bark_dark,normal:plantTex.bark_dark_n};
+  if(plantTex.bark&&plantTex.bark_n&&(light!==true||plantTex.bark_pale))return{map:light===true?plantTex.bark_pale:plantTex.bark,normal:plantTex.bark_n};
+  light=light===true;
   const key='bark'+(light?1:0);if(texCache[key])return texCache[key];const[c,g]=canvas(128,256),r=rng(light?5:6);
   g.fillStyle=light?'#d8d2c6':'#6a5240';g.fillRect(0,0,128,256);
   for(let i=0;i<60;i++){g.strokeStyle=light?'rgba(90,80,70,.4)':'rgba(30,20,12,.5)';g.lineWidth=1+r()*3;let x=r()*128;g.beginPath();g.moveTo(x,0);for(let y=0;y<=256;y+=16){x+=(r()-.5)*6;g.lineTo(x,y)}g.stroke()}
@@ -211,9 +223,28 @@ function barkTexture(light){
 }
 const matCache={};
 function leafMat(kind){if(matCache[kind])return matCache[kind];
-  const map=leafTexture(kind);const m=new T.MeshStandardMaterial({map,alphaTest:.3,side:T.DoubleSide,roughness:.8,metalness:0});
-  m.userData.depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.3,side:T.DoubleSide});return matCache[kind]=m}
-function barkMat(light){const k='bark'+(light?1:0);if(matCache[k])return matCache[k];const t=barkTexture(light);return matCache[k]=new T.MeshStandardMaterial({map:t.map,normalMap:t.normal,roughness:.95})}
+  const map=leafTexture(kind),photo=!!plantTex[kind];
+  const m=new T.MeshStandardMaterial({map,alphaTest:photo?.4:.3,side:T.DoubleSide,roughness:1,metalness:0,envMapIntensity:.45});
+  // leaves flutter in the wind, stay full when far away, and glow a little when the sun is behind them
+  m.onBeforeCompile=sh=>{sh.uniforms.uWind=WIND;
+    sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float wph=instanceMatrix[3].x*.37+instanceMatrix[3].z*.23;
+      #else
+        float wph=0.;
+      #endif
+      float wk=uv.y*uv.y;transformed.x+=(sin(uWind*1.9+wph+position.y*.9)*.05+sin(uWind*4.3+position.z*2.1+wph)*.018)*wk;
+      transformed.z+=sin(uWind*1.6+wph*1.3+position.x*.8)*.045*wk;transformed.y+=sin(uWind*2.6+wph+position.x*1.7)*.02*wk;`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      {vec2 lq=vUv*512.;float lod=max(0.,.5*log2(max(dot(dFdx(lq),dFdx(lq)),dot(dFdy(lq),dFdy(lq)))));diffuseColor.a*=1.+lod*.32;}`)
+      .replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.replace('normal = normal * faceDirection;',''))
+      .replace('#include <output_fragment>',`#if NUM_DIR_LIGHTS > 0
+        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*pow(max(dot(-normalize(vViewPosition),directionalLights[0].direction),0.),3.)*.22;
+        outgoingLight+=diffuseColor.rgb*directionalLights[0].color*.075; // light that filters through the crown
+      #endif
+      #include <output_fragment>`)};
+  m.userData.depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:photo?.4:.3,side:T.DoubleSide});return matCache[kind]=m}
+function barkMat(light){const k='bark'+(light==='dark'?2:light?1:0);if(matCache[k])return matCache[k];const t=barkTexture(light);return matCache[k]=new T.MeshStandardMaterial({map:t.map,normalMap:t.normal,roughness:.95})}
 function solidMat(col,o={}){const k=col+JSON.stringify(o);return matCache[k]||(matCache[k]=new T.MeshStandardMaterial(Object.assign({color:col,roughness:.9},o)))}
 
 function merge(list){
@@ -241,6 +272,58 @@ function cards(list,center,count,spread,size,r,o={}){
     list.push(g);
   }
 }
+// a smooth bendy branch through a list of points, getting thinner along the way
+function tube(list,pts,rad,seg=8,urep=1){
+  const n=pts.length,pos=[],nor=[],uv=[],idx=[];let t=pts[1].clone().sub(pts[0]).normalize();
+  const u=(Math.abs(t.y)<.9?V(0,1,0):V(1,0,0)).cross(t).normalize(),v=t.clone().cross(u).normalize(),q=new T.Quaternion();let len=0;
+  for(let i=0;i<n;i++){
+    const tn=(i<n-1?pts[i+1].clone().sub(pts[i]):pts[i].clone().sub(pts[i-1])).normalize();
+    if(i>0){len+=pts[i].distanceTo(pts[i-1]);const ax=t.clone().cross(tn),sn=ax.length();if(sn>1e-5){q.setFromAxisAngle(ax.multiplyScalar(1/sn),Math.asin(Math.min(1,sn)));u.applyQuaternion(q);v.applyQuaternion(q)}t=tn}
+    for(let j=0;j<=seg;j++){const a=j/seg*6.2832,c=Math.cos(a),sn=Math.sin(a),dx=u.x*c+v.x*sn,dy=u.y*c+v.y*sn,dz=u.z*c+v.z*sn;
+      pos.push(pts[i].x+dx*rad[i],pts[i].y+dy*rad[i],pts[i].z+dz*rad[i]);nor.push(dx,dy,dz);uv.push(j/seg*urep,len*.5)}}
+  for(let i=0;i<n-1;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;idx.push(a,a+1,b,b,a+1,b+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);list.push(g);
+}
+// one leafy spray: its stem sits at 'base' and it reaches out along 'dir'. cc is the middle of the crown, used to light the leaves softly.
+function spray(list,base,dir,w,h,roll,cc,o={}){
+  const segs=o.segs||1,bend=o.bend||0,d=dir.clone().normalize(),sd=(Math.abs(d.y)>.97?V(1,0,0):V(0,1,0).cross(d)).normalize();if(roll)sd.applyAxisAngle(d,roll);
+  const pos=[],nor=[],uv=[],idx=[];let p=base.clone();
+  for(let i=0;i<=segs;i++){
+    for(const k of[-.5,.5]){const x=p.x+sd.x*w*k,y=p.y+sd.y*w*k,z=p.z+sd.z*w*k;pos.push(x,y,z);uv.push(k+.5,i/segs);
+      const nv=V(x-cc.x,(y-cc.y)*1.3,z-cc.z).normalize();nor.push(nv.x,nv.y+.25,nv.z)}
+    if(i<segs){p=p.clone().addScaledVector(d,h/segs);if(bend)d.applyAxisAngle(sd,bend/segs).normalize()}}
+  for(let i=0;i<segs;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);list.push(g);
+}
+// grow a trunk that splits into branches again and again; returns the twig ends so leaves can be put on them
+function grow(r,o){
+  const b=[],tips=[],LQ=QUALITY.leaf||1;
+  const rec=(p0,dir,len,rad,depth)=>{
+    const last=depth>=o.levels,n=depth===0?(o.trunkSeg||5):last?2:3,pts=[p0],rr=[rad],d=dir.clone();let p=p0;
+    const endR=last?Math.max(.012,rad*.3):rad*(o.taper||.62),k=depth===0?(o.bend0===undefined?o.bend*.35:o.bend0):o.bend;
+    for(let i=1;i<=n;i++){d.x+=(r()-.5)*k;d.z+=(r()-.5)*k;d.y+=(r()-.5)*k*.5+(depth?(o.up||0)*.12:0);d.normalize();p=p.clone().addScaledVector(d,len/n);pts.push(p);rr.push(rad+(endR-rad)*i/n)}
+    if(depth===0&&o.flare!==0){rr[0]*=o.flare||1.5;rr[1]*=1.06}
+    tube(b,pts,rr,depth===0?(o.seg||(LQ<1?7:9)):depth===1?5:last?3:4,depth===0?Math.max(1,Math.round(rad*5)):1);
+    if(last){tips.push({pts,d});return}
+    const kn=Math.max(2,Math.round(o.kids[depth]*(depth?1:Math.min(1,.5+LQ*.5)))),f=depth===0?(o.fork===undefined?.55:o.fork):.4,az0=r()*6.28;
+    for(let i=0;i<kn;i++){
+      const t=f+(1-f)*(i/(kn-1)),fi=Math.min(n-.001,t*n),i0=Math.floor(fi),u=fi-i0,q=pts[i0].clone().lerp(pts[i0+1],u),pr=rr[i0]+(rr[i0+1]-rr[i0])*u;
+      const d0=pts[i0+1].clone().sub(pts[i0]).normalize(),side=(Math.abs(d0.y)>.97?V(1,0,0):V(0,1,0).cross(d0)).normalize().applyAxisAngle(d0,az0+i*2.4+(r()-.5)*.6);
+      const top=o.leader&&depth===0&&i===kn-1,tilt=(o.spread[0]+r()*(o.spread[1]-o.spread[0]))*(top?.2:1);
+      rec(q,d0.clone().applyAxisAngle(side,tilt).normalize(),len*(o.lenK||.62)*(.85+r()*.3),Math.min(pr*.85,rad*(o.radK||.55)),depth+1)}
+  };
+  rec(V(0,-.2,0),V((r()-.5)*(o.lean||.12),1,(r()-.5)*(o.lean||.12)).normalize(),o.trunk,o.r,0);
+  return{b,tips};
+}
+// put leafy sprays along the end twigs
+function leafTips(l,tips,r,o){
+  const nn=Math.max(1,Math.round(o.n*(QUALITY.leaf||1))),segs=(QUALITY.leaf||1)<1?1:2;
+  for(const t of tips){const m=t.pts.length;
+    for(let i=0;i<nn;i++){const f=nn===1?1:.3+.7*i/(nn-1),fi=Math.min(m-1.001,f*(m-1)),i0=Math.floor(fi),p=t.pts[i0].clone().lerp(t.pts[i0+1],fi-i0),out=p.clone().sub(o.cc).normalize();
+      const d=t.d.clone().multiplyScalar(1-(o.out||.5)).addScaledVector(out,o.out||.5).add(V((r()-.5)*.9,(r()-.5)*.7-(o.droop||0),(r()-.5)*.9)).normalize(),sz=o.size*(.8+r()*.4);
+      const roll=r()*6.28;spray(l,p,d,sz*(o.w||1),sz*(o.h||1),roll,o.cc,{segs,bend:o.cbend===undefined?.4:o.cbend});
+      if((QUALITY.leaf||1)>=1)spray(l,p,d,sz*(o.w||1),sz*(o.h||1),roll+1.57,o.cc,{segs:1})}}
+}
 function rockGeo(seed,flat){
   const g=new T.IcosahedronGeometry(1,3),p=g.attributes.position,s=seed*7.3;
   for(let i=0;i<p.count;i++){const v=V(p.getX(i),p.getY(i),p.getZ(i));const n=MESHER.fbm(v.x*1.4+s,v.y*1.4,v.z*1.4)*.7+MESHER.noise3(v.x*4+s,v.y*4,v.z*4)*.15;
@@ -254,43 +337,67 @@ function treeTypes(hab){
   if(hab==='carnivore')hab='dino';
   const r=rng(hash(hab)+1),out=[];
   const T2=(w,parts,o={})=>out.push(Object.assign({w,parts},o));
-  const bark=barkMat(false),pale=barkMat(true);
-  const acacia=()=>{const b=[],l=[];const top=V(0,4.2,0);limb(b,V(0,0,0),V(.3,2.2,0),.35,.26);limb(b,V(.3,2.2,0),top,.26,.18);
-    for(let i=0;i<4;i++){const a=i*1.6+r(),e=V(Math.cos(a)*2.6,4.6+r()*.5,Math.sin(a)*2.6);limb(b,V(.3,2.4,0),e,.16,.07,5);cards(l,e.clone().setY(e.y+.35),9,V(1.5,.2,1.5),2.2,r,{flat:1,lightCenter:V(0,3,0)})}
-    cards(l,V(0,5.1,0),14,V(2.6,.25,2.6),2.4,r,{flat:1,lightCenter:V(0,3.5,0)});return[[merge(b),bark],[merge(l),leafMat('acacia')]]};
-  const broad=(h,crown,kind='broad',barkM=bark)=>{const b=[],l=[];limb(b,V(0,0,0),V(0,h*.55,0),h*.05,h*.035);
-    for(let i=0;i<6;i++){const a=i*1.05+r()*.4,e=V(Math.cos(a)*crown*.6,h*(.7+r()*.25),Math.sin(a)*crown*.6);limb(b,V(0,h*.45,0),e,h*.03,h*.012,5);
-      cards(l,e,10,V(crown*.35,crown*.3,crown*.35),crown*.55,r,{lightCenter:V(0,h*.75,0)})}
-    cards(l,V(0,h*.92,0),10,V(crown*.4,crown*.25,crown*.4),crown*.6,r,{lightCenter:V(0,h*.75,0)});return[[merge(b),barkM],[merge(l),leafMat(kind)]]};
-  const giant=()=>{const b=[],l=[];limb(b,V(0,0,0),V(0,16,0),1,.55,9);
-    for(let i=0;i<5;i++){const a=i*1.26;limb(b,V(0,0,0),V(Math.cos(a)*1.6,0,Math.sin(a)*1.6),.5,.1,4);limb(b,V(Math.cos(a)*1.5,.2,Math.sin(a)*1.5),V(Math.cos(a)*.4,3,Math.sin(a)*.4),.25,.1,4)}
-    for(let i=0;i<7;i++){const a=i*.9+r(),e=V(Math.cos(a)*5,15+r()*4,Math.sin(a)*5);limb(b,V(0,13,0),e,.35,.15,5);cards(l,e,14,V(3,1.6,3),3.4,r,{lightCenter:V(0,16,0)})}
-    return[[merge(b),bark],[merge(l),leafMat('broad')]]};
-  const palm=()=>{const b=[],l=[];let p=V(0,0,0),dir=V(.08,1,0).normalize();for(let i=0;i<6;i++){const n=p.clone().addScaledVector(dir,1.4);limb(b,p,n,.24-i*.015,.22-i*.015);p=n;dir.x+=.03;dir.normalize()}
-    for(let i=0;i<9;i++){const yaw=i*.7+r()*.2;cards(l,p,1,V(0,0,0),1,r,{w:1.2,h:4.2,droop:.9+r()*.5,yaw:()=>yaw})}
-    return[[merge(b),barkMat(true)],[merge(l),leafMat('palm')]]};
-  const pine=()=>{const b=[],l=[];limb(b,V(0,0,0),V(0,11,0),.32,.08);
-    for(let k=0;k<8;k++){const y=2.5+k*1.1,rad=3.2*(1-k/9);for(let i=0;i<7;i++){const yaw=i*.9+k;cards(l,V(0,y,0),1,V(0,0,0),1,r,{w:1.6,h:rad,droop:1.75,yaw:()=>yaw})}}
-    cards(l,V(0,11,0),3,V(.2,.4,.2),1.4,r);return[[merge(b),bark],[merge(l),leafMat('pine')]]};
-  const bamboo=()=>{const b=[],l=[];for(let i=0;i<9;i++){const a=r()*6.28,d=r()*1.1,h=7+r()*5,x=Math.cos(a)*d,z=Math.sin(a)*d,lean=V((r()-.5)*.6,0,(r()-.5)*.6);
-      for(let y=0;y<h;y+=1.3)limb(b,V(x+lean.x*y/h,y,z+lean.z*y/h),V(x+lean.x*(y+1.25)/h,y+1.25,z+lean.z*(y+1.25)/h),.07,.065,6);
-      cards(l,V(x+lean.x,h-1,z+lean.z),5,V(.8,1.4,.8),1.6,r)}
+  const bark=barkMat(false),pale=barkMat(true),dark=barkMat('dark'),LQ=QUALITY.leaf||1,N=n=>Math.max(2,Math.round(n*LQ));
+  const out2=(b,l,barkM,kind)=>l.length?[[merge(b),barkM],[merge(l),leafMat(kind)]]:[[merge(b),barkM]];
+  // the flat-topped thorn tree of the savanna
+  const acacia=()=>{const b=[],l=[],lean=V((r()-.5)*.5,0,(r()-.5)*.5),fork=V(lean.x,2.5+r()*.5,lean.z);
+    tube(b,[V(0,-.2,0),V(lean.x*.2,.9,lean.z*.2),V(lean.x*.7,1.8,lean.z*.7),fork],[.4,.3,.27,.24],LQ<1?7:9,2);
+    const ends=[],k=N(5),top=5+r()*.5,cc=V(lean.x,3.4,lean.z);
+    for(let i=0;i<k;i++){const a=i*6.283/k+r()*.5,R=2.5+r()*1.1,dx=Math.cos(a),dz=Math.sin(a),y=top-r()*.5;
+      const mid=V(fork.x+dx*R*.45,fork.y+(y-fork.y)*.72,fork.z+dz*R*.45),end=V(fork.x+dx*R,y,fork.z+dz*R);
+      tube(b,[fork.clone(),V(fork.x+dx*R*.2,fork.y+(y-fork.y)*.4,fork.z+dz*R*.2),mid,end],[.17,.13,.1,.05],5);ends.push([end,a]);
+      for(const sdir of[-1,1]){const a2=a+sdir*(.5+r()*.3),e2=V(mid.x+Math.cos(a2)*R*.55,y+.1+r()*.3,mid.z+Math.sin(a2)*R*.55);tube(b,[mid.clone(),mid.clone().lerp(e2,.5).setY(mid.y+(e2.y-mid.y)*.75),e2],[.07,.05,.025],3);ends.push([e2,a2])}}
+    for(const[e,a]of ends)for(let j=0;j<N(3);j++){const a2=a+(r()-.5)*2.6;spray(l,V(e.x-Math.cos(a2)*.5,e.y+.05+r()*.3,e.z-Math.sin(a2)*.5),V(Math.cos(a2),(r()-.5)*.3,Math.sin(a2)),2.1+r()*.6,2.1+r()*.6,(r()-.5)*.5,cc,{segs:LQ<1?1:2,bend:.25})}
+    for(let j=0;j<N(8);j++){const a2=r()*6.28,d=r()*1.2;spray(l,V(fork.x+Math.cos(a2)*d,top+.1+r()*.3,fork.z+Math.sin(a2)*d),V(Math.cos(a2),(r()-.5)*.25,Math.sin(a2)),2.4,2.4,(r()-.5)*.4,cc,{segs:LQ<1?1:2,bend:.2})}
+    return out2(b,l,bark,'acacia')};
+  const broad=(h,crown,kind='broad',barkM=bark,o={})=>{const cc=V(0,h*.72,0),t=grow(r,Object.assign({trunk:h*.5,r:h*.045,levels:2,kids:[5,3],spread:[.6,1.05],bend:.4,up:.7,lenK:.62*(crown/h)/.62,fork:.5,leader:1},o)),l=[];
+    leafTips(l,t.tips,r,{n:4,size:crown*.36,cc,out:.55,droop:o.droop||0});
+    // a few sprays in the middle so you can't see straight through the crown
+    for(let i=0;i<N(14);i++){const a=r()*6.28,d=r()*crown*.3,p=V(Math.cos(a)*d,h*(.6+r()*.34),Math.sin(a)*d);spray(l,p,V(Math.cos(a)*.7,(r()-.3)*1.2,Math.sin(a)*.7),crown*.4,crown*.4,r()*6.28,cc,{segs:1,bend:.3})}
+    return out2(t.b,l,barkM,kind)};
+  const giant=()=>{const cc=V(0,17,0),t=grow(r,{trunk:15,r:1,levels:2,kids:[6,3],spread:[.85,1.3],bend:.4,bend0:.06,up:.5,lenK:.4,fork:.78,flare:1.25,trunkSeg:6,seg:LQ<1?8:11,leader:1}),l=[];
+    for(let i=0;i<5;i++){const a=i*1.26+r()*.3;tube(t.b,[V(Math.cos(a)*2,-.3,Math.sin(a)*2),V(Math.cos(a)*1.25,.5,Math.sin(a)*1.25),V(Math.cos(a)*.7,3.4,Math.sin(a)*.7)],[.3,.3,.12],4)}
+    leafTips(l,t.tips,r,{n:4,size:3.4,cc,out:.55});
+    for(let i=0;i<N(10);i++){const a=r()*6.28,d=r()*2.5;spray(l,V(Math.cos(a)*d,15+r()*4,Math.sin(a)*d),V(Math.cos(a)*.6,.4+r()*.8,Math.sin(a)*.6),3.4,3.4,r()*6.28,cc,{segs:1,bend:.3})}
+    return out2(t.b,l,bark,'broad')};
+  const palm=()=>{const b=[],l=[],pts=[],rad=[];let p=V(0,-.2,0);const dir=V(.1,1,0).normalize();
+    for(let i=0;i<8;i++){pts.push(p.clone());rad.push(i===0?.34:.25-i*.012);p=p.clone().addScaledVector(dir,1.2);dir.x+=.035;dir.normalize()}
+    tube(b,pts,rad,LQ<1?6:8,2);const top=pts[pts.length-1],cc=top.clone().setY(top.y-1.2),k=N(14);
+    for(let i=0;i<k;i++){const yaw=i*2.4+r()*.3,el=i<k*.45?.9+r()*.4:.15+r()*.5;
+      spray(l,top,V(Math.cos(yaw)*Math.cos(el),Math.sin(el),Math.sin(yaw)*Math.cos(el)),1.3,4.2+r()*.8,0,cc,{segs:LQ<1?3:5,bend:el>.8?1.5+r()*.4:1.1+r()*.4})}
+    return out2(b,l,pale,'palm')};
+  const pine=()=>{const b=[],l=[],cc=V(0,5,0);tube(b,[V(0,-.2,0),V(.03,3,0),V(-.03,7,.03),V(0,11.2,0)],[.4,.3,.19,.04],LQ<1?6:8,2);
+    const tiers=N(9);for(let k=0;k<tiers;k++){const f=k/tiers,y=2+f*8.6,len=3.6*(1-f*.86)+.5,nb=k<tiers-2?N(6):4;
+      for(let i=0;i<nb;i++){const yaw=i*6.283/nb+k*.9+r()*.3;spray(l,V(Math.cos(yaw)*.1,y+r()*.3,Math.sin(yaw)*.1),V(Math.cos(yaw),-.12-r()*.2+f*.5,Math.sin(yaw)),len*.95,len,(r()-.5)*.7,V(0,y-2.5,0),{segs:LQ<1?1:3,bend:.45})}}
+    for(let i=0;i<3;i++)spray(l,V(0,10.2,0),V((r()-.5)*.3,1,(r()-.5)*.3),1.3,1.9,i*2.1,V(0,8,0),{segs:1});
+    return out2(b,l,dark,'pine')};
+  const bamboo=()=>{const b=[],l=[],cc=V(0,3,0);for(let i=0;i<N(9);i++){const a=r()*6.28,d=r()*1.1,h=7+r()*5,x=Math.cos(a)*d,z=Math.sin(a)*d,lean=V((r()-.5)*1.4,0,(r()-.5)*1.4),pts=[],rad=[];
+      const at=y=>V(x+lean.x*(y/h)*(y/h),y,z+lean.z*(y/h)*(y/h));
+      for(let y=-.2;y<h;y+=h/5){pts.push(at(y));rad.push(.075-.04*y/h)}pts.push(at(h));rad.push(.02);tube(b,pts,rad,5);
+      for(let y=h*.45;y<h;y+=1.1){const p=at(y);for(let j=0;j<2;j++){const yaw=r()*6.28;spray(l,p,V(Math.cos(yaw),.25+r()*.5,Math.sin(yaw)),1.5,1.5,r()*6.28,cc,{segs:1,bend:.3})}}
+      spray(l,at(h-.2),V(lean.x*.5,1,lean.z*.5),1.5,1.6,r()*6.28,cc,{segs:1})}
     return[[merge(b),solidMat('#8aa84a',{roughness:.5})],[merge(l),leafMat('bamboo')]]};
-  const bush=(kind='bush',s=1)=>{const l=[];cards(l,V(0,.7*s,0),10,V(.9*s,.45*s,.9*s),1.4*s,r,{lightCenter:V(0,0,0)});return[[merge(l),leafMat(kind)]]};
-  const fern=()=>{const l=[];for(let i=0;i<9;i++){const yaw=i*.7+r()*.3;cards(l,V(0,.05,0),1,V(0,0,0),1,r,{w:.7,h:1.6,droop:1.05+r()*.3,yaw:()=>yaw})}return[[merge(l),leafMat('fern')]]};
-  const dead=()=>{const b=[];limb(b,V(0,0,0),V(.2,3,0),.2,.12);limb(b,V(.2,2.5,0),V(1.4,3.6,.3),.1,.03,5);limb(b,V(.15,2,0),V(-1,3,-.4),.09,.03,5);return[[merge(b),barkMat(true)]]};
+  const bush=(kind='bush',s=1)=>{const l=[],cc=V(0,-.3*s,0);for(let i=0;i<N(13);i++){const a=i*2.4+r()*.5,el=.25+r()*1.1;
+      spray(l,V(Math.cos(a)*.15*s,.05,Math.sin(a)*.15*s),V(Math.cos(a)*Math.cos(el),Math.sin(el),Math.sin(a)*Math.cos(el)),1.25*s,(1.15+r()*.5)*s,r()*6.28,cc,{segs:LQ<1?1:2,bend:.5})}
+    return[[merge(l),leafMat(kind)]]};
+  const fern=()=>{const l=[],cc=V(0,-.4,0);for(let i=0;i<N(10);i++){const yaw=i*2.4+r()*.3,el=.75+r()*.45;
+      spray(l,V(0,.03,0),V(Math.cos(yaw)*Math.cos(el),Math.sin(el),Math.sin(yaw)*Math.cos(el)),.55,1.7+r()*.3,0,cc,{segs:LQ<1?2:4,bend:1.2+r()*.4})}return[[merge(l),leafMat('fern')]]};
+  const dead=()=>{const t=grow(r,{trunk:2.6,r:.2,levels:2,kids:[3,2],spread:[.5,1],bend:.5,up:.5,lenK:.6,fork:.6,flare:1.3});return[[merge(t.b),pale]]};
   const mound=()=>{const g=new T.ConeGeometry(1,3.4,9,6);g.translate(0,1.7,0);const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)*(1+MESHER.noise3(p.getX(i)*3,y*2,p.getZ(i)*3)*.3));p.setZ(i,p.getZ(i)*(1+MESHER.noise3(p.getZ(i)*3,y*2,1)*.3))}g.computeVertexNormals();return[[g,rockMat('#a8683c')]]};
   const rock=(col,big,flat)=>[[rockGeo(r()*10,flat),rockMat(col)]];
   // a fat old baobab tree with stubby branches
-  const baobab=()=>{const b=[],l=[];limb(b,V(0,0,0),V(0,3,0),1.5,1.15,14);limb(b,V(0,3,0),V(0,5.2,0),1.15,.75,14);
-    for(let i=0;i<7;i++){const a=i*.9+r()*.4,d=2+r()*1.2,e=V(Math.cos(a)*d,6.4+r()*1.4,Math.sin(a)*d);limb(b,V(0,4.8,0),e,.35,.1,6);cards(l,e,4,V(.7,.3,.7),1.3,r,{lightCenter:V(0,5,0)})}
-    return[[merge(b),solidMat('#8c7a6c',{roughness:.95})],[merge(l),leafMat('acacia')]]};
+  const baobab=()=>{const b=[],l=[],cc=V(0,5.5,0);tube(b,[V(0,-.3,0),V(0,.6,0),V(.05,2,0),V(0,3.4,.05),V(0,4.6,0),V(0,5.4,0)],[1.85,1.55,1.42,1.3,1.05,.7],LQ<1?10:14,4);
+    for(let i=0;i<7;i++){const a=i*.9+r()*.4,d=1.8+r()*1.2,m=V(Math.cos(a)*d*.5,5.9+r()*.3,Math.sin(a)*d*.5),e=V(Math.cos(a)*d,6.6+r()*1.3,Math.sin(a)*d);
+      tube(b,[V(Math.cos(a)*.3,4.9,Math.sin(a)*.3),m,e],[.34,.2,.08],5);
+      for(const sd2 of[-1,1]){const a2=a+sd2*(.6+r()*.4),e2=V(e.x+Math.cos(a2)*.9,e.y+.3+r()*.5,e.z+Math.sin(a2)*.9);tube(b,[e.clone(),e2],[.07,.02],3);
+        spray(l,e2,V(Math.cos(a2),.6,Math.sin(a2)),1.2,1.2,r()*6.28,cc,{segs:1});spray(l,e,V(Math.cos(a2+1),.9,Math.sin(a2+1)),1.1,1.1,r()*6.28,cc,{segs:1})}}
+    return[[merge(b),solidMat('#8c7a6c',{roughness:.95})],[merge(l),leafMat('bush')]]};
   const E=ENV[hab];
   if(hab==='savanna'){T2(5,acacia(),{s:[.8,1.3],col:.5});T2(1.5,acacia(),{s:[.6,1],col:.4});T2(3,bush('dry',1.2),{s:[.8,1.5]});T2(1,mound(),{s:[.7,1.2],col:.9});T2(2,rock(E.rock),{s:[.6,1.8],col:1});T2(.4,rock(E.rock),{s:[3,6],col:4});T2(.6,dead(),{s:[.8,1.2],col:.3});T2(.45,baobab(),{s:[1,1.5],col:1.6})}
   if(hab==='rainforest'){T2(4,giant(),{s:[.8,1.2],col:1.1});T2(4,broad(9,6),{s:[.8,1.3],col:.5});T2(3,palm(),{s:[.8,1.2],col:.4});T2(6,fern(),{s:[.8,1.6]});T2(4,bush('broad',1.3),{s:[.8,1.5]});T2(1,rock('#5b6650'),{s:[.6,1.6],col:1})}
   if(hab==='jungle'){T2(5,bamboo(),{s:[.8,1.2],col:.9});T2(3,broad(8,5),{s:[.8,1.2],col:.5});T2(1.2,broad(6,4.5,'blossom'),{s:[.8,1.2],col:.4});T2(3,bush('bamboo',1),{s:[.8,1.4]});T2(1.5,rock(E.rock),{s:[.6,1.8],col:1})}
   if(hab==='woodland'){T2(5,pine(),{s:[.8,1.5],col:.5});T2(3,broad(9,6.5),{s:[.8,1.3],col:.6});T2(1,broad(8,4,'broad',pale),{s:[.8,1.2],col:.35});T2(3,bush('bush',1.1),{s:[.8,1.4]});T2(2,rock(E.rock),{s:[.6,1.8],col:1});T2(2,fern(),{s:[.6,1]})}
-  if(hab==='outback'){T2(2.5,broad(7,4,'euca',pale),{s:[.8,1.3],col:.4});T2(5,bush('dry',.8),{s:[.6,1.3]});T2(3,rock(E.rock,0,.6),{s:[.6,2.5],col:1.2});T2(.5,rock(E.rock,0,.5),{s:[5,9],col:5});T2(1,dead(),{s:[.8,1.2],col:.3})}
+  if(hab==='outback'){T2(2.5,broad(7,4.4,'euca',pale,{droop:.5,spread:[.5,.9]}),{s:[.8,1.3],col:.4});T2(5,bush('dry',.8),{s:[.6,1.3]});T2(3,rock(E.rock,0,.6),{s:[.6,2.5],col:1.2});T2(.5,rock(E.rock,0,.5),{s:[5,9],col:5});T2(1,dead(),{s:[.8,1.2],col:.3})}
   if(hab==='dream'){T2(5,broad(7,5,'blossom'),{s:[.8,1.3],col:.4});T2(3,palm(),{s:[.8,1.3],col:.4});T2(3,bush('broad',1.2),{s:[.8,1.4]});T2(1,rock(E.rock),{s:[.6,1.6],col:1})}
   if(hab==='ocean'){T2(7,palm(),{s:[.8,1.4],col:.4,berry:1});T2(1.5,broad(7,5,'blossom'),{s:[.7,1.1],col:.4,berry:1});T2(3,bush('broad',1.1),{s:[.7,1.3]});T2(2,rock(E.rock),{s:[.6,2],col:1});T2(.4,rock(E.rock,0,.6),{s:[3,6],col:4})}
   if(hab==='dino'){T2(4,giant(),{s:[.9,1.3],col:1.1});T2(5,palm(),{s:[.6,1.3],col:.4});T2(8,fern(),{s:[1,2.2]});T2(3,bush('broad',1.5),{s:[.8,1.6]});T2(2,rock('#4a4440'),{s:[.8,2.5],col:1.2});T2(.4,rock('#3a3430',0,.6),{s:[4,8],col:5})}
@@ -311,8 +418,9 @@ function scatter(scene,types,count,place,r){
       cols.push(t.berry?{x:p.x,z:p.z,r:t.col*s,berry:1,top:p.y-.15+t.top*s}:{x:p.x,z:p.z,r:t.col*s})}}
   types.forEach((t,ti)=>{if(!mats[ti].length)return;
     for(const[geo,mat]of t.parts){const im=new T.InstancedMesh(geo,mat,mats[ti].length);mats[ti].forEach((m,j)=>im.setMatrixAt(j,m));
+      if(mat.alphaTest){const rc=rng(ti*31+7),c=new T.Color();for(let j=0;j<mats[ti].length;j++){const v=.9+rc()*.3;im.setColorAt(j,c.setRGB(v*(.94+rc()*.14),v,v*(.86+rc()*.16)))}}
       im.castShadow=true;im.receiveShadow=true;if(mat.userData.depth)im.customDepthMaterial=mat.userData.depth;scene.add(im)}});
   return cols;
 }
-return{setupSky,loadSky,skyFor,loadGround,photoGround,groundTextures,waterMesh,makeGrass,treeTypes,scatter,rockGeo,rockMat,barkMat,solidMat,leafMat,merge,limb,cards,canvas,toTex,normalFrom};
+return{setupSky,loadSky,skyFor,loadGround,loadPlants,tube,spray,photoGround,groundTextures,waterMesh,makeGrass,treeTypes,scatter,rockGeo,rockMat,barkMat,solidMat,leafMat,merge,limb,cards,canvas,toTex,normalFrom};
 })();

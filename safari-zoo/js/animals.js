@@ -153,14 +153,18 @@ function quad(p){
 }
 /* ---------- giant pterosaurs: huge leathery wings, a long neck and a big toothy beak ---------- */
 function ptero(p){
-  const k=kit(),s=p.s,by=s*.42;
+  const k=kit(),s=p.s,bt=p.bat?1:0,by=s*(bt?.2:.42),f=bt?1.5:1; // a bat is a chubby furry body close to the ground, with a short neck
   k.bone('root',null,[0,by,0]);
-  k.ell([0,by,0],[s*.075,s*.085,s*.21],'root',{k:s*.04,col:p.body});
-  k.ell([0,by+s*.03,s*.12],[s*.09,s*.08,s*.09],'root',{k:s*.04,col:p.body});
-  const nb=[0,by+s*.05,s*.18],ne=[0,by+s*.22,s*.44];k.bone('neck','root',nb);k.bone('head','neck',ne);
+  k.ell([0,by,0],[s*.075*f,s*.085*f,s*.21],'root',{k:s*.04,col:p.body});
+  k.ell([0,by+s*.03,s*.12],[s*.09*f,s*.08*f,s*.09],'root',{k:s*.04,col:p.body});
+  const nb=[0,by+s*.05,s*.18],ne=bt?[0,by+s*.1,s*.27]:[0,by+s*.22,s*.44];k.bone('neck','root',nb);k.bone('head','neck',ne);
   k.cap(nb,ne,s*.045,s*.032,'neck',{k:s*.03,col:p.body});
   const hx=(f,u,x=0)=>[x,ne[1]+u,ne[2]+f];
-  k.ell(hx(s*.03,s*.025),[s*.045,s*.055,s*.085],'head',{k:s*.03,col:p.head});
+  k.ell(hx(s*.03,s*.025),bt?[s*.075,s*.075,s*.085]:[s*.045,s*.055,s*.085],'head',{k:s*.03,col:p.head});
+  if(p.bat){ // a bat: short snout, big ears, bright little eyes
+    k.ell(hx(s*.1,s*.0),[s*.04,s*.035,s*.045],'head',{k:s*.02,col:p.beak});
+    for(const sx of[-1,1]){k.ell(hx(s*.0,s*.12,sx*s*.06),[s*.035,s*.075,s*.014],'head',{k:s*.012,col:p.head,rot:[-.2,0,sx*.35]});k.extra('head','eye',hx(s*.09,s*.04,sx*s*.05),{r:s*.015})}
+  }else{
   // a long upper jaw and an open lower jaw, both lined with needle teeth
   k.cap(hx(s*.07,s*.035),hx(s*.46,-s*.005),s*.036,s*.005,'head',{k:s*.012,col:p.beak});
   k.cap(hx(s*.07,-s*.02),hx(s*.4,-s*.08),s*.027,s*.005,'head',{k:s*.012,col:p.beak});
@@ -171,10 +175,11 @@ function ptero(p){
     k.ell(hx(s*.04,s*.062,sx*s*.035),[s*.02,s*.008,s*.03],'head',{k:s*.006,col:p.head,rot:[0,0,sx*.4],detail:1})}
   // a tall bony crest sweeping back
   k.cap(hx(s*.0,s*.06),hx(-s*.26,s*.2),s*.03,s*.008,'head',{k:s*.015,col:p.crestCol||p.head});
+  }
   for(const sx of[-1,1]){const wn='wing'+(sx>0?'R':'L'),sh=[sx*s*.07,by+s*.05,s*.1];k.bone(wn,'root',sh);k.extra(wn,'membrane',sh,{s:sx,span:s,col:p.wing,spar:p.body});
     const li='leg'+(sx>0?0:1);k.bone(li,'root',[sx*s*.05,by-s*.05,-s*.14]);k.extra(li,'birdleg',[sx*s*.05,by-s*.05,-s*.14],{len:by-s*.05,r:s*.014,col:p.legCol||'#3a2e26',s:sx})}
   k.bone('tail','root',[0,by,-s*.21]);k.cap([0,by,-s*.2],[0,by-s*.02,-s*.3],s*.02,s*.006,'tail',{k:s*.01,col:p.body});
-  k.anim={kind:'bird',stride:.35,fly:1,ptero:1};return k}
+  k.anim={kind:'bird',stride:.35,fly:1,ptero:p.bat?0:1};return k}
 
 /* ---------- the Sparkle Zebraffe: zebra + giraffe + jaguar, with arms, wings, make-up and a handbag ---------- */
 function glam(k,p,{by,at,nb,nd,na,hl,hw,hh}){
@@ -559,6 +564,90 @@ function star(p){
   for(let i=0;i<5;i++){const a=i/5*6.28;k.cap([0,s*.06,0],[Math.sin(a)*s*.5,s*.04,Math.cos(a)*s*.5],s*.12,s*.03,'root',{k:s*.05,pat:1})}
   k.anim={kind:'quad0',stride:s*.3};return k;
 }
+// a squid: long body with two fins, big eyes, eight arms and two long feeding arms
+function squid(p){
+  const k=kit(),s=p.s,y=s*.2;k.bone('root',null,[0,y,0]);k.bone('tail','root',[0,y,-s*.2]);
+  k.cap([0,y,s*.12],[0,y,-s*.2],s*.11,s*.1,'root',{k:s*.05,pat:1});k.cap([0,y,-s*.2],[0,y,-s*.55],s*.1,s*.025,'tail',{k:s*.04,pat:1});
+  for(const sx of[-1,1]){k.ell([sx*s*.1,y,-s*.42],[s*.12,s*.012,s*.1],'tail',{k:s*.02,pat:1});k.extra('root','eye',[sx*s*.085,y+s*.02,s*.19],{r:s*.035})}
+  k.ell([0,y,s*.2],[s*.085,s*.08,s*.09],'root',{k:s*.04,pat:1});
+  for(let i=0;i<8;i++){const a=i/8*6.28+.4,c=Math.cos(a),n=Math.sin(a);k.cap([c*s*.04,y+n*s*.04,s*.26],[c*s*.07,y+n*s*.07-s*.02,s*.5],s*.022,s*.008,'root',{k:s*.012,pat:1})}
+  for(const sx of[-1,1]){k.cap([sx*s*.03,y,s*.26],[sx*s*.05,y-s*.02,s*.72],s*.012,s*.008,'root',{k:s*.008,pat:1});k.ell([sx*s*.05,y-s*.02,s*.76],[s*.022,s*.012,s*.05],'root',{k:s*.01,pat:1,detail:1})}
+  k.anim={kind:'fish',stride:s*.5,flukes:1};return k;
+}
+/* ---------- creepy-crawlies: insects, butterflies, beetles, spiders, scorpions, crabs and lobsters ---------- */
+function bug(p){
+  const k=kit(),s=p.s,sh=p.shape||'insect',v=p.v||'',dark=p.legCol||shade(p.col,-.18);
+  // legs are thin jointed rods, each on its own little bone so they can scuttle
+  let nl=0;const leg=(x,z,sx,reach,lift,fwd,r,y0)=>{const bn='lg'+nl++;k.bone(bn,'root',[sx*x,y0,z]);
+    k.extra(bn,'rod',[sx*x,y0,z],{pts:[[0,0,0],[sx*reach*.45,lift,fwd*.4],[sx*reach,-y0,fwd]],r,col:dark})};
+  const feel=(x,y,z,sx,len,up,r)=>k.extra('root','rod',[sx*x,y,z],{pts:[[0,0,0],[sx*len*.25,up,len*.6],[sx*len*.5,up*.6,len]],r:r||s*.008,col:dark});
+  if(sh==='butterfly'){
+    const y=s*.5;k.bone('root',null,[0,y,0]);
+    k.cap([0,y,s*.22],[0,y,-s*.32],s*.045,s*.03,'root',{k:s*.03,col:p.col});k.ell([0,y+s*.01,s*.27],[s*.05,s*.05,s*.05],'root',{k:s*.02,col:p.col});
+    for(const sx of[-1,1]){const wn='wing'+(sx>0?'R':'L');k.bone(wn,'root',[sx*s*.03,y+s*.02,0]);k.extra(wn,'bwing',[sx*s*.03,y+s*.02,0],{s:sx,size:s*(p.wingS||1.25),col:p.wingCol,col2:p.wingCol2,moth:p.moth});
+      k.extra('root','eye',[sx*s*.04,y+s*.02,s*.3],{r:s*.016});feel(.02*s,y+s*.04,s*.3,sx,s*.3,s*.12)}
+    k.anim={kind:'bird',stride:s,fly:1,flutter:1};return k}
+  if(sh==='spider'){
+    const y=s*.2,lr=s*(p.hairy?.04:.024);k.bone('root',null,[0,y,0]);
+    k.ell([0,y,s*.16],[s*.17,s*.12,s*.2],'root',{k:s*.06,pat:1});k.ell([0,y+s*.05,-s*.22],[s*.24,s*.21,s*.3],'root',{k:s*.08,pat:1});
+    for(const sx of[-1,1]){for(let i=0;i<4;i++){const a=.55+i*.62;leg(s*.12,s*(.26-i*.07),sx,s*(.6+(i===0||i===3?.18:0))*Math.sin(a)+s*.2,s*.26,s*.8*Math.cos(a),lr,y)}
+      k.cap([sx*s*.06,y-s*.02,s*.32],[sx*s*.08,y-s*.12,s*.44],s*.03,s*.02,'root',{k:s*.02,col:dark});
+      k.extra('root','eye',[sx*s*.05,y+s*.07,s*.33],{r:s*.022});k.extra('root','eye',[sx*s*.11,y+s*.06,s*.29],{r:s*.014})}
+    k.anim={kind:'crawl',stride:s*.5,legs:nl};return k}
+  if(sh==='crab'){
+    const y=s*.2;k.bone('root',null,[0,y,0]);
+    k.ell([0,y,0],[s*.5,s*.17,s*.34],'root',{k:s*.08,pat:1});k.ell([0,y-s*.06,s*.02],[s*.4,s*.1,s*.28],'root',{k:s*.05,col:shade(p.col,.25),detail:1});
+    for(const sx of[-1,1]){for(let i=0;i<4;i++)leg(s*.4,s*(.12-i*.11),sx,s*(.5+(i%2)*.08),s*.13,-s*.12*(i-1),s*.035,y);
+      // big claws held in front
+      const c0=[sx*s*.4,y,s*.2],c1=[sx*s*.62,y+s*.02,s*.42],c2=[sx*s*.42,y+s*.02,s*.62],big=sx>0?1.15:1;
+      k.cap(c0,c1,s*.06,s*.07,'root',{k:s*.04,pat:1});k.ell(c2,[s*.1*big,s*.07*big,s*.15*big],'root',{k:s*.04,pat:1});
+      k.cap([c2[0]-sx*s*.03,c2[1]+s*.02,c2[2]+s*.1],[c2[0]-sx*s*.1,c2[1]+s*.03,c2[2]+s*.26*big],s*.035,s*.012,'root',{k:s*.02,col:p.clawTip||shade(p.col,.3)});
+      k.cap([c2[0]+sx*s*.03,c2[1]-s*.02,c2[2]+s*.1],[c2[0]-sx*s*.04,c2[1]-s*.03,c2[2]+s*.24*big],s*.03,s*.012,'root',{k:s*.02,col:p.clawTip||shade(p.col,.3)});
+      k.extra('root','rod',[sx*s*.12,y+s*.1,s*.3],{pts:[[0,0,0],[0,s*.1,s*.02]],r:s*.014,col:dark});k.extra('root','eye',[sx*s*.12,y+s*.22,s*.32],{r:s*.03})}
+    k.anim={kind:'crawl',stride:s*.5,legs:nl,sideways:1};return k}
+  if(sh==='lobster'||sh==='scorpion'){
+    const sc=sh==='scorpion',y=s*(sc?.11:.13),w=s*(sc?.13:.12);k.bone('root',null,[0,y,0]);k.bone('tail','root',[0,y,-s*.2]);
+    k.ell([0,y,s*.12],[w,s*.09,s*.24],'root',{k:s*.05,pat:1});
+    if(sc){ // a flat body, then a tail that curls up over the back with a sting on the end
+      k.ell([0,y,-s*.12],[w*1.05,s*.08,s*.2],'root',{k:s*.04,pat:1});
+      const tp=[[0,y,-s*.3],[0,y+s*.06,-s*.5],[0,y+s*.24,-s*.62],[0,y+s*.46,-s*.56],[0,y+s*.58,-s*.38],[0,y+s*.56,-s*.22]];
+      for(let i=0;i<tp.length-1;i++)k.cap(tp[i],tp[i+1],s*(.055-i*.005),s*(.05-i*.005),'tail',{k:s*.02,pat:1});
+      k.ell(tp[5],[s*.05,s*.05,s*.06],'tail',{k:s*.02,pat:1});k.cap(tp[5],[0,y+s*.47,-s*.12],s*.025,s*.004,'tail',{k:s*.01,col:'#2a1810'});
+    }else{ // a tail of armoured rings ending in a fan
+      for(let i=0;i<5;i++)k.ell([0,y-i*s*.008,-s*(.14+i*.11)],[w*(.95-i*.07),s*(.085-i*.006),s*.075],i<2?'root':'tail',{k:s*.03,pat:1});
+      for(const a of[-.7,-.35,0,.35,.7])k.ell([Math.sin(a)*s*.12,y-s*.05,-s*.68-Math.cos(a)*s*.08],[s*.055,s*.012,s*.1],'tail',{k:s*.015,pat:1,rot:[0,a,0]});
+      for(const sx of[-1,1]){feel(s*.04,y+s*.06,s*.36,sx,s*.95,s*.25,s*.008);feel(s*.02,y+s*.05,s*.36,sx,s*.3,s*.1,s*.006)}}
+    for(const sx of[-1,1]){for(let i=0;i<4;i++)leg(w*.8,s*(.2-i*.09),sx,s*(sc?.4:.28),s*.09,s*(.1-i*.07),s*.02,y);
+      const c0=[sx*w*.7,y,s*.3],c1=[sx*s*.3,y+s*.02,s*.48],c2=[sx*s*.26,y+s*.02,s*.72],big=sc?.8:1.15;
+      k.cap(c0,c1,s*.035,s*.04,'root',{k:s*.02,pat:1});k.cap(c1,c2,s*.04,s*.05,'root',{k:s*.02,pat:1});k.ell([c2[0],c2[1],c2[2]+s*.08],[s*.075*big,s*.05*big,s*.13*big],'root',{k:s*.03,pat:1});
+      k.cap([c2[0]-sx*s*.03,c2[1],c2[2]+s*.16],[c2[0]-sx*s*.05,c2[1],c2[2]+s*.36*big],s*.028,s*.008,'root',{k:s*.015,pat:1});
+      k.cap([c2[0]+sx*s*.03,c2[1],c2[2]+s*.16],[c2[0]+sx*s*.01,c2[1],c2[2]+s*.34*big],s*.024,s*.008,'root',{k:s*.015,pat:1});
+      k.extra('root','eye',[sx*w*.45,y+s*.07,s*.32],{r:s*.02})}
+    k.anim={kind:'crawl',stride:s*.5,legs:nl,tail:1};return k}
+  // insects and beetles: head, middle and tail end, six legs
+  const beetle=sh==='beetle',thin=v==='stick'?.35:v==='mantis'?.6:v==='ant'?.75:v==='dragonfly'?.6:1,long=v==='stick'?1.5:v==='dragonfly'?1.5:v==='pede'?2.2:1,
+    y=s*(beetle?.15:v==='mantis'||v==='stick'?.3:.17),w=s*(beetle?.2:.13)*thin,hz=s*.3,tz=s*.08,az=-s*.26*long;
+  k.bone('root',null,[0,y,0]);
+  k.ell([0,y,hz],[w*.75,w*.7,s*.09],'root',{k:s*.03,col:beetle?shade(p.col,-.2):p.col});
+  k.ell([0,y,tz],[w*(beetle?.9:.95),w*(beetle?.75:.9),s*.14],'root',{k:s*.04,col:beetle?shade(p.col,-.12):p.col});
+  if(v==='pede'){for(let i=0;i<9;i++)k.ell([Math.sin(i*.7)*s*.03,y,tz-s*(.14+i*.13)],[w*1.1,w*.75,s*.09],'root',{k:s*.03,pat:1})}
+  else k.ell([0,y+(beetle?s*.03:0),az],[w*(beetle?1.15:v==='bee'?1.35:1.05),w*(beetle?1:v==='bee'?1.2:.95),s*(beetle?.3:.24)*long],'root',{k:s*.05,pat:1});
+  if(v==='ant')k.ell([0,y,-s*.06],[w*.4,w*.4,s*.05],'root',{k:s*.02,col:p.col});
+  const lr=s*.019*(beetle?1.3:1),reach=s*(v==='stick'?.5:v==='hopper'?.3:.32);
+  if(v==='pede'){for(const sx of[-1,1])for(let i=0;i<10;i++)leg(w*.9,tz-s*(.05+i*.13),sx,s*.24,s*.05,0,lr*.8,y)}
+  else for(const sx of[-1,1]){
+    if(v==='mantis'){k.extra('root','rod',[sx*w*.8,y,tz+s*.1],{pts:[[0,0,0],[sx*s*.1,s*.22,s*.12],[sx*s*.06,s*.06,s*.3],[sx*s*.05,s*.16,s*.38]],r:lr*1.5,col:p.col})}
+    else leg(w*.8,tz+s*.08,sx,reach,s*.07,s*.2,lr,y);
+    leg(w*.85,tz,sx,reach*1.05,s*.08,0,lr,y);
+    if(v==='hopper')k.extra('root','rod',[sx*w*.85,y,tz-s*.08],{pts:[[0,0,0],[sx*s*.1,s*.2,-s*.24],[sx*s*.18,-y,-s*.08]],r:lr*1.8,col:p.col});
+    else leg(w*.8,tz-s*.08,sx,reach*1.1,s*.08,-s*.26,lr,y)}
+  for(const sx of[-1,1]){k.extra('root','eye',[sx*w*.6,y+w*.3,hz+s*.05],{r:s*(v==='dragonfly'||v==='fly'||v==='mantis'?.035:.022)});feel(w*.3,y+w*.5,hz+s*.07,sx,s*(beetle?.2:v==='hopper'||v==='pede'?.5:.3),s*.12)}
+  if(p.horn)k.cap([0,y+w*.3,hz+s*.05],[0,y+s*.2,hz+s*.34],s*.035,s*.012,'root',{k:s*.02,col:shade(p.col,-.25)});
+  if(p.jaws)for(const sx of[-1,1])k.cap([sx*w*.4,y,hz+s*.08],[sx*w*.25,y+s*.03,hz+s*.36],s*.028,s*.01,'root',{k:s*.015,col:shade(p.col,-.25)});
+  if(p.wings)for(const sx of[-1,1]){const wn='wing'+(sx>0?'R':'L');k.bone(wn,'root',[sx*w*.5,y+w*.8,tz]);
+    k.extra(wn,'bwing',[sx*w*.5,y+w*.8,tz],{s:sx,size:s*(v==='dragonfly'?1.1:.7),clear:1,four:v==='dragonfly',col:'#dfeaf2'})}
+  k.anim=p.wings?{kind:'bird',stride:s,fly:1,flutter:1,legs:nl}:{kind:'crawl',stride:s*.5,legs:nl};return k;
+}
 // a mermaid swims flat like a fish: head forward, tail behind
 function mermaid(p){
   const k=kit(),s=p.s,y=s*.2;k.bone('root',null,[0,y,0]);k.bone('tail','root',[0,y,-s*.08]);k.bone('head','root',[0,y+s*.03,s*.3]);
@@ -573,7 +662,7 @@ function mermaid(p){
   k.extra('tail','flukes',[0,y,-s*.5],{size:s*.15,col:p.fin});
   k.anim={kind:'fish',stride:s*.5,flukes:1};return k;
 }
-const PLANS={quad,bird,ptero,ape,hopper,frog,snake,lizard,seal,hedgehog,person,theropod,fish,seahorse,jelly,octo,star,mermaid};
+const PLANS={quad,bird,ptero,ape,hopper,frog,snake,lizard,seal,hedgehog,person,theropod,fish,seahorse,jelly,octo,star,mermaid,bug,squid};
 
 /* ---------- coat colours ---------- */
 const colCache={};
@@ -672,7 +761,7 @@ function matFor(p){const plan=p.plan||'quad',m=mats();
   if(p.glam||p.sparkle)return glamBody||(glamBody=addSparkle(new T.MeshPhysicalMaterial({vertexColors:true,roughness:.45,clearcoat:.6,clearcoatRoughness:.2,iridescence:.6,iridescenceIOR:1.4,sheen:.8,sheenColor:new T.Color('#ffb0e0'),normalMap:m.fur.normalMap,normalScale:new T.Vector2(.3,.3)}),50,2.6));
   if(p.skin&&(plan==='theropod'||p.scaly||p.gw))return m.scale;
   if(p.skin)return p.skin==='wet'?m.wetSkin:m.skin;
-  if(plan==='fish')return m.wet;
+  if(plan==='fish'||plan==='squid'||plan==='bug'&&!p.hairy)return m.wet;
   if(plan==='person')return m.cloth;
   if(plan==='theropod'||p.scaly)return m.scale;
   if(plan==='bird')return m.feather;if(plan==='lizard'||plan==='snake')return m.scale;if(plan==='frog'||plan==='seal')return m.wet;return m.fur}
@@ -680,10 +769,38 @@ function matFor(p){const plan=p.plan||'quad',m=mats();
 /* ---------- extras (thin parts attached to bones) ---------- */
 const xm={};
 function smat(col,o={}){const k=col+JSON.stringify(o);return xm[k]||(xm[k]=new T.MeshStandardMaterial(Object.assign({color:col,roughness:.8},o)))}
+// butterfly, moth and insect wings: flat shapes with a painted pattern
+const wingTex={};
+function wingMat(e){
+  if(e.clear)return smat(e.col,{roughness:.2,transparent:true,opacity:.45,side:T.DoubleSide,depthWrite:false});
+  const key=e.col+e.col2+(e.moth?1:0);
+  if(!wingTex[key]){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=rngA(key.length*977+parseInt(e.col.slice(1),16));
+    g.fillStyle=e.col;g.fillRect(0,0,128,128);
+    const gr=g.createRadialGradient(0,64,10,0,64,150);gr.addColorStop(0,'rgba(0,0,0,.28)');gr.addColorStop(.35,'rgba(0,0,0,0)');gr.addColorStop(.8,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
+    g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=1;for(let i=0;i<9;i++){g.beginPath();g.moveTo(0,64);g.lineTo(128,i*16);g.stroke()}
+    g.fillStyle=e.col2;for(let i=0;i<(e.moth?5:7);i++){const a=-1.2+i*.4,d=92+r()*16;g.beginPath();g.arc(Math.cos(a)*d,64+Math.sin(a)*d,5+r()*5,0,7);g.fill()}
+    g.beginPath();g.arc(70,34,9,0,7);g.arc(64,98,7,0,7);g.fill();
+    const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;wingTex[key]=new T.MeshStandardMaterial({map:t,roughness:.75,side:T.DoubleSide,alphaTest:.5})}
+  return wingTex[key];
+}
+function wingGeo(e){
+  const z=e.size,sx=e.s,sh=new T.Shape();
+  if(e.clear){const lobe=(len,wd,ang)=>{const c=Math.cos(ang),n=Math.sin(ang),P=(u,v2)=>[(u*c-v2*n),(u*n+v2*c)];const s2=new T.Shape();let q=P(0,0);s2.moveTo(q[0],q[1]);
+      q=P(len*.3,wd);const q2=P(len*.9,wd*.9),q3=P(len,0);s2.bezierCurveTo(q[0],q[1],q2[0],q2[1],q3[0],q3[1]);const q4=P(len*.9,-wd*.6),q5=P(len*.3,-wd*.5);q=P(0,0);s2.bezierCurveTo(q4[0],q4[1],q5[0],q5[1],q[0],q[1]);return s2};
+    const g=new T.ShapeGeometry(e.four?[lobe(z,z*.16,.25),lobe(z*.9,z*.18,-.3)]:[lobe(z,z*.3,.35),lobe(z*.7,z*.24,-.35)],8);g.rotateX(-Math.PI/2);if(sx<0)g.scale(-1,1,1);return g}
+  // top wing and bottom wing as one outline; u runs out from the body, v runs front to back
+  sh.moveTo(0,.12*z);sh.bezierCurveTo(.3*z,.75*z,.95*z,.85*z,1.02*z,.55*z);sh.bezierCurveTo(1.05*z,.3*z,.75*z,.05*z,.6*z,0);
+  sh.bezierCurveTo(.85*z,-.1*z,.8*z,-.55*z,.5*z,-.68*z);sh.bezierCurveTo(.3*z,-.75*z,.08*z,-.4*z,0,-.12*z);sh.lineTo(0,.12*z);
+  const g=new T.ShapeGeometry(sh,10),p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/(1.05*z),.5+p.getY(i)/(1.6*z));
+  g.rotateX(-Math.PI/2);if(sx<0)g.scale(-1,1,1);g.computeVertexNormals();return g;
+}
 function extraMesh(e,p){
   const m=mats(),g=new T.Group();
   const add=(geo,mat,pos,rot,scl)=>{const o=new T.Mesh(geo,mat);if(pos)o.position.set(...pos);if(rot)o.rotation.set(...rot);if(scl)o.scale.set(...scl);o.castShadow=true;g.add(o);return o};
   switch(e.kind){
+    case'rod':{const pts=e.pts.map(q=>V3(q[0],q[1],q[2]));add(new T.TubeGeometry(pts.length>2?new T.CatmullRomCurve3(pts,false,'catmullrom',.2):new T.LineCurve3(pts[0],pts[1]),pts.length*3,e.r,5),smat(e.col,{roughness:.55}));break}
+    case'bwing':add(wingGeo(e),wingMat(e));break;
     case'eye':add(new T.SphereGeometry(e.r,14,10),e.col?new T.MeshPhysicalMaterial({color:e.col,emissive:e.col,emissiveIntensity:.25,roughness:.08,clearcoat:1}):e.owl?m.owlEye:m.eye);if(e.owl)add(new T.SphereGeometry(e.r*.5,10,8),m.eye,[0,0,e.r*.6]);break;
     case'tusk':{const geo=new T.ConeGeometry(e.r,e.len,10);geo.translate(0,e.len/2,0);add(geo,m.ivory,null,e.down?[Math.PI*.95,0,0]:[1.25,e.s*.12,0]);break}
     case'horn':{const geo=new T.ConeGeometry(e.r,e.len,12);geo.translate(0,e.len/2,0);add(geo,smat(e.col||'#9b948a',{roughness:.6}),null,[e.tilt,0,0]);break}
@@ -896,11 +1013,15 @@ function animate(a,dt,spd,time,o={}){
     if(B.tail)B.tail.rotation.z=Math.sin(time*2.4+sd)*.3;
     if(B.tail2)B.tail2.rotation.y=Math.sin(time*1.5+sd-.6)*.2+Math.sin(ph)*amp*.15;
     if(B.trunk){B.trunk.rotation.x=Math.sin(time*1.1+sd)*.18;B.trunk2.rotation.x=Math.sin(time*1.1+sd+1)*.25}
+  }else if(A.kind==='crawl'){
+    // legs take turns, like a real insect's
+    for(let i=0;i<A.legs;i++){const l=B['lg'+i];if(l)l.rotation.y=Math.sin(ph*1.6+(i%2?Math.PI:0)+(i>=A.legs/2?Math.PI:0))*Math.min(.5,amp*1.6+.02)}
+    B.root.position.y=a.rest+Math.abs(Math.sin(ph*1.6))*.006*Math.min(1,spd);if(A.tail&&B.tail)B.tail.rotation.x=Math.sin(time*1.3+sd)*.06;
   }else if(A.kind==='quad0'){B.root.position.y=a.rest+Math.abs(Math.sin(ph*2))*.01*spd}
   else if(A.kind==='bird'){
     for(let i=0;i<2;i++){const l=B['leg'+i];if(l)l.rotation.x=Math.sin(ph+i*Math.PI)*amp*1.2}
     const fl=o.alt>.4;
-    for(const s of['L','R']){const w=B['wing'+s],sg=s==='R'?1:-1;w.rotation.z=fl?sg*Math.sin(time*(A.ptero?2.6:13))*(A.ptero?.55:.9):A.ptero?-sg*.9:A.penguin?sg*(.25+Math.sin(ph)*.15*Math.min(1,spd)):0;w.rotation.y=fl?-sg*.2:0}
+    for(const s of['L','R']){const w=B['wing'+s],sg=s==='R'?1:-1;if(A.flutter&&!fl){w.rotation.z=sg*(.8+Math.sin(time*2.4+sd)*.45);continue}w.rotation.z=fl?sg*Math.sin(time*(A.ptero?2.6:13))*(A.ptero?.55:.9):A.ptero?-sg*.9:A.penguin?sg*(.25+Math.sin(ph)*.15*Math.min(1,spd)):0;w.rotation.y=fl?-sg*.2:0}
     if(B.neck)B.neck.rotation.x=Math.sin(ph*2)*amp*.25+(o.graze?.7:0);
     if(A.penguin)a.inner.rotation.z=Math.sin(ph)*.12*Math.min(1,spd);
     if(B.head)B.head.rotation.y=Math.sin(time*.9+sd)*.4*(spd<.2?1:.2);

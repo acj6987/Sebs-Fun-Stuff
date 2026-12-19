@@ -296,7 +296,7 @@ function zooFrame(dt,time){
   POST.render(R,zoo.scene,cam,{sunDir:zoo.sky.sunDir,time});
 }
 async function enterZoo(progress){
-  if(!zoo.built){await Promise.all([NATURE.loadSky('partly'),NATURE.loadGround(Object.keys(HAB))]);buildZoo()}
+  if(!zoo.built){await Promise.all([NATURE.loadSky('partly'),NATURE.loadGround(Object.keys(HAB)),NATURE.loadPlants()]);buildZoo()}
   for(const c of S.cages.slice())if(SP[c.k].def.mate){S.cages.splice(S.cages.indexOf(c),1);delete c.pen;S.holding.push(c)}
   deliver(); // home! the animals in your truck go straight into their domes
   checkDream();const made=autoHome();if(made.length)setTimeout(()=>toast('New dome built for your '+made.map(h=>HAB[h].name).join(', ')+' animals!'),400);
