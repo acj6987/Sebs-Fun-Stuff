@@ -2,7 +2,7 @@
 // (cloud-config.js) a player can also make an account, so their zoo is saved online and follows them to any device.
 // Privacy: an account is only a made-up username and a password. The game never asks for a real name, an email or a photo.
 var CLOUD=(()=>{
-const CFG=window.SAFARI_CLOUD||{},ON=!!(CFG.url&&CFG.key),PK='safariZooPlayers';
+const CFG=window.SAFARI_CLOUD||{},ON=!!(CFG.api||CFG.url&&CFG.key),PK='safariZooPlayers';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function players(){let p=null;try{p=JSON.parse(localStorage.getItem(PK)||'null')}catch(e){}
   if(!p||!Array.isArray(p.list)||!p.list.length)p={cur:'main',list:[{id:'main',name:'Ranger 1'}]};if(!p.list.some(x=>x.id===p.cur))p.cur=p.list[0].id;return p}
@@ -14,10 +14,13 @@ function peek(id){try{const s=id===P.cur?S:JSON.parse(localStorage.getItem(keyOf
 const ADJ=['Brave','Happy','Swift','Clever','Mighty','Gentle','Sunny','Lucky','Jolly','Bold','Cosmic','Dizzy','Fuzzy','Golden','Kind','Speedy','Wild','Zippy','Calm','Daring'],
   ANI=['Otter','Tiger','Panda','Falcon','Gecko','Lemur','Koala','Puffin','Rhino','Dolphin','Meerkat','Badger','Heron','Lynx','Bison','Gibbon','Okapi','Quokka','Narwhal','Wombat'];
 const coolName=()=>ADJ[Math.floor(Math.random()*ADJ.length)]+ANI[Math.floor(Math.random()*ANI.length)]+(10+Math.floor(Math.random()*90));
-const ERR={taken:'That name is taken. Tap the dice for a new one!',bad_username:'That username will not work. Tap the dice for a new one.',bad_password:'The password needs 8 letters or numbers or more.',wrong:'The username or password is not right.',
+const ERR={busy:'Lots of new players joined from here today. Please try again tomorrow.',taken:'That name is taken. Tap the dice for a new one!',bad_username:'That username will not work. Tap the dice for a new one.',bad_password:'The password needs 8 letters or numbers or more.',wrong:'The username or password is not right.',
   locked:'Too many wrong tries. Wait 10 minutes and try again.',signed_out:'You are signed out. Please sign in again.',too_big:'This zoo is too big to save online.'};
-async function rpc(fn,args){const r=await fetch(CFG.url.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:fn==='zoo_save'&&JSON.stringify(args).length<60000,
-    headers:{'Content-Type':'application/json',apikey:CFG.key,Authorization:'Bearer '+CFG.key},body:JSON.stringify(args)});
+// One call to the online zoo. With Firebase (CFG.api) it is POST /api/<action>; with Supabase (CFG.url and CFG.key) it is a database function.
+async function rpc(fn,args){let r;const small=fn==='zoo_save'&&JSON.stringify(args).length<60000;
+  if(CFG.api){const body={};for(const k in args)body[k.replace(/^p_/,'')]=args[k];
+    r=await fetch(CFG.api.replace(/\/$/,'')+'/'+fn.replace(/^zoo_/,''),{method:'POST',keepalive:small,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+  else r=await fetch(CFG.url.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:small,headers:{'Content-Type':'application/json',apikey:CFG.key,Authorization:'Bearer '+CFG.key},body:JSON.stringify(args)});
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok||j&&j.error){const code=j&&(j.error||j.message)||'';const e=new Error(ERR[code]||'Could not reach the online zoo. Check the internet and try again.');e.code=code;throw e}return j}
 /* ---------- saving online ---------- */

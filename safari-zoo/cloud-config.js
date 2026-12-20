@@ -1,4 +1,5 @@
-// Online accounts are OFF until these two values are filled in.
-// See webapp/README.md: make a free Supabase project, run webapp/schema.sql in it, then paste the
-// project URL and the public "anon" key here. (The anon key is meant to be public. Never put a secret key here.)
-window.SAFARI_CLOUD={url:'',key:''};
+// Online accounts are OFF in this copy of the game.
+// On Firebase Hosting they are switched on automatically (tools/build-hosting.js writes its own copy of this file).
+// For another host: {api:'https://.../api'} for the Firebase function, or {url:'...',key:'...'} for a Supabase project.
+// See webapp/README.md.
+window.SAFARI_CLOUD={};
