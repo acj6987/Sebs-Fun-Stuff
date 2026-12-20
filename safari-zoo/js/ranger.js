@@ -173,10 +173,13 @@ function build(){
   addEventListener('keydown',e=>{const qz=document.getElementById('rgQuiz');
     if(qz&&!qz.hidden){if(R.quizKey&&/^(Digit|Numpad)[123]$/.test(e.code))R.quizKey(+e.code.slice(-1)-1);e.stopImmediatePropagation();return}
     if(R.open){if(e.code==='Escape'){const en=document.getElementById('rgEntry');if(en&&!en.hidden)en.hidden=true;else hide()}e.stopImmediatePropagation();return}
-    if(e.code==='KeyC'&&curView==='drive'&&!e.repeat){photo();e.stopImmediatePropagation()}},true);
+    if(e.code==='KeyC'&&curView==='drive'&&!e.repeat&&!R.modal){photo();e.stopImmediatePropagation()}},true);
   // buttons on the map, on safari and in the zoo
   const mapTop=document.querySelector('#conts');if(mapTop){const b=document.createElement('div');b.id='rgBar';mapTop.parentNode.insertBefore(b,mapTop);b.addEventListener('click',onClick)}
-  const acts=document.querySelector('#drive .acts');if(acts){const b=document.createElement('button');b.className='act';b.id='photoBtn';b.style.cssText='background:#6a4ab8;box-shadow:0 5px 0 #3a2470';b.innerHTML='📷 PHOTO<small>C</small>';b.onclick=photo;acts.insertBefore(b,acts.firstChild)}
+  const acts=document.querySelector('#drive .acts');if(acts){const b=document.createElement('button');b.className='act';b.id='photoBtn';b.style.cssText='background:#6a4ab8;box-shadow:0 5px 0 #3a2470';b.innerHTML='📷 PHOTO<small>C</small>';b.onclick=photo;
+    // the top row: choose your riding animal, next to the camera
+    const c=document.createElement('button');c.className='act';c.id='ridePick';c.style.cssText='background:#b8741a;box-shadow:0 5px 0 #6e430c;font-size:15px';c.textContent='🐾 CHOOSE ANIMAL TO RIDE';c.onclick=()=>{if(typeof ridePicker==='function')ridePicker()};
+    const row=document.createElement('div');row.id='topActs';row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap-reverse';row.appendChild(c);row.appendChild(b);acts.insertBefore(row,acts.firstChild)}
   for(const sel of['#drive .hud','#zoo .hud']){const h=document.querySelector(sel);if(h){const b=document.createElement('button');b.className='btn dark';b.textContent='📖 Field Guide';b.onclick=()=>show('guide');h.insertBefore(b,h.children[1]||null)}}
   const dr=document.querySelector('#drive');if(dr){const t=document.createElement('div');t.id='rgTrack';t.onclick=()=>show('journey');dr.appendChild(t)}
 }

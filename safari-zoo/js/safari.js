@@ -71,7 +71,7 @@ async function buildSafari(c,progress){
   // every curated animal comes each visit, plus a random mix of the extra ones (animals you haven't found yet come first)
   {const got=new Set(caughtList(c)),all=c.animals.map((a,i)=>c.id+':'+i).filter(k=>!SP[k].def.gone&&(!got.has(k)||SP[k].def.always)),ex=all.filter(k=>SP[k].def.x).sort(()=>Math.random()-.5).sort((a,b)=>(S.dex[a]?1:0)-(S.dex[b]?1:0));
    world.pool=all.filter(k=>!SP[k].def.x).concat(RANGER.pickTrip(c,ex,c.sea?16:22).sort(()=>Math.random()-.5))}
-  const list=world.pool.map(k=>SP[k]).concat(S.cages.map(x=>SP[x.k]),PET_KEYS.map(k=>SP[k]),c.kingdom?[...new Set((S.park||[]).map(an=>an.k))].map(k=>SP[k]):[]);
+  const list=world.pool.map(k=>SP[k]).concat(S.cages.map(x=>SP[x.k]),[SP[rideKey()]],c.kingdom?[...new Set((S.park||[]).map(an=>an.k))].map(k=>SP[k]):[]);
   for(let i=0;i<list.length;i++){if(!ANIMALS.isBuilt(list[i])){progress('Waking up the animals… '+(i+1)+'/'+list.length);await nextFrame();ANIMALS.species(list[i])}}
   // pterodactyls circling high in the sky over Dino Zone
   if(!c.kingdom)buildDNA(scene,c);else world.dnaVials=[];
@@ -527,33 +527,66 @@ function pressE(){
   else toast('Walk back to your truck to get in');
 }
 function jump(){if(mode==='foot'&&me.ground){me.vy=6.5;me.ground=false}else if(mode==='car')toast('Jump out of the truck first!')}
-function setDriveUI(){$('#eBtn').firstChild.textContent=mode==='car'?'JUMP OUT':'GET IN';const rb=$('#rideBtn');if(rb){rb.hidden=mode!=='foot'||!!(world&&(world.zoo||world.sea));rb.firstChild.textContent=me.mount?'GET OFF':'RIDE DINO'}$('#netBtn').hidden=mode==='car'||!!me.noNet;$('#netBtn').firstChild.textContent=world&&world.zoo?'CATCH':'THROW NET';const nt=$('#netToggle');nt.hidden=mode!=='foot';nt.firstChild.textContent=me.noNet?'🎣 GET NET':'🎣 PUT NET AWAY';$('#dnaBtn').hidden=!(world&&world.zoo&&mode==='foot');$('#foodBtn').hidden=!(world&&(world.zoo||mode==='foot'));$('#cross').hidden=mode==='car'||mode==='plane';
+function setDriveUI(){$('#eBtn').firstChild.textContent=mode==='car'?'JUMP OUT':'GET IN';const rb=$('#rideBtn');if(rb){rb.hidden=mode!=='foot'||!!(world&&world.sea);rb.firstChild.textContent=me.mount?'GET OFF':rideKey()===DEFAULT_RIDE?'RIDE DINO':'RIDE '+SP[rideKey()].e}{const cb=$('#ridePick');if(cb)cb.hidden=!!(world&&world.sea)||mode==='sub'||mode==='plane'}$('#netBtn').hidden=mode==='car'||!!me.noNet;$('#netBtn').firstChild.textContent=world&&world.zoo?'CATCH':'THROW NET';const nt=$('#netToggle');nt.hidden=mode!=='foot';nt.firstChild.textContent=me.noNet?'🎣 GET NET':'🎣 PUT NET AWAY';$('#dnaBtn').hidden=!(world&&world.zoo&&mode==='foot');$('#foodBtn').hidden=!(world&&(world.zoo||mode==='foot'));$('#cross').hidden=mode==='car'||mode==='plane';
   const sea=!!(world&&world.sea),sb=$('#subBtn');sb.hidden=!(sea&&(mode==='car'||mode==='sub'));sb.firstChild.textContent=mode==='sub'?'BACK TO TRUCK':'SUBMARINE';
   $('#upBtn').hidden=$('#downBtn').hidden=!(mode==='sub'||mode==='plane'||sea&&mode==='foot');$('#jumpBtn').hidden=mode==='sub'||mode==='plane';
   const pb=$('#planeBtn');pb.hidden=!(world&&(world.zoo?mode!=='sub':mode==='car'||mode==='plane'));pb.firstChild.textContent=mode==='plane'?(plane.star?'FLY HOME':'LAND'):world&&world.zoo?'🚀 LAUNCH':'PLANE';$('#eBtn').hidden=mode==='plane';
   if(mode==='sub')$('#eBtn').firstChild.textContent='SNORKEL';else if(mode==='foot'&&sub.on)$('#eBtn').firstChild.textContent='GET IN SUB'}
 
-/* ---------- your pet dinosaurs: they follow you, and you can ride them ---------- */
-const PET_KEYS=['dino:0']; // your Velociraptor
+/* ---------- your riding animal: it follows you and you can ride it. Pick it with CHOOSE ANIMAL TO RIDE ---------- */
+const DEFAULT_RIDE='dino:0'; // your Velociraptor
+const NO_RIDE={fish:1,seahorse:1,jelly:1,octo:1,star:1,squid:1,mermaid:1,person:1}; // swimmers and people can't be ridden on land
+function rideKey(){return SP[S.ride]&&canRide(S.ride)?S.ride:DEFAULT_RIDE}
+function canRide(k){const sp=SP[k];return!!sp&&!NO_RIDE[sp.def.plan]}
+function makePet(k){const sp=SP[k],inst=ANIMALS.make(sp),dino=k===DEFAULT_RIDE;
+  // little animals grow big enough to sit on (long thin ones, like snakes, only as far as 5 m long)
+  const big=dino?1:Math.max(1,Math.min(1.3/Math.max(.01,inst.h),5/Math.max(.01,inst.len)));inst.g.scale.setScalar(big);world.scene.add(inst.g);
+  const tag=makeIcon();tag.material=tag.material.clone();tag.material.map=iconTex(sp.e,'#8a2a14');tag.visible=true;tag.scale.setScalar(1.1/big);tag.position.y=inst.h+1/big;inst.g.add(tag);
+  return{sp,inst,x:car.x,z:car.z,yaw:car.yaw,side:-1,fast:dino,spd:clamp(6+sp.s*4,7,17),saddle:inst.h*big*.8,fw:dino?.4:clamp(inst.len*big*.2,.3,1.6),tag}}
 function ensurePets(){
-  if(world.pets||world.zoo||world.sea)return;world.pets=[];
-  PET_KEYS.forEach((k,i)=>{const inst=ANIMALS.make(SP[k]);world.scene.add(inst.g);
-    const tag=makeIcon();tag.material=tag.material.clone();tag.material.map=iconTex('🦖','#8a2a14');tag.visible=true;tag.scale.set(1.1,1.1,1);tag.position.y=inst.h+1;inst.g.add(tag);
-    world.pets.push({sp:SP[k],inst,x:car.x,z:car.z,yaw:car.yaw,side:-1,fast:true,saddle:inst.h*.8,tag})});
-  // your assistant comes along to help carry the animals you catch
-  const ai=ANIMALS.make(personSp('staff'));world.scene.add(ai.g);world.asst={inst:ai,x:car.x,z:car.z,yaw:0,pack:[],state:'follow'};
+  if(world.pets||world.sea)return;if(world.zoo&&!SP[S.ride])return; // in the zoo your ride only comes once you have chosen one
+  world.pets=[makePet(rideKey())];
+  // on safari your assistant comes along to help carry the animals you catch
+  if(!world.zoo&&!world.asst){const ai=ANIMALS.make(personSp('staff'));world.scene.add(ai.g);world.asst={inst:ai,x:car.x,z:car.z,yaw:0,pack:[],state:'follow'}}
 }
 function placePets(){ensurePets();if(!world.pets)return;for(const p of world.pets){const q=car.g.localToWorld(V(p.side*3.5,0,-1));p.x=q.x;p.z=q.z;p.yaw=car.yaw+Math.PI}
   const a=world.asst;if(a&&a.state==='follow'){const q=car.g.localToWorld(V(2.6,0,-.5));a.x=q.x;a.z=q.z}}
 function rideToggle(){
-  if(!safari.running||mode==='sub'||mode==='plane')return;if(mode==='car'){toast('Jump out of the truck first, then press R to ride a dinosaur!');return}
+  if(!safari.running||mode==='sub'||mode==='plane')return;if(mode==='car'){toast('Jump out of the truck first, then press R to ride your '+SP[rideKey()].n+'!');return}
   if(me.mount){dismount();return}
-  ensurePets();if(!world.pets){toast(world.sea?'No raptors in the Deep Blue Sea! Your Velociraptor is waiting on land.':'Your pet dinosaurs are waiting on safari!');return}
+  ensurePets();if(!world.pets){if(world.zoo){ridePicker();return}toast('No riding in the Deep Blue Sea! Your '+SP[rideKey()].n+' is waiting on land.');return}
   const p=world.pets.map(p=>[p,Math.hypot(p.x-me.x,p.z-me.z)]).sort((a,b)=>a[1]-b[1])[0];
   if(p[1]>9){toast('Walk closer to your '+p[0].sp.n+' to ride it');return}
   me.mount=p[0];p[0].tag.visible=false;me.x=p[0].x;me.z=p[0].z;toast('You jumped on your '+p[0].sp.n+'! Hold Shift to go even faster. Press R to get off.');setDriveUI();
 }
 function dismount(quiet){if(!me.mount)return;const p=me.mount;me.mount=null;p.tag.visible=true;me.x+=Math.cos(look.yaw)*2.5;me.z-=Math.sin(look.yaw)*2.5;if(!quiet)toast('You hopped off your '+p.sp.n+'.');setDriveUI()}
+// choose which animal to ride: your Velociraptor, or any animal you have caught
+function setRide(k){
+  if(!canRide(k)||!world||world.sea)return;S.ride=k;save();
+  if(me.mount){me.mount=null}for(const p of world.pets||[])world.scene.remove(p.inst.g);world.pets=null;ensurePets();
+  const p=world.pets[0];
+  if(mode==='foot'){p.x=me.x;p.z=me.z;p.yaw=look.yaw+Math.PI;me.mount=p;p.tag.visible=false;toast('You are riding your '+p.sp.n+'! Hold Shift to go faster. Press R to get off.',6000)}
+  else{placePets();toast('Your '+p.sp.n+' is ready! Jump out of the truck and press R to ride it.',6000)}
+  setDriveUI()}
+let rideUI=null,rideFind='',rideKeys=[];
+function closeRide(){if(rideUI)rideUI.hidden=true;RANGER.modal=false}
+function ridePicker(){
+  if(!safari.running||!world||mode==='sub'||mode==='plane')return;if(world.sea){toast('🐾 You can choose an animal to ride when you are back on land.');return}
+  if(!rideUI){rideUI=document.createElement('div');rideUI.className='rgOver';rideUI.id='rideUI';document.body.appendChild(rideUI);
+    rideUI.addEventListener('click',e=>{const b=e.target.closest('[data-ride],[data-close]');if(!b){if(e.target===rideUI)closeRide();return}const k=b.dataset.ride;closeRide();if(k)setRide(k)});
+    rideUI.addEventListener('input',e=>{rideFind=e.target.value.toLowerCase();rideGrid()});
+    addEventListener('keydown',e=>{if(rideUI.hidden)return;if(e.code==='Escape')closeRide();e.stopImmediatePropagation()},true)}
+  const cur=rideKey();rideFind='';
+  rideKeys=Object.keys(SP).filter(k=>(k===DEFAULT_RIDE||S.dex[k]||owns(k))&&canRide(k)).sort((a,b)=>(b===cur)-(a===cur)||SP[a].n.localeCompare(SP[b].n));
+  rideUI.innerHTML=`<div class="rgBox" style="width:min(780px,94vw);text-align:left"><button class="rgX" data-close="1" aria-label="Close">×</button>
+    <h2 style="margin:0 44px 4px 0">🐾 Choose an animal to ride</h2>
+    <p style="margin:0 0 10px;font-weight:700">Tap an animal to ride it. You can ride your Velociraptor and every animal you have caught. Little animals grow big so you can sit on them!</p>
+    <div class="rgTools"><input id="rideFind" placeholder="🔎 Find an animal…"><span id="rideCount"></span></div><div class="rgGrid" id="rideGrid"></div>
+    ${rideKeys.length<4?'<p style="margin:12px 0 0;font-weight:700">🥅 Catch more animals on safari and they will show up here.</p>':''}</div>`;
+  rideUI.hidden=false;RANGER.modal=true;rideGrid()}
+function rideGrid(){const cur=rideKey(),h=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),list=rideKeys.filter(k=>!rideFind||SP[k].n.toLowerCase().includes(rideFind));
+  $('#rideCount').textContent=rideKeys.length+(rideKeys.length===1?' animal':' animals')+' you can ride';
+  $('#rideGrid').innerHTML=list.map(k=>`<button class="rgT r${SP[k].r}" data-ride="${k}"${k===cur?' style="background:#c9f0c0;border-color:#2f7a4a"':''}><span class="e">${SP[k].e}</span><span class="n">${h(SP[k].n)}</span><span class="s">${k===cur?'✅ your ride':''}</span></button>`).join('')||'<p style="padding:20px">No animals match.</p>'}
 function updateAssistant(dt,time){
   const a=world.asst;if(!a)return;let tx,tz,spd=0;const tp=trailerPos();
   if(a.state==='follow'){
@@ -573,7 +606,7 @@ function updatePets(dt,time){
   if(!world.pets)return;
   world.pets.forEach((p,i)=>{
     let tx,tz,spd=0;
-    if(me.mount===p){const ox=p.x,oz=p.z,fw=p.fast?.4:1.6;p.x=me.x-Math.sin(look.yaw)*fw;p.z=me.z-Math.cos(look.yaw)*fw;spd=Math.hypot(p.x-ox,p.z-oz)/Math.max(dt,1e-3);p.yaw=look.yaw+Math.PI}
+    if(me.mount===p){const ox=p.x,oz=p.z,fw=p.fw;p.x=me.x-Math.sin(look.yaw)*fw;p.z=me.z-Math.cos(look.yaw)*fw;spd=Math.hypot(p.x-ox,p.z-oz)/Math.max(dt,1e-3);p.yaw=look.yaw+Math.PI}
     else{
       // follow you, or run along behind the truck
       if(mode==='car'){const q=car.g.localToWorld(V(p.side*3.5,0,11));tx=q.x;tz=q.z}else{tx=me.x+Math.cos(look.yaw)*p.side*3.5+Math.sin(look.yaw)*3;tz=me.z-Math.sin(look.yaw)*p.side*3.5+Math.cos(look.yaw)*3}
@@ -609,7 +642,7 @@ function updateCar(dt){
 }
 function updateFoot(dt){
   const turn=((keys.left?1:0)-(keys.right?1:0))||-pad.steer;look.yaw+=turn*2.2*dt;
-  const mv=((keys.up?1:0)-(keys.down?1:0))||(pad.gas-pad.brake),run=keys.run||pad.run,spd=me.mount?(me.mount.fast?(run?22:16):(run?15:11)):(run?8:5.5);
+  const mv=((keys.up?1:0)-(keys.down?1:0))||(pad.gas-pad.brake),run=keys.run||pad.run,spd=me.mount?(me.mount.fast?(run?22:16):me.mount.spd*(run?1.35:1)):(run?8:5.5);
   const deepW=world.sea&&!me.mount&&H(me.x,me.z)<-1.2,swim=deepW?.85:1;
   me.x-=Math.sin(look.yaw)*mv*spd*swim*dt;me.z-=Math.cos(look.yaw)*mv*spd*swim*dt;keepIn(me);collide(me,.5);
   const cl=o=>{const dx=me.x-o.x,dz=me.z-o.z,d=Math.hypot(dx,dz);if(d<o.r){me.x=o.x+dx/d*o.r;me.z=o.z+dz/d*o.r}};
