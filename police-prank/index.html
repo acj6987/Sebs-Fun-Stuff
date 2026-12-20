@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incoming Call…</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0b0f1a;
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .phone {
+    width: 360px;
+    max-width: 94vw;
+    height: 680px;
+    max-height: 94vh;
+    border-radius: 40px;
+    background: linear-gradient(180deg, #1c2541 0%, #0b132b 100%);
+    box-shadow: 0 0 0 10px #222, 0 20px 60px rgba(0,0,0,.6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 24px 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  .lights {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .4s;
+  }
+  .lights.on { opacity: 1; animation: siren 0.8s infinite; }
+  @keyframes siren {
+    0%, 49%   { box-shadow: inset 60px 0 80px -40px rgba(255,0,0,.55); }
+    50%, 100% { box-shadow: inset -60px 0 80px -40px rgba(0,80,255,.55); }
+  }
+  .status { font-size: 14px; color: #9fb3d9; letter-spacing: 1px; text-transform: uppercase; }
+  .avatar {
+    width: 110px; height: 110px; border-radius: 50%;
+    background: #3a506b;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 56px;
+    margin: 28px 0 16px;
+  }
+  .ringing .avatar { animation: pulse 1.2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(91,192,190,.7); }
+    100% { box-shadow: 0 0 0 30px rgba(91,192,190,0); }
+  }
+  .name { font-size: 26px; font-weight: 600; text-align: center; }
+  .sub { font-size: 15px; color: #9fb3d9; margin-top: 6px; }
+  .timer { font-size: 15px; color: #9fb3d9; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .caption {
+    margin-top: 28px;
+    min-height: 90px;
+    font-size: 17px;
+    line-height: 1.4;
+    text-align: center;
+    color: #e0e8ff;
+  }
+  .listening {
+    margin-top: 10px; font-size: 13px; color: #5bc0be;
+    display: none; align-items: center; gap: 8px;
+  }
+  .listening.show { display: flex; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #5bc0be; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .spacer { flex: 1; }
+  .buttons { display: flex; gap: 60px; }
+  .btn {
+    width: 72px; height: 72px; border-radius: 50%; border: none;
+    font-size: 30px; cursor: pointer; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .accept { background: #2ecc71; animation: wiggle 1s infinite; }
+  .decline { background: #e74c3c; }
+  @keyframes wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+  .label { font-size: 12px; color: #9fb3d9; text-align: center; margin-top: 6px; }
+  .manual {
+    margin-top: 18px;
+    background: transparent; border: 1px solid #3a506b; color: #9fb3d9;
+    padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer;
+    display: none;
+  }
+  .manual.show { display: inline-block; }
+
+  /* Reveal screen */
+  .reveal {
+    position: fixed; inset: 0;
+    background: radial-gradient(circle, #ff8a00, #e52e71);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px;
+    z-index: 10;
+  }
+  .reveal.show { display: flex; animation: pop .5s ease-out; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .reveal h1 { font-size: clamp(40px, 10vw, 96px); text-shadow: 4px 4px 0 rgba(0,0,0,.25); }
+  .reveal .robot { font-size: clamp(80px, 20vw, 160px); animation: bounce 0.6s infinite alternate; }
+  @keyframes bounce { to { transform: translateY(-20px); } }
+  .reveal p { font-size: 22px; margin-top: 16px; }
+  .reveal button {
+    margin-top: 30px; padding: 12px 26px; font-size: 18px; border-radius: 30px;
+    border: none; background: #fff; color: #e52e71; font-weight: 700; cursor: pointer;
+  }
+  .confetti {
+    position: fixed; top: -20px; width: 12px; height: 18px; z-index: 11;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  /* Start screen (so the person running the prank can set it up) */
+  .setup {
+    position: fixed; inset: 0; background: #0b0f1a; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 20px; text-align: center;
+  }
+  .setup h2 { font-size: 28px; }
+  .setup p { color: #9fb3d9; max-width: 420px; }
+  .setup input {
+    padding: 10px 14px; font-size: 18px; border-radius: 10px; border: none; width: 240px; text-align: center;
+  }
+  .setup button {
+    padding: 14px 30px; font-size: 20px; border-radius: 30px; border: none;
+    background: #2ecc71; color: #fff; font-weight: 700; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="setup" id="setup">
+  <h2>🚨 Prank Call Setup 🚨</h2>
+  <p>Who is "under arrest"?</p>
+  <input id="nameInput" value="Evelyn">
+  <p>Press start, then hand the phone/laptop to Dad. When he answers, the "policeman" talks. When Dad says <b>"I'm coming now"</b>, the prank is revealed!</p>
+  <button id="startBtn">Start the prank</button>
+</div>
+
+<div class="phone ringing" id="phone">
+  <div class="lights" id="lights"></div>
+  <div class="status" id="status">Incoming call</div>
+  <div class="avatar">👮</div>
+  <div class="name">Police Station</div>
+  <div class="sub" id="sub">mobile</div>
+  <div class="timer" id="timer"></div>
+  <div class="caption" id="caption"></div>
+  <div class="listening" id="listening"><span class="dot"></span> listening…</div>
+  <button class="manual" id="manualBtn">Dad said "I'm coming now" ➜</button>
+  <div class="spacer"></div>
+  <div class="buttons" id="callButtons">
+    <div>
+      <button class="btn decline" id="declineBtn">📞</button>
+      <div class="label">Decline</div>
+    </div>
+    <div>
+      <button class="btn accept" id="acceptBtn">📞</button>
+      <div class="label">Accept</div>
+    </div>
+  </div>
+</div>
+
+<div class="reveal" id="reveal">
+  <div class="robot">🤖</div>
+  <h1>JUST KIDDING!</h1>
+  <p>I'm AI! Nobody is under arrest 😂</p>
+  <button onclick="location.reload()">Do it again</button>
+</div>
+
+<script>
+  let kidName = "Evelyn";
+  let ringAudio, ringTimer, callTimer, seconds = 0;
+  let revealed = false;
+  let recognition = null;
+
+  const $ = id => document.getElementById(id);
+
+  // ---- Ringtone made with Web Audio (no files needed) ----
+  let audioCtx;
+  function ring() {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const playBurst = () => {
+      [0, 0.25].forEach(offset => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.frequency.value = 480;
+        const o2 = audioCtx.createOscillator();
+        o2.frequency.value = 620;
+        o.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+        const t = audioCtx.currentTime + offset;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+        o.start(t); o2.start(t); o.stop(t + 0.22); o2.stop(t + 0.22);
+      });
+    };
+    playBurst();
+    ringTimer = setInterval(playBurst, 1800);
+  }
+  function stopRing() { clearInterval(ringTimer); }
+
+  // ---- Voice ----
+  function pickVoice(prefer) {
+    const voices = speechSynthesis.getVoices();
+    const english = voices.filter(v => v.lang.startsWith("en"));
+    const male = english.find(v => /male|daniel|david|george|arthur|fred|alex|guy|ryan|thomas|oliver/i.test(v.name) && !/female/i.test(v.name));
+    if (prefer === "robot") return english.find(v => /zira|samantha|google us/i.test(v.name)) || english[0];
+    return male || english.find(v => v.lang === "en-GB") || english[0] || voices[0];
+  }
+
+  function say(text, opts = {}) {
+    return new Promise(resolve => {
+      $("caption").textContent = "“" + text + "”";
+      if (!("speechSynthesis" in window)) { setTimeout(resolve, 2500); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = pickVoice(opts.voice);
+      u.pitch = opts.pitch ?? 0.6;
+      u.rate = opts.rate ?? 0.9;
+      u.onend = resolve;
+      u.onerror = resolve;
+      speechSynthesis.speak(u);
+    });
+  }
+
+  // ---- Listen for "I'm coming now" ----
+  function startListening() {
+    $("listening").classList.add("show");
+    $("manualBtn").classList.add("show");
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return; // fallback button is already showing
+    recognition = new SR();
+    recognition.lang = "en-GB";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const heard = e.results[i][0].transcript.toLowerCase();
+        if (/coming|on my way|be right there|leaving now/.test(heard)) {
+          reveal();
+          return;
+        }
+      }
+    };
+    recognition.onend = () => { if (!revealed) { try { recognition.start(); } catch (_) {} } };
+    try { recognition.start(); } catch (_) {}
+  }
+
+  // ---- The call ----
+  async function answer() {
+    stopRing();
+    $("phone").classList.remove("ringing");
+    $("callButtons").style.display = "none";
+    $("status").textContent = "On call";
+    $("sub").textContent = "";
+    $("lights").classList.add("on");
+    callTimer = setInterval(() => {
+      seconds++;
+      $("timer").textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+    }, 1000);
+
+    await say("Hello. This is the police.");
+    await say(`Please can ${kidName}'s dad come to the police station.`);
+    await say(`${kidName} is under arrest.`);
+    if (revealed) return;
+    $("caption").textContent = "…";
+    startListening();
+  }
+
+  async function reveal() {
+    if (revealed) return;
+    revealed = true;
+    if (recognition) { recognition.onend = null; try { recognition.stop(); } catch (_) {} }
+    speechSynthesis.cancel();
+    clearInterval(callTimer);
+    $("lights").classList.remove("on");
+    $("listening").classList.remove("show");
+    $("manualBtn").classList.remove("show");
+    $("reveal").classList.add("show");
+    confetti();
+    await say("Just kidding! I'm A I!", { pitch: 1.4, rate: 1.05, voice: "robot" });
+  }
+
+  function confetti() {
+    const colors = ["#ffeb3b", "#4caf50", "#2196f3", "#fff", "#9c27b0", "#00e5ff"];
+    for (let i = 0; i < 120; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 2 + Math.random() * 3 + "s";
+      c.style.animationDelay = Math.random() * 1.5 + "s";
+      document.body.appendChild(c);
+    }
+  }
+
+  // ---- Wiring ----
+  $("startBtn").onclick = () => {
+    kidName = $("nameInput").value.trim() || "Evelyn";
+    $("setup").style.display = "none";
+    speechSynthesis.getVoices(); // warm up voice list
+    ring();
+  };
+  $("acceptBtn").onclick = answer;
+  $("declineBtn").onclick = answer; // no escape 😄
+  $("manualBtn").onclick = reveal;
+  // Secret key: press R to reveal any time
+  document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r" && $("setup").style.display === "none") reveal(); });
+</script>
+</body>
+</html>
