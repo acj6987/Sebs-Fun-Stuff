@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Incoming Call…</title>
-<meta name="claude:search" content="A pretend phone call prank page. A fake incoming call from a police station rings, a voice asks for a child to come downstairs and gives a silly reason she is in trouble, then a robot reveal screen with confetti says just kidding, I'm AI. Looks like a phone call screen with flashing red and blue lights.">
+<meta name="claude:search" content="A pretend phone call prank page. A fake incoming call from a police station rings, a voice asks for a child to come downstairs and gives a silly reason she is in trouble, then a robot reveal screen with confetti says just kidding, I'm AI. Looks like a plain incoming call screen, with police station background sounds.">
 
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -49,7 +49,7 @@
     width: 110px; height: 110px; border-radius: 50%;
     background: #3a506b;
     display: flex; align-items: center; justify-content: center;
-    font-size: 56px;
+    font-size: 40px; font-weight: 600; color: #e0e8ff; letter-spacing: 1px;
     margin: 28px 0 16px;
   }
   .ringing .avatar { animation: pulse 1.2s infinite; }
@@ -166,14 +166,12 @@
 </div>
 
 <div class="phone ringing" id="phone">
-  <div class="lights" id="lights"></div>
   <div class="banner" id="banner">PRACTICE – not calling anyone</div>
   <div class="status" id="status">Incoming call</div>
-  <div class="avatar">👤</div>
+  <div class="avatar">PL</div>
   <div class="name">Unknown</div>
   <div class="sub" id="sub">mobile</div>
   <div class="timer" id="timer"></div>
-  <div class="caption" id="caption"></div>
   <div class="controls" id="controls">
     <button id="doneBtn">Dad asked "What has she done?"</button>
     <button id="manualBtn">She came downstairs ➜</button>
@@ -227,11 +225,58 @@
       });
     };
     let n = 0;
-    const tick = () => { playBurst(); n++; $("caption").textContent = "Ring ring… ".repeat(Math.min(n, 4)).trim(); };
+    const tick = () => { playBurst(); n++; };
     tick();
     ringTimer = setInterval(tick, 2600);
   }
   function stopRing() { clearInterval(ringTimer); }
+
+  // ---- Police station background sounds (instead of sirens) ----
+  let ambience = [], noiseNode, noiseGain;
+  function noiseBuffer(sec) {
+    const b = audioCtx.createBuffer(1, audioCtx.sampleRate * sec, audioCtx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  function burst(freq, dur, vol, type = "bandpass", t = audioCtx.currentTime) {
+    const src = audioCtx.createBufferSource(); src.buffer = noiseBuffer(dur);
+    const f = audioCtx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 1.5;
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(t);
+  }
+  function beep(freq, dur, vol, t = audioCtx.currentTime) {
+    const o = audioCtx.createOscillator(); o.frequency.value = freq;
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + dur + 0.01);
+  }
+  // Police radio: chirp, crackle, chirp
+  function radio() {
+    const t = audioCtx.currentTime;
+    beep(1400, 0.07, 0.05, t);
+    burst(1800, 0.9, 0.06, "bandpass", t + 0.1);
+    beep(1000, 0.07, 0.05, t + 1.05);
+  }
+  // Someone typing up a report
+  function typing() {
+    const t = audioCtx.currentTime, n = 6 + Math.floor(Math.random() * 10);
+    for (let i = 0; i < n; i++) burst(3000 + Math.random() * 2000, 0.03, 0.08, "highpass", t + i * (0.09 + Math.random() * 0.1));
+  }
+  function startPoliceSounds() {
+    if (!audioCtx) return;
+    // quiet room hum / busy office
+    noiseNode = audioCtx.createBufferSource(); noiseNode.buffer = noiseBuffer(3); noiseNode.loop = true;
+    const f = audioCtx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 500;
+    noiseGain = audioCtx.createGain(); noiseGain.gain.value = 0.03;
+    noiseNode.connect(f); f.connect(noiseGain); noiseGain.connect(audioCtx.destination); noiseNode.start();
+    ambience.push(setInterval(() => { if (Math.random() < 0.6) radio(); }, 7000));
+    ambience.push(setInterval(() => { if (Math.random() < 0.7) typing(); }, 3500));
+    setTimeout(radio, 300);
+  }
+  function stopPoliceSounds() {
+    ambience.forEach(clearInterval); ambience = [];
+    try { noiseNode && noiseNode.stop(); } catch (_) {}
+  }
 
   // ---- Voice ----
   // Pick the most human-sounding voice the device has ("Natural"/"Online"/Google voices sound best).
@@ -253,7 +298,6 @@
 
   function say(text, kind = "police") {
     return new Promise(resolve => {
-      $("caption").textContent = "“" + text + "”";
       if (!("speechSynthesis" in window)) { setTimeout(resolve, 2500); return; }
       const u = new SpeechSynthesisUtterance(text);
       u.voice = pickVoice(kind);
@@ -318,7 +362,7 @@
     $("sub").textContent = "";
     $("controls").classList.add("show");
     if (!isPractice) $("phone").classList.add("blank");   // nothing on screen, just the voice
-    else $("lights").classList.add("on");
+    startPoliceSounds();
     callTimer = setInterval(() => {
       seconds++;
       $("timer").textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
@@ -337,7 +381,7 @@
     if (recognition) { recognition.onend = null; try { recognition.stop(); } catch (_) {} }
     speechSynthesis.cancel();
     $("controls").classList.remove("show");
-    $("lights").classList.remove("on");
+    stopPoliceSounds();
     await wait(400);
     await say(`Ah, there you are ${kidName}. Don't worry!`);
     await wait(300);
