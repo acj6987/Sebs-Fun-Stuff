@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Incoming Call…</title>
-<meta name="claude:search" content="A pretend phone call prank page. A fake incoming call from a police station rings, a voice asks for a child to come downstairs, then a robot reveal screen with confetti says just kidding, I'm AI. Looks like a phone call screen with flashing red and blue lights.">
+<meta name="claude:search" content="A pretend phone call prank page. A fake incoming call from a police station rings, a voice asks for a child to come downstairs and gives a silly reason she is in trouble, then a robot reveal screen with confetti says just kidding, I'm AI. Looks like a phone call screen with flashing red and blue lights.">
 
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -129,6 +129,16 @@
   .setup input {
     padding: 10px 14px; font-size: 18px; border-radius: 10px; border: none; width: 240px; text-align: center;
   }
+  /* Real prank: once Dad answers, the screen goes black - only the voice */
+  .phone.blank { background: #000; box-shadow: 0 0 0 10px #222; }
+  .phone.blank > *:not(.controls) { visibility: hidden; }
+  .phone.blank .controls { opacity: .35; }
+  .controls { display: none; flex-direction: column; gap: 10px; align-items: center; margin-top: 18px; }
+  .controls.show { display: flex; }
+  .controls button {
+    background: transparent; border: 1px solid #3a506b; color: #9fb3d9;
+    padding: 10px 16px; border-radius: 20px; font-size: 14px; cursor: pointer; min-width: 200px;
+  }
   .setup .small { font-size: 13px; }
   .setup .practice { background: #3a506b !important; font-size: 17px !important; padding: 10px 24px !important; }
   .banner {
@@ -149,7 +159,7 @@
   <h2>🚨 Prank Call Setup 🚨</h2>
   <p>What's her name?</p>
   <input id="nameInput" value="Evelyn">
-  <p>Press start, then hand the phone/laptop to Dad. It rings, Dad answers, and the "policeman" asks for her to come downstairs. When she comes down and talks (or you tap the button), a different voice says it's just a joke!</p>
+  <p>Press start, then hand the phone/laptop to Dad. It rings from "Unknown". When Dad answers the screen goes black, so it's just a policeman's voice. If Dad asks what she's done, tap the top button (or press W). When she comes downstairs, tap the bottom button (or press R) and the prank is revealed. The buttons are very faint on purpose!</p>
   <button id="startBtn">Start the prank</button>
   <button id="practiceBtn" class="practice">🧪 Practice call</button>
   <p class="small">Practice call is just a test on this screen. It doesn't call anyone.</p>
@@ -159,13 +169,15 @@
   <div class="lights" id="lights"></div>
   <div class="banner" id="banner">PRACTICE – not calling anyone</div>
   <div class="status" id="status">Incoming call</div>
-  <div class="avatar">👮</div>
-  <div class="name">Police Station</div>
+  <div class="avatar">👤</div>
+  <div class="name">Unknown</div>
   <div class="sub" id="sub">mobile</div>
   <div class="timer" id="timer"></div>
   <div class="caption" id="caption"></div>
-  <div class="listening" id="listening"><span class="dot"></span> listening…</div>
-  <button class="manual" id="manualBtn">She came downstairs ➜</button>
+  <div class="controls" id="controls">
+    <button id="doneBtn">Dad asked "What has she done?"</button>
+    <button id="manualBtn">She came downstairs ➜</button>
+  </div>
   <div class="spacer"></div>
   <div class="buttons" id="callButtons">
     <div>
@@ -189,7 +201,7 @@
 <script>
   let kidName = "Evelyn";
   let ringAudio, ringTimer, callTimer, seconds = 0;
-  let revealed = false;
+  let revealed = false, isPractice = false;
   let recognition = null;
 
   const $ = id => document.getElementById(id);
@@ -254,19 +266,42 @@
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  // ---- Wait until she comes downstairs and talks ----
+  // ---- Silly things a 7-year-old might have done ----
+  const excuses = [
+    name => `${name} drew a smiley face on a police car. With a crayon.`,
+    name => `${name} ate all the biscuits in the police station. Every single one.`,
+    name => `${name} put a whoopee cushion on the police chief's chair.`,
+    name => `${name} let all the hamsters out at the pet shop.`,
+    name => `${name} wouldn't stop doing cartwheels in the library.`,
+    name => `${name} told the ice cream van to give everyone free ice cream.`,
+    name => `${name} hid all the TV remotes in the street.`,
+  ];
+  let excuseIndex = Math.floor(Math.random() * excuses.length);
+  let onCall = false;
+
+  function whatHasSheDone() {
+    if (!onCall || revealed) return;
+    const line = excuses[excuseIndex++ % excuses.length](kidName);
+    speechSynthesis.cancel();
+    say("What has she done? Well.").then(() => say(line)).then(() => {
+      if (!revealed) say(`So please can ${kidName} come downstairs?`);
+    });
+  }
+
+  // ---- Listen (only works when opened as a file in Chrome, not in the link) ----
   function startListening() {
-    $("listening").classList.add("show");
-    $("manualBtn").classList.add("show");
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return; // the button is there instead
+    if (!SR) return; // the buttons are there instead
     recognition = new SR();
     recognition.lang = "en-GB";
     recognition.continuous = true;
     recognition.interimResults = false;
     recognition.onresult = e => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal && e.results[i][0].transcript.trim()) { reveal(); return; }
+        if (!e.results[i].isFinal) continue;
+        const heard = e.results[i][0].transcript.toLowerCase();
+        if (/what (has|did|have) she|what's she|what she('s)? done|what happened|why/.test(heard)) whatHasSheDone();
+        else if (/i'm here|i am here|it's me|it is me/.test(heard)) reveal();
       }
     };
     recognition.onend = () => { if (!revealed) { try { recognition.start(); } catch (_) {} } };
@@ -276,38 +311,41 @@
   // ---- The call ----
   async function answer() {
     stopRing();
+    onCall = true;
     $("phone").classList.remove("ringing");
     $("callButtons").style.display = "none";
     $("status").textContent = "On call";
     $("sub").textContent = "";
-    $("lights").classList.add("on");
+    $("controls").classList.add("show");
+    if (!isPractice) $("phone").classList.add("blank");   // nothing on screen, just the voice
+    else $("lights").classList.add("on");
     callTimer = setInterval(() => {
       seconds++;
       $("timer").textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
     }, 1000);
+    startListening();
 
     await wait(800);
     await say("Hello? This is the police. Listen please.");
     await say(`It's about ${kidName}.`);
     await say(`Please can ${kidName} come downstairs? Can I hear her voice?`);
-    if (revealed) return;
-    $("caption").textContent = "…";
-    startListening();
   }
 
   async function reveal() {
-    if (revealed) return;
+    if (!onCall || revealed) return;
     revealed = true;
     if (recognition) { recognition.onend = null; try { recognition.stop(); } catch (_) {} }
     speechSynthesis.cancel();
-    $("listening").classList.remove("show");
-    $("manualBtn").classList.remove("show");
+    $("controls").classList.remove("show");
     $("lights").classList.remove("on");
-    await wait(500);
+    await wait(400);
+    await say(`Ah, there you are ${kidName}. Don't worry!`);
+    await wait(300);
     // A different voice takes over
     await say("That's OK. I'm just kidding. I'm actually A I!", "ai");
     await say("OK, bye!", "ai");
     clearInterval(callTimer);
+    $("phone").classList.remove("blank");
     $("status").textContent = "Call ended";
     await wait(700);
     $("reveal").classList.add("show");
@@ -330,6 +368,7 @@
   // ---- Wiring ----
   function begin(practice) {
     kidName = $("nameInput").value.trim() || "Evelyn";
+    isPractice = practice;
     if (practice) $("banner").classList.add("show");
     $("setup").style.display = "none";
     speechSynthesis.getVoices(); // warm up voice list
@@ -340,8 +379,14 @@
   $("acceptBtn").onclick = answer;
   $("declineBtn").onclick = answer; // no escape 😄
   $("manualBtn").onclick = reveal;
-  // Secret key: press R to reveal any time
-  document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r" && $("setup").style.display === "none") reveal(); });
+  $("doneBtn").onclick = whatHasSheDone;
+  // Secret keys: W = "what has she done?" answer, R = reveal
+  document.addEventListener("keydown", e => {
+    if (!onCall) return;
+    const k = e.key.toLowerCase();
+    if (k === "r") reveal();
+    if (k === "w") whatHasSheDone();
+  });
 </script>
 </body>
 </html>
