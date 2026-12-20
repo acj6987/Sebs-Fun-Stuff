@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Incoming Call…</title>
-<meta name="claude:search" content="A pretend phone call prank page. A fake incoming call from a police station rings, a deep voice says a child is under arrest, then a robot reveal screen with confetti says just kidding, I'm AI. Looks like a phone call screen with flashing red and blue lights.">
+<meta name="claude:search" content="A pretend phone call prank page. A fake incoming call from a police station rings, a voice asks for a child to come downstairs, then a robot reveal screen with confetti says just kidding, I'm AI. Looks like a phone call screen with flashing red and blue lights.">
 
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -147,9 +147,9 @@
 
 <div class="setup" id="setup">
   <h2>🚨 Prank Call Setup 🚨</h2>
-  <p>Who is "under arrest"?</p>
+  <p>What's her name?</p>
   <input id="nameInput" value="Evelyn">
-  <p>Press start, then hand the phone/laptop to Dad. When he answers, the "policeman" talks. When Dad says <b>"I'm coming now"</b>, the prank is revealed!</p>
+  <p>Press start, then hand the phone/laptop to Dad. It rings, Dad answers, and the "policeman" asks for her to come downstairs. When she comes down and talks (or you tap the button), a different voice says it's just a joke!</p>
   <button id="startBtn">Start the prank</button>
   <button id="practiceBtn" class="practice">🧪 Practice call</button>
   <p class="small">Practice call is just a test on this screen. It doesn't call anyone.</p>
@@ -165,7 +165,7 @@
   <div class="timer" id="timer"></div>
   <div class="caption" id="caption"></div>
   <div class="listening" id="listening"><span class="dot"></span> listening…</div>
-  <button class="manual" id="manualBtn">Dad said "I'm coming now" ➜</button>
+  <button class="manual" id="manualBtn">She came downstairs ➜</button>
   <div class="spacer"></div>
   <div class="buttons" id="callButtons">
     <div>
@@ -182,7 +182,7 @@
 <div class="reveal" id="reveal">
   <div class="robot">🤖</div>
   <h1>JUST KIDDING!</h1>
-  <p>I'm AI! Nobody is under arrest 😂</p>
+  <p>I'm actually AI! OK bye 👋😂</p>
   <button onclick="location.reload()">Do it again</button>
 </div>
 
@@ -199,65 +199,74 @@
   function ring() {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const playBurst = () => {
-      [0, 0.25].forEach(offset => {
+      [0, 0.6].forEach(offset => {
         const o = audioCtx.createOscillator();
         const g = audioCtx.createGain();
-        o.frequency.value = 480;
+        o.frequency.value = 400;
         const o2 = audioCtx.createOscillator();
-        o2.frequency.value = 620;
+        o2.frequency.value = 450;
         o.connect(g); o2.connect(g); g.connect(audioCtx.destination);
         const t = audioCtx.currentTime + offset;
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-        o.start(t); o2.start(t); o.stop(t + 0.22); o2.stop(t + 0.22);
+        g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+        g.gain.setValueAtTime(0.25, t + 0.38);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+        o.start(t); o2.start(t); o.stop(t + 0.45); o2.stop(t + 0.45);
       });
     };
-    playBurst();
-    ringTimer = setInterval(playBurst, 1800);
+    let n = 0;
+    const tick = () => { playBurst(); n++; $("caption").textContent = "Ring ring… ".repeat(Math.min(n, 4)).trim(); };
+    tick();
+    ringTimer = setInterval(tick, 2600);
   }
   function stopRing() { clearInterval(ringTimer); }
 
   // ---- Voice ----
-  function pickVoice(prefer) {
-    const voices = speechSynthesis.getVoices();
-    const english = voices.filter(v => v.lang.startsWith("en"));
-    const male = english.find(v => /male|daniel|david|george|arthur|fred|alex|guy|ryan|thomas|oliver/i.test(v.name) && !/female/i.test(v.name));
-    if (prefer === "robot") return english.find(v => /zira|samantha|google us/i.test(v.name)) || english[0];
-    return male || english.find(v => v.lang === "en-GB") || english[0] || voices[0];
+  // Pick the most human-sounding voice the device has ("Natural"/"Online"/Google voices sound best).
+  function pickVoice(kind) {
+    const en = speechSynthesis.getVoices().filter(v => v.lang.startsWith("en"));
+    const score = v => {
+      let n = 0;
+      if (/natural|online|neural|premium|enhanced/i.test(v.name)) n += 10;
+      if (/google/i.test(v.name)) n += 5;
+      if (v.lang === "en-GB") n += 2;
+      const male = /\bmale\b|daniel|david|george|arthur|guy|ryan|thomas|oliver|james|brian|mark|eric|christopher|andrew/i.test(v.name) && !/female/i.test(v.name);
+      const female = /female|libby|sonia|samantha|serena|kate|zira|aria|jenny|emma|hazel|susan|martha|ava/i.test(v.name);
+      if (kind === "police" && male) n += 4;
+      if (kind === "ai" && female) n += 4;
+      return n;
+    };
+    return en.sort((a, b) => score(b) - score(a))[0] || speechSynthesis.getVoices()[0];
   }
 
-  function say(text, opts = {}) {
+  function say(text, kind = "police") {
     return new Promise(resolve => {
       $("caption").textContent = "“" + text + "”";
       if (!("speechSynthesis" in window)) { setTimeout(resolve, 2500); return; }
       const u = new SpeechSynthesisUtterance(text);
-      u.voice = pickVoice(opts.voice);
-      u.pitch = opts.pitch ?? 0.6;
-      u.rate = opts.rate ?? 0.9;
+      u.voice = pickVoice(kind);
+      u.pitch = kind === "police" ? 0.9 : 1.1; // close to normal = sounds like a person
+      u.rate = 0.95;
       u.onend = resolve;
       u.onerror = resolve;
       speechSynthesis.speak(u);
     });
   }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  // ---- Listen for "I'm coming now" ----
+  // ---- Wait until she comes downstairs and talks ----
   function startListening() {
     $("listening").classList.add("show");
     $("manualBtn").classList.add("show");
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return; // fallback button is already showing
+    if (!SR) return; // the button is there instead
     recognition = new SR();
     recognition.lang = "en-GB";
     recognition.continuous = true;
-    recognition.interimResults = true;
+    recognition.interimResults = false;
     recognition.onresult = e => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        const heard = e.results[i][0].transcript.toLowerCase();
-        if (/coming|on my way|be right there|leaving now/.test(heard)) {
-          reveal();
-          return;
-        }
+        if (e.results[i].isFinal && e.results[i][0].transcript.trim()) { reveal(); return; }
       }
     };
     recognition.onend = () => { if (!revealed) { try { recognition.start(); } catch (_) {} } };
@@ -277,9 +286,10 @@
       $("timer").textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
     }, 1000);
 
-    await say("Hello. This is the police.");
-    await say(`Please can ${kidName}'s dad come to the police station.`);
-    await say(`${kidName} is under arrest.`);
+    await wait(800);
+    await say("Hello? This is the police. Listen please.");
+    await say(`It's about ${kidName}.`);
+    await say(`Please can ${kidName} come downstairs? Can I hear her voice?`);
     if (revealed) return;
     $("caption").textContent = "…";
     startListening();
@@ -290,13 +300,18 @@
     revealed = true;
     if (recognition) { recognition.onend = null; try { recognition.stop(); } catch (_) {} }
     speechSynthesis.cancel();
-    clearInterval(callTimer);
-    $("lights").classList.remove("on");
     $("listening").classList.remove("show");
     $("manualBtn").classList.remove("show");
+    $("lights").classList.remove("on");
+    await wait(500);
+    // A different voice takes over
+    await say("That's OK. I'm just kidding. I'm actually A I!", "ai");
+    await say("OK, bye!", "ai");
+    clearInterval(callTimer);
+    $("status").textContent = "Call ended";
+    await wait(700);
     $("reveal").classList.add("show");
     confetti();
-    await say("Just kidding! I'm A I!", { pitch: 1.4, rate: 1.05, voice: "robot" });
   }
 
   function confetti() {
