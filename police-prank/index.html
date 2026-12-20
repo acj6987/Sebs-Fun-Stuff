@@ -148,6 +148,7 @@
     border: none; border-radius: 18px; cursor: pointer; }
   .controller .big:disabled { opacity: .3; cursor: default; }
   .controller .b1 { background: #2980b9; } .controller .b2 { background: #8e44ad; } .controller .b3 { background: #27ae60; }
+  .controller .b4 { background: #c0392b; font-size: 18px; padding: 14px; }
   .controller .key { font-size: 13px; font-weight: 400; opacity: .8; display: block; margin-top: 4px; }
   .controller .saying { min-height: 56px; max-width: 420px; color: #e0e8ff; font-size: 17px; }
   .setup .small { font-size: 13px; }
@@ -184,6 +185,7 @@
   <button class="big b1" id="cStart">1. Policeman starts talking<span class="key">press 1</span></button>
   <button class="big b2" id="cDone" disabled>2. Dad asked "What has she done?"<span class="key">press 2</span></button>
   <button class="big b3" id="cDown" disabled>3. She came downstairs – reveal!<span class="key">press 3</span></button>
+  <button class="big b4" id="cEnd">🛑 End call (stop everything)<span class="key">press 0</span></button>
   <div class="saying" id="saying"></div>
 </div>
 
@@ -458,6 +460,16 @@
     answer();
   }
   function cDown() { if (!onCall || revealed) return; $("cDone").disabled = true; $("cDown").disabled = true; reveal(); }
+  function endCall() {
+    revealed = true; onCall = false;
+    speechSynthesis.cancel();
+    stopPoliceSounds();
+    if (recognition) { recognition.onend = null; try { recognition.stop(); } catch (_) {} }
+    clearInterval(callTimer);
+    ["cStart", "cDone", "cDown", "cEnd"].forEach(id => $(id).disabled = true);
+    $("saying").textContent = "Call ended. Hang up the phone too!";
+  }
+  $("cEnd").onclick = endCall;
   $("cStart").onclick = cStart;
   $("cDone").onclick = whatHasSheDone;
   $("cDown").onclick = cDown;
@@ -466,6 +478,7 @@
     if (e.key === "1") cStart();
     if (e.key === "2") whatHasSheDone();
     if (e.key === "3") cDown();
+    if (e.key === "0") endCall();
   });
   $("practiceBtn").onclick = () => begin(true);
   $("acceptBtn").onclick = answer;
