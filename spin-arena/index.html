@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Spin Arena – Battle Tops</title>
+<meta name="claude:search" content="A spinning-top battle game for kids. Pick an original battle top or build your own, aim and launch it into a round stadium, then dash and steady to knock your rival out. Play against the computer or a friend on the same screen, scoring spin finishes, ring outs and burst finishes.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #0b0f2a; color: #fff;
@@ -91,6 +92,10 @@
   .pm { width: 40px; height: 40px; border-radius: 10px; border: none; font-size: 22px; font-weight: bold; color: #fff; background: #3a4370; }
   input[type=text] { font-size: 20px; padding: 10px; border-radius: 10px; border: 2px solid #4a5174; background: #151a3d; color: #fff; flex: 1; min-width: 0; font-family: inherit; }
   #preview { width: 150px; height: 150px; }
+  #pop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  #pop.on { display: flex; }
+  #pop .box { background: #1d2452; border: 3px solid #4a5174; border-radius: 18px; padding: 20px; max-width: 380px; text-align: center; font-size: 20px; }
+  #pop .btns { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
   .help { max-width: 560px; line-height: 1.5; font-size: 17px; }
   .help li { margin-bottom: 6px; }
 </style>
@@ -174,6 +179,8 @@
     </ol>
   </div>
 </section>
+
+<div id="pop"><div class="box"><div id="popText"></div><div class="btns" id="popBtns"></div></div></div>
 
 <script>
 "use strict";
@@ -522,6 +529,16 @@ window.simulateBattles = function (idA, idB, n = 200, skill = 1) {
 
 // ================= UI: MENU =================
 const $ = s => document.querySelector(s);
+function popup(text, buttons) {
+  $('#popText').textContent = text;
+  const row = $('#popBtns'); row.innerHTML = '';
+  buttons.forEach(([label, cls, fn]) => {
+    const b = document.createElement('button'); b.className = 'small ' + cls; b.textContent = label;
+    b.onclick = () => { SFX.tap(); $('#pop').classList.remove('on'); if (fn) fn(); };
+    row.appendChild(b);
+  });
+  $('#pop').classList.add('on');
+}
 function show(id) {
   document.querySelectorAll('.screen').forEach(e => e.classList.toggle('active', e.id === id));
   if (id === 'menu') refreshMenu();
@@ -569,9 +586,9 @@ function renderPick() {
     card.addEventListener('click', ev => {
       if (ev.target.classList.contains('del')) {
         ev.stopPropagation();
-        if (confirm(`Delete "${s.name}" forever? This can't be undone.`)) {
+        popup(`Delete "${s.name}" forever? You can't get it back.`, [['🗑️ Yes, delete', 'red', () => {
           SAVE.custom = SAVE.custom.filter(c => c.id !== s.id); writeSave(); renderPick();
-        }
+        }], ['Keep it', 'green']]);
         return;
       }
       choose(s);
@@ -757,7 +774,9 @@ function endRound() {
 }
 
 $('#quitBtn').addEventListener('click', () => {
-  if (B.phase === 'matchEnd' || confirm('Quit this match and go back to the menu?')) { B.phase = 'idle'; show('menu'); }
+  const quit = () => { B.phase = 'idle'; show('menu'); };
+  if (B.phase === 'matchEnd') quit();
+  else popup('Quit this match and go back to the menu?', [['🏠 Quit', 'red', quit], ['Keep playing', 'green']]);
 });
 
 // ================= RENDER =================
@@ -935,8 +954,8 @@ $('#bSave').addEventListener('click', () => {
   const top = { id: 'c_' + Date.now().toString(36), name: name.slice(0, 20), type: BD.type, c1: BD.c1, c2: BD.c2, blades: BD.blades, atk: BD.atk, def: BD.def, sta: BD.sta, spd: BD.spd };
   SAVE.custom.push(top); writeSave();
   SFX.finish();
-  alert(`"${top.name}" is saved! Find it at the top of the pick screen.`);
   show('menu');
+  popup(`⭐ "${top.name}" is saved! You'll find it at the top of the pick screen.`, [['Yay!', 'green']]);
 });
 (function previewLoop() {
   const c = $('#preview'), cx = c.getContext('2d'); let a = 0;
