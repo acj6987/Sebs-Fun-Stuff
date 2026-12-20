@@ -129,6 +129,14 @@
   .setup input {
     padding: 10px 14px; font-size: 18px; border-radius: 10px; border: none; width: 240px; text-align: center;
   }
+  .setup .small { font-size: 13px; }
+  .setup .practice { background: #3a506b !important; font-size: 17px !important; padding: 10px 24px !important; }
+  .banner {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: #ffeb3b; color: #222; font-weight: 700; font-size: 12px;
+    padding: 4px 12px; border-radius: 12px; display: none; white-space: nowrap; z-index: 2;
+  }
+  .banner.show { display: block; }
   .setup button {
     padding: 14px 30px; font-size: 20px; border-radius: 30px; border: none;
     background: #2ecc71; color: #fff; font-weight: 700; cursor: pointer;
@@ -143,10 +151,13 @@
   <input id="nameInput" value="Evelyn">
   <p>Press start, then hand the phone/laptop to Dad. When he answers, the "policeman" talks. When Dad says <b>"I'm coming now"</b>, the prank is revealed!</p>
   <button id="startBtn">Start the prank</button>
+  <button id="practiceBtn" class="practice">🧪 Practice call</button>
+  <p class="small">Practice call is just a test on this screen. It doesn't call anyone.</p>
 </div>
 
 <div class="phone ringing" id="phone">
   <div class="lights" id="lights"></div>
+  <div class="banner" id="banner">PRACTICE – not calling anyone</div>
   <div class="status" id="status">Incoming call</div>
   <div class="avatar">👮</div>
   <div class="name">Police Station</div>
@@ -302,12 +313,15 @@
   }
 
   // ---- Wiring ----
-  $("startBtn").onclick = () => {
+  function begin(practice) {
     kidName = $("nameInput").value.trim() || "Evelyn";
+    if (practice) $("banner").classList.add("show");
     $("setup").style.display = "none";
     speechSynthesis.getVoices(); // warm up voice list
     ring();
-  };
+  }
+  $("startBtn").onclick = () => begin(false);
+  $("practiceBtn").onclick = () => begin(true);
   $("acceptBtn").onclick = answer;
   $("declineBtn").onclick = answer; // no escape 😄
   $("manualBtn").onclick = reveal;
