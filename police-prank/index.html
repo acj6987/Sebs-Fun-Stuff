@@ -132,13 +132,24 @@
   /* Real prank: once Dad answers, the screen goes black - only the voice */
   .phone.blank { background: #000; box-shadow: 0 0 0 10px #222; }
   .phone.blank > *:not(.controls) { visibility: hidden; }
-  .phone.blank .controls { opacity: .35; }
+  .phone.blank .controls { opacity: 0; }
   .controls { display: none; flex-direction: column; gap: 10px; align-items: center; margin-top: 18px; }
   .controls.show { display: flex; }
   .controls button {
     background: transparent; border: 1px solid #3a506b; color: #9fb3d9;
     padding: 10px 16px; border-radius: 20px; font-size: 14px; cursor: pointer; min-width: 200px;
   }
+  .setup .ctrl { background: #e67e22 !important; }
+  .controller { position: fixed; inset: 0; background: #0b0f1a; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; z-index: 5; }
+  .controller.show { display: flex; }
+  .controller h2 { font-size: 26px; }
+  .controller .big { width: min(420px, 92vw); padding: 22px; font-size: 22px; font-weight: 700; color: #fff;
+    border: none; border-radius: 18px; cursor: pointer; }
+  .controller .big:disabled { opacity: .3; cursor: default; }
+  .controller .b1 { background: #2980b9; } .controller .b2 { background: #8e44ad; } .controller .b3 { background: #27ae60; }
+  .controller .key { font-size: 13px; font-weight: 400; opacity: .8; display: block; margin-top: 4px; }
+  .controller .saying { min-height: 56px; max-width: 420px; color: #e0e8ff; font-size: 17px; }
   .setup .small { font-size: 13px; }
   .setup .practice { background: #3a506b !important; font-size: 17px !important; padding: 10px 24px !important; }
   .banner {
@@ -159,10 +170,21 @@
   <h2>🚨 Prank Call Setup 🚨</h2>
   <p>What's her name?</p>
   <input id="nameInput" value="Evelyn">
-  <p>Press start, then hand the phone/laptop to Dad. It rings from "Unknown". When Dad answers the screen goes black, so it's just a policeman's voice. If Dad asks what she's done, tap the top button (or press W). When she comes downstairs, tap the bottom button (or press R) and the prank is revealed. The buttons are very faint on purpose!</p>
-  <button id="startBtn">Start the prank</button>
+  <button id="controllerBtn" class="ctrl">🎮 Controller – I control it from upstairs</button>
+  <p class="small">Ring Dad from a phone on loudspeaker, put it next to this screen, and press the big buttons here. Dad only hears it – he never sees this screen.</p>
+  <button id="startBtn">📱 Start the prank on this phone (hand it to Dad)</button>
+  <p class="small">Press this, then hand the phone to Dad. It rings from "Unknown". When Dad answers the screen goes black, so it's just a policeman's voice. The buttons are invisible on the black screen: tap the middle-top for "What has she done?" and just below it for "She came downstairs".</p>
   <button id="practiceBtn" class="practice">🧪 Practice call</button>
   <p class="small">Practice call is just a test on this screen. It doesn't call anyone.</p>
+</div>
+
+<div class="controller" id="controller">
+  <h2>🎮 Prank controller</h2>
+  <p class="small" style="color:#9fb3d9">Only you see this. Dad hears it through the phone call.</p>
+  <button class="big b1" id="cStart">1. Policeman starts talking<span class="key">press 1</span></button>
+  <button class="big b2" id="cDone" disabled>2. Dad asked "What has she done?"<span class="key">press 2</span></button>
+  <button class="big b3" id="cDown" disabled>3. She came downstairs – reveal!<span class="key">press 3</span></button>
+  <div class="saying" id="saying"></div>
 </div>
 
 <div class="phone ringing" id="phone">
@@ -199,7 +221,7 @@
 <script>
   let kidName = "Evelyn";
   let ringAudio, ringTimer, callTimer, seconds = 0;
-  let revealed = false, isPractice = false;
+  let revealed = false, isPractice = false, isController = false;
   let recognition = null;
 
   const $ = id => document.getElementById(id);
@@ -299,6 +321,7 @@
   function say(text, kind = "police") {
     return new Promise(resolve => {
       if (!("speechSynthesis" in window)) { setTimeout(resolve, 2500); return; }
+      if (isController) $("saying").textContent = "Saying: “" + text + "”";
       const u = new SpeechSynthesisUtterance(text);
       u.voice = pickVoice(kind);
       u.pitch = kind === "police" ? 0.9 : 1.1; // close to normal = sounds like a person
@@ -419,6 +442,31 @@
     ring();
   }
   $("startBtn").onclick = () => begin(false);
+  // Controller mode: no fake phone, just big buttons for the person running the prank
+  $("controllerBtn").onclick = () => {
+    kidName = $("nameInput").value.trim() || "Evelyn";
+    isController = true;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    speechSynthesis.getVoices();
+    $("setup").style.display = "none";
+    $("phone").style.display = "none";
+    $("controller").classList.add("show");
+  };
+  function cStart() {
+    if (onCall) return;
+    $("cStart").disabled = true; $("cDone").disabled = false; $("cDown").disabled = false;
+    answer();
+  }
+  function cDown() { if (!onCall || revealed) return; $("cDone").disabled = true; $("cDown").disabled = true; reveal(); }
+  $("cStart").onclick = cStart;
+  $("cDone").onclick = whatHasSheDone;
+  $("cDown").onclick = cDown;
+  document.addEventListener("keydown", e => {
+    if (!isController) return;
+    if (e.key === "1") cStart();
+    if (e.key === "2") whatHasSheDone();
+    if (e.key === "3") cDown();
+  });
   $("practiceBtn").onclick = () => begin(true);
   $("acceptBtn").onclick = answer;
   $("declineBtn").onclick = answer; // no escape 😄
