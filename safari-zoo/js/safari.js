@@ -30,7 +30,7 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
 async function buildSafari(c,progress){
   const E=ENV[c.hab],r=rng(hash(c.id));
   const scene=new T.Scene();safariScene=scene;
-  world={c,E,scene,ponds:[],cols:new Map(),animals:[],net:null,respawn:[],waters:[],sea:!!c.sea,maxAn:c.sea?75:c.id==='africa'?65:50};
+  world={c,E,scene,ponds:[],cols:new Map(),animals:[],net:null,respawn:[],waters:[],sea:!!c.sea,maxAn:c.total||(c.sea?75:c.id==='africa'?65:50)};
   const skyKey=NATURE.skyFor(c.hab);if(progress)progress('Painting the sky…');await Promise.all([NATURE.loadSky(skyKey),NATURE.loadGround([c.hab]),NATURE.loadPlants()]);
   world.sky=NATURE.setupSky(R,scene,E,{sky:skyKey});
   if(c.sea){world.islands=[{x:0,z:0,r:72,hill:4}];
@@ -69,12 +69,13 @@ async function buildSafari(c,progress){
   sub.on=false;sub.g=null;plane.on=false;plane.g=null;plane.star=0;
   // build each animal shape once, showing progress
   // every curated animal comes each visit, plus a random mix of the extra ones (animals you haven't found yet come first)
-  {const got=new Set(caughtList(c)),all=c.animals.map((a,i)=>c.id+':'+i).filter(k=>!SP[k].def.gone&&(!got.has(k)||SP[k].def.always)),ex=all.filter(k=>SP[k].def.x).sort(()=>Math.random()-.5).sort((a,b)=>(S.dex[a]?1:0)-(S.dex[b]?1:0));
+  if(c.pool)world.pool=c.pool.slice(); // visiting a friend: the animals here are the ones your friend has
+  else{const got=new Set(caughtList(c)),all=c.animals.map((a,i)=>c.id+':'+i).filter(k=>!SP[k].def.gone&&(!got.has(k)||SP[k].def.always)),ex=all.filter(k=>SP[k].def.x).sort(()=>Math.random()-.5).sort((a,b)=>(S.dex[a]?1:0)-(S.dex[b]?1:0));
    world.pool=all.filter(k=>!SP[k].def.x).concat(RANGER.pickTrip(c,ex,c.sea?16:22).sort(()=>Math.random()-.5))}
   const list=world.pool.map(k=>SP[k]).concat(S.cages.map(x=>SP[x.k]),[SP[rideKey()]],c.kingdom?[...new Set((S.park||[]).map(an=>an.k))].map(k=>SP[k]):[]);
   for(let i=0;i<list.length;i++){if(!ANIMALS.isBuilt(list[i])){progress('Waking up the animals… '+(i+1)+'/'+list.length);await nextFrame();ANIMALS.species(list[i])}}
   // pterodactyls circling high in the sky over Dino Zone
-  if(!c.kingdom)buildDNA(scene,c);else world.dnaVials=[];
+  if(!c.kingdom&&!c.friend)buildDNA(scene,c);else world.dnaVials=[];
   if(c.hab==='dino'){const fl=makeFlyers(scene,SP['dino:3'],10,{x:0,z:0},[60,240],[35,80],1.6),smoke=world.tick;world.flyers=fl;
     world.tick=(dt,time)=>{if(smoke)smoke(dt,time);updateFlyers(fl,dt,time,H)}}
   refreshCages();
@@ -82,7 +83,7 @@ async function buildSafari(c,progress){
   if(c.kingdom){buildKingdom(scene);return}
   world.pool.forEach(k=>spawnAnimal(true,SP[k]));
   while(world.animals.length<world.maxAn)spawnAnimal(true);
-  buildPotion(scene,c);
+  if(c.friend)FRIENDS.buildHomePortal(scene);else buildPotion(scene,c);
 }
 
 // Mount Kilimanjaro far away on the horizon, blue in the haze with snow on top
@@ -368,7 +369,7 @@ function updateAnimals(dt,time){
     else if(a.state==='sleep'){a.vx*=.8;a.vz*=.8;a.graze=1;a.soar=0;if((a.sleepT-=dt)<=0&&(!G||G.members[0]===a)){for(const m of G?G.members:[a])if(m.state==='sleep'){m.state='wander';m.graze=0;m.t=0}}}
     else if(a.state==='rest'){a.vx*=.9;a.vz*=.9;if((a.restT-=dt)<=0){a.state='wander';a.graze=0}}
     else if(a.state==='tired'){a.tired-=dt;a.vx*=.9;a.vz*=.9;a.stam=Math.min(1,a.stam+dt*.2);if(a.tired<=0){a.state='wander';a.stam=1}}
-    else{const scareR=a.sp.def.mate?(mode==='car'?55:32):r===3?(mode==='car'?28:20):r===2?(mode==='car'?20:14):0;
+    else{const scareR=(a.sp.def.mate?(mode==='car'?55:32):r===3?(mode==='car'?28:20):r===2?(mode==='car'?20:14):0)*(gear('treats')&&!a.sp.def.chase?.55:1);
       const herdRun=G&&G.fleeT>0&&r>=2;
       if(r>=2&&(d<scareR||herdRun)&&a.stam>0){if(G&&d<scareR)G.fleeT=3;
         const chase=a.sp.def.chase&&d>4;if(chase&&a.state!=='flee'&&mode==='foot')toast('ROAR! The '+a.sp.n+' is chasing you! Run back to the truck!');
@@ -445,12 +446,13 @@ function updateAnimals(dt,time){
 function aimTarget(){
   const f=V(0,0,-1).applyQuaternion(cam.quaternion);let best=null,bs=1e9;
   for(const a of world.animals){if(a.state==='netted'||a.state==='caught'||!a.m.g.visible)continue;
-    const p=V(a.x,a.m.g.position.y+a.m.h*.5,a.z),d=p.clone().sub(cam.position),dist=d.length();if(dist>40)continue;
+    const p=V(a.x,a.m.g.position.y+a.m.h*.5,a.z),d=p.clone().sub(cam.position),dist=d.length();if(dist>(gear('lens')?90:40))continue;
     const ang=f.angleTo(d.normalize());if(ang<.32){const sc=ang*30+dist;if(sc<bs){bs=sc;best={a,dist}}}}
   return best}
 function toggleNet(){me.noNet=!me.noNet;if(netRig)netRig.visible=!me.noNet&&mode==='foot';setDriveUI();toast(me.noNet?'🎣 You put your net away. Press N to get it out again.':'🎣 You got your net out!')}
 function throwNet(){
-  if(!safari.running)return;if(me.noNet&&mode==='foot'&&!(world.zoo&&inLab())){toast('Your net is put away! Press N (or the NET button) to get it out.');return}if(mode==='plane'){planeCatch();return}
+  if(!safari.running)return;if(world.c&&world.c.friend){toast('🌀 These animals belong to '+world.c.friend.name+'! Press G to ask for a swap.');return}
+  if(me.noNet&&mode==='foot'&&!(world.zoo&&inLab())){toast('Your net is put away! Press N (or the NET button) to get it out.');return}if(mode==='plane'){planeCatch();return}
   if(!world.zoo&&(rescueHurt()||collectBones()))return;
   if(world.c.kingdom){toast('🦖 These are your own dinosaurs! They live free here in your Dino Kingdom.');return}
   if(mode==='car'){toast('Jump out of the truck first! Press E.');return}
@@ -461,7 +463,7 @@ function throwNet(){
   if(me.pack.length>=PACK){toast('You are already leading '+PACK+' animals! Take them to the cages first.');return}
   const t=aimTarget();
   if(!t){toast('Look right at an animal to aim your net');return}
-  if(t.dist>(mode==='sub'?26:16)){toast('Too far away! Get closer to the '+t.a.sp.n);return}
+  if(t.dist>(mode==='sub'?26:16)*(gear('net')?1.8:1)){toast('Too far away! Get closer to the '+t.a.sp.n);return}
   if(t.a.sp.def.mate&&Math.hypot(t.a.x-me.x,t.a.z-me.z)-t.a.m.rad>10){toast('💖 Creep up until you are 10 metres from the '+t.a.sp.n+', then throw!');return}
   const a=t.a,dur=.45,tx=a.x+a.vx*dur,tz=a.z+a.vz*dur;
   world.net={a,t:0,dur,start:cam.position.clone().add(V(.3,-.2,0).applyQuaternion(cam.quaternion)),end:V(tx,H(tx,tz)+a.alt+a.m.h*.5,tz),mesh:makeNetMesh()};
@@ -623,7 +625,7 @@ function updatePets(dt,time){
 function updateCar(dt){
   if(car.toss)truckToss(dt);const stuck=!!car.toss||car.dead; // thrown through the air, or wrecked: the controls do nothing
   const gas=stuck?0:keys.up?1:pad.gas,brk=stuck?0:keys.down?1:pad.brake,up=gas>.05,dn=brk>.05,turn=stuck?0:((keys.left?1:0)-(keys.right?1:0))||-pad.steer;
-  const deep=world.sea&&H(car.x,car.z)<-.9,wet=deep||inPond(car.x,car.z)&&world.c.hab!=='polar',max=deep?15:wet?7:world.zoo?34:21;
+  const deep=world.sea&&H(car.x,car.z)<-.9,wet=deep||inPond(car.x,car.z)&&world.c.hab!=='polar',max=(deep?15:wet?7:world.zoo?34:21)*(gear('turbo')?1.35:1);
   if(up)car.v+=(car.v<0?16:8)*gas*dt;if(dn)car.v-=(car.v>0?16:7)*brk*dt;
   if(!up&&!dn)car.v*=Math.pow(.35,dt);
   car.v=clamp(car.v,-7,max);
@@ -646,7 +648,7 @@ function updateCar(dt){
 }
 function updateFoot(dt){
   const turn=((keys.left?1:0)-(keys.right?1:0))||-pad.steer;look.yaw+=turn*2.2*dt;
-  const mv=((keys.up?1:0)-(keys.down?1:0))||(pad.gas-pad.brake),run=keys.run||pad.run,spd=me.mount?(me.mount.fast?(run?22:16):me.mount.spd*(run?1.35:1)):(run?8:5.5);
+  const mv=((keys.up?1:0)-(keys.down?1:0))||(pad.gas-pad.brake),run=keys.run||pad.run,spd=me.mount?(me.mount.fast?(run?22:16):me.mount.spd*(run?1.35:1)):(run?8:5.5)*(gear('shoes')?1.4:1);
   const deepW=world.sea&&!me.mount&&H(me.x,me.z)<-1.2,swim=deepW?.85:1;
   me.x-=Math.sin(look.yaw)*mv*spd*swim*dt;me.z-=Math.cos(look.yaw)*mv*spd*swim*dt;keepIn(me);collide(me,.5);
   const cl=o=>{const dx=me.x-o.x,dz=me.z-o.z,d=Math.hypot(dx,dz);if(d<o.r){me.x=o.x+dx/d*o.r;me.z=o.z+dz/d*o.r}};
@@ -694,7 +696,7 @@ let hudT=0;
 function hud(){
   const tag=$('#tag'),pr=$('#prompt');let target=null;
   if(mode==='foot'||mode==='sub')target=aimTarget();
-  else{let bd=60;for(const a of world.animals){const d=Math.hypot(a.x-car.x,a.z-car.z);if(d<bd&&!(a.sp.def.mate&&d>22&&a.state!=='follow')){const v=V(a.x,a.m.g.position.y+a.m.h,a.z).project(cam);if(v.z<1&&Math.abs(v.x)<.8&&Math.abs(v.y)<.9){bd=d;target={a,dist:d}}}}}
+  else{let bd=gear('lens')?120:60;for(const a of world.animals){const d=Math.hypot(a.x-car.x,a.z-car.z);if(d<bd&&!(a.sp.def.mate&&d>22&&a.state!=='follow')){const v=V(a.x,a.m.g.position.y+a.m.h,a.z).project(cam);if(v.z<1&&Math.abs(v.x)<.8&&Math.abs(v.y)<.9){bd=d;target={a,dist:d}}}}}
   world.target=target;if(target)RANGER.spot(target.a.sp);
   $('#cross').classList.toggle('on',!!(target&&(mode==='foot'&&target.dist<=16||mode==='sub'&&target.dist<=26)));
   if(target){const a=target.a,v=V(a.x,a.m.g.position.y+a.m.h+.4,a.z).project(cam);
@@ -709,9 +711,10 @@ function hud(){
   else   if(mode==='plane'&&plane.star)msg=plane.launchT>0?'🚀 Countdown… hold on tight!':plane.homing?'🛬 Autopilot: flying home to the Launch Room…':'🚀 <b>W</b> faster · <b>S</b> slower · <b>A D</b> turn · <b>Space</b> up to space · <b>Shift</b> down · <b>P</b> fly home · '+Math.round(plane.y)+' m high';
   else if(mode==='plane'){const t=planeTarget();msg=t?`Press <b>F</b> to catch the ${t.n}!`:'✈️ <b>W</b> faster · <b>S</b> slower · <b>A D</b> turn · <b>Space</b> up · <b>Shift</b> down · <b>F</b> catch · <b>P</b> land'}
   else if(mode==='sub')msg=target&&target.dist<=26?`Press <b>F</b> to catch the ${target.a.sp.n}!`:'🚢 <b>W</b> go · <b>A D</b> turn · <b>Space</b> up · <b>Shift</b> dive · <b>F</b> catch · <b>E</b> snorkel · <b>B</b> truck';
+  else if(FRIENDS.hint())msg=FRIENDS.hint();
   else if(paddockHint())msg=paddockHint();
   else if(world.c.kingdom&&nearHatchery())msg='🥚 Press <b>G</b> to hatch Blue, Rexy or another famous dinosaur';
-  else if(world.zoo)msg=labHint()||(nearArena(mode==='car'?car.x:me.x,mode==='car'?car.z:me.z)?(zoo.stage?'🎪 Press <b>G</b> to end the show':'🎪 Press <b>G</b> to put an animal from your truck on the stage'):'')||dzHint()||barnHint()||foodHint()||eggHint()||(mode==='car'?'<b>W A S D</b> to drive · go through a doorway to drive inside a dome · <b>G</b> food':'Walk around · <b>Space</b> jump · <b>E</b> by the truck to get in');
+  else if(world.zoo)msg=labHint()||(nearArena(mode==='car'?car.x:me.x,mode==='car'?car.z:me.z)?(zoo.stage?'🎪 Press <b>G</b> to end the show':'🎪 Press <b>G</b> to put an animal from your truck on the stage'):'')||FRIENDS.zooHint()||dzHint()||barnHint()||foodHint()||eggHint()||(mode==='car'?'<b>W A S D</b> to drive · go through a doorway to drive inside a dome · <b>G</b> food':'Walk around · <b>Space</b> jump · <b>E</b> by the truck to get in');
   else if(mode==='car')msg=target&&target.dist<30?`A <b>${target.a.sp.n}</b>! Stop and press <b>E</b> to jump out`:'<b>W A S D</b> to drive · drag to look around · find an animal';
   else if(me.pack.length){const tp=trailerPos(),n=me.pack.length,nm=n>1?n+' animals':'the '+me.pack[0].sp.n;msg=Math.hypot(me.x-tp.x,me.z-tp.z)<7.5*TS?`Press <b>E</b> to put ${nm} in the cages`:`Leading <b>${nm}</b> (${n}/${PACK}) · catch more with <b>F</b> or walk back to the cages`}
   else if(world.sea&&H(me.x,me.z)<-1.2&&!target)msg='🤿 Swimming! <b>Space</b> up · <b>Shift</b> dive · <b>F</b> net · <b>E</b> by the '+(sub.on?'submarine':'truck')+' to get in';

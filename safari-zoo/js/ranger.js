@@ -103,7 +103,7 @@ function tagHint(sp){return real(sp.k)&&!has(sp.k,PHOTO)?' <b class="rgNew">📷
 function photo(){
   if(typeof world==='undefined'||!world||curView!=='drive')return;
   const t=world.target;flash();
-  if(!t||t.dist>80){toast(t?'📷 Too far away. Get a little closer!':'📷 Point your camera at an animal first.');return}
+  if(!t||t.dist>(gear('lens')?160:80)){toast(t?'📷 Too far away. Get a little closer!':'📷 Point your camera at an animal first.');return}
   const sp=t.a.sp;if(!real(sp.k)){toast('📷 Lovely photo of your '+sp.n+'!');return}
   mark(sp.k,SPOT);
   if(mark(sp.k,PHOTO)){const c=5*sp.r;S.coins+=c;addXP(XP.photo);save();if(typeof coins==='function')coins();card(sp.k,'📷 New photo for your Field Guide! +'+c+' 🪙');check()}

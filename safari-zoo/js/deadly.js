@@ -112,7 +112,7 @@ function truckReset(){car.hp=100;car.toss=null;car.dead=0;car.roll=0;car.air=0;c
 // an animal `size` metres long hits the truck from (ax,az). Big animals throw it over; at no health it is wrecked.
 function truckHit(sp,size,ax,az){
   if(mode!=='car'||car.toss||car.dead||car.safe>0||!safari.running)return false;
-  const big=size>=5,dmg=Math.round(clamp(size*3.2,7,40));car.hp=Math.max(0,(car.hp==null?100:car.hp)-dmg);car.calm=0;
+  const big=size>=5,dmg=Math.round(clamp(size*3.2,7,40)*(gear('armor')?.5:1));car.hp=Math.max(0,(car.hp==null?100:car.hp)-dmg);car.calm=0;
   const dx=car.x-ax,dz=car.z-az,d=Math.hypot(dx,dz)||1,dead=car.hp<=0,ic=sp.cont==='dino'?'🦖':'💥';
   world.shake=big?2.2:1.2;
   if(big||dead){const push=big?10:4;car.toss={t:0,dur:dead&&big?2:1.5,vx:dx/d*push,vz:dz/d*push,h:big?5.5:1.6,turns:dead?(big?1.5:.25):1,dead};car.v=0;
@@ -125,7 +125,7 @@ function truckToss(dt){const t=car.toss;t.t+=dt;const k=Math.min(1,t.t/t.dur),e=
   car.air=Math.sin(k*Math.PI)*t.h;car.roll=t.turns*2*Math.PI*e;
   if(k>=1){car.toss=null;car.air=0;world.shake=1.8;if(t.dead)truckWreck();else{car.roll=0;toast('😮‍💨 Phew! Your truck landed back on its wheels. '+Math.round(car.hp)+'% left. Get out of there!',3500)}}}
 function truckWreck(){
-  car.dead=1;car.hp=0;car.newT=9;car.v=0;
+  car.dead=1;car.hp=0;car.newT=gear('mech')?3:9;car.v=0;
   // you scramble out of the wreck
   me.x=car.x-Math.cos(car.yaw)*3.6;me.z=car.z+Math.sin(car.yaw)*3.6;collide(me,.5);me.y=HW(me.x,me.z);me.vy=0;
   look.yaw=car.yaw+look.yaw;look.pitch=0;mode='foot';footRig.visible=true;netRig.visible=!me.noNet;

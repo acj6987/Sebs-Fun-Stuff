@@ -54,7 +54,7 @@ function buildZoo(){
   zoo.cols.push(...NATURE.scatter(scene,types,Math.round(1600*QUALITY.trees),rr=>{const x=(rr()-.5)*1400,z=40-rr()*2600;
     return(Math.abs(x)<ROAD+10+MEGA*2+40||x>0&&x<ULTRA.x+ULTRA.R+40)&&z<60?null:V(x,0,z)},r));
   NATURE.scatter(scene,types,Math.round(260*QUALITY.trees),rr=>{const x=(rr()-.5)*900,z=60+rr()*300;return Math.abs(x)<110&&z<190?null:V(x,0,z)},r);
-  buildEntrance();buildFoodStore();buildNursery();buildFamilyPens();buildDoctor();buildLab();buildStaffArea();buildLaunchRoom();buildArena();buildDeadly();
+  buildEntrance();buildFoodStore();buildNursery();buildFamilyPens();buildDoctor();buildLab();buildStaffArea();buildLaunchRoom();buildArena();buildDeadly();FRIENDS.buildZooPortal();
   // planes flying high over the zoo
   zoo.skyPlanes=[0,1,2].map(i=>{const g=planeModel();g.scale.setScalar(1.6);scene.add(g);return{g,a:i*2.1,r:350+i*120,h:110+i*35,spd:(i%2?-1:1)*(30+i*6),cx:0,cz:-500}});
   // entrance gate
@@ -281,6 +281,7 @@ function zooCamera(dt){
 }
 function focusArea(id){const A=zoo.areas.get(id);if(!A)return;const w=zoo.cam.w;w.tx=A.x;w.tz=A.z;w.dist=A.R0*2.6;w.pitch=Math.max(.45,Math.min(w.pitch,.8))}
 function zooTick(dt,time){
+  FRIENDS.tick(dt,time);
   updateZooAnimals(dt,time);updateVisitors(dt,time);updateTours(dt,time);updateDinoTour(dt);updateRides(dt,time);
   if(zoo.flyers)updateFlyers(zoo.flyers,dt,time,()=>0);
   if(zoo.helix)zoo.helix.rotation.y+=dt*.8;updateLab(dt);updateArena(dt,time);workersFeed(dt);updateShow(dt,time);updateLaunchShow(dt);
@@ -788,6 +789,7 @@ function nearStore(){return Math.abs(car.x-FOOD.x)<FOOD.D/2+12&&Math.abs(car.z-F
 function domeAt(x,z){return[...zoo.areas.values()].find(a=>Math.hypot(x-a.x,z-a.z)<a.R0-3)||null}
 // G: load food at the store, or drop food in the dome you are in
 function foodAction(){
+  if(world&&!world.zoo&&world.c.friend){FRIENDS.open();return}
   if(world&&!world.zoo){if(world.c.kingdom&&paddockDrop())return;if(world.c.kingdom&&nearHatchery()){openHatchery();return}callDreams();return}
   if(!(world&&world.zoo))return;
   // use where YOU are: in the truck or walking about
@@ -795,6 +797,7 @@ function foodAction(){
   if(inLab()||nearLab(px,pz)){openLab();return}
   if(nearArena(px,pz)){openArena();return}
   if(nearDeadly(px,pz)){dzOpen();return}
+  if(FRIENDS.nearPortal(px,pz)){FRIENDS.open();return}
   {const bA=nearBarn(px,pz);if(bA&&(bA.area.barn||[]).length){openRelease(bA.area.id);return}}if(nearNursery(px,pz)&&dropEggs())return;if(nearPens(px,pz)&&dropFamily())return;if(nearDoctor(px,pz)&&visitDoctor())return;const f=truckFood();
   if(nearStore()){if(f.meat>=FOOD.max&&f.hay>=FOOD.max){toast('Your truck is full of food! Drive it to a dome and press G to feed the animals.');return}
     f.meat=FOOD.max;f.hay=FOOD.max;save();showFood();toast('🥩🌾 Loaded '+FOOD.max+' crates of meat and '+FOOD.max+' bales of hay onto your truck! Take them to the domes and press G.');return}
@@ -1065,6 +1068,7 @@ const SHOP=[
   ...[['#c4843a','Sandy'],['#d8251f','Red'],['#2a5bd7','Blue'],['#ff5fae','Pink'],['#2f9a4a','Green'],['#1d1d22','Black'],['#ffd23a','Yellow']].map(([c,n])=>({id:'paint'+c,e:'🎨',n:n+' truck paint',cost:300,col:c,buy(){S.shop.paint=c;return'Your truck is painted '+n.toLowerCase()+'! You will see it next time you drive.'}}))];
 function openShop(){renderShop();$('#shopPanel').hidden=false}
 function renderShop(){
+  if(renderMarket())return; // the Equipment and Animals shelves
   $('#shopCoins').textContent='🪙 '+S.coins.toLocaleString()+' coins · '+(S.shop.workers||0).toLocaleString()+' workers · '+((S.dreamBonus?6:2)+(S.shop.shuttles||0)).toLocaleString()+' safari cars';
   const done=it=>it.once&&S.shop.hayTruck||it.max&&(S.shop.helpers||0)>=it.max;
   $('#shopList').innerHTML=SHOP.map(it=>`<button data-buy="${it.id}" ${S.coins<it.cost||done(it)?'disabled':''}>${it.col?`<i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${it.col}"></i> `:it.e+' '}${it.n}<small>🪙 ${it.cost}</small></button>`).join('');
