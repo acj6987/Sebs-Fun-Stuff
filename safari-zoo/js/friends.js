@@ -79,6 +79,10 @@ function drawHome(){
   let h='<h2>🌀 Friends</h2><p>Visit a friend\'s animals, say hi, swap an animal or have a friendly battle.</p>';
   if(box.length)h+='<h3>📬 Your post</h3>'+box.map((it,i)=>'<div class="frPost">'+postText(it)+(it.t==='swap'?'<div class="frBtns"><button class="hi" data-yes="'+i+'">✅ Swap</button><button class="no" data-no="'+i+'">❌ No thanks</button></div>':'')+'</div>').join('')+
     (box.some(it=>it.t!=='swap')?'<div class="frBtns" style="justify-content:center"><button class="no" data-clear="1">🧹 Tidy away the post I have read</button></div>':'');
+  // say plainly who is playing, because a new player's empty zoo is easy to mistake for a lost zoo
+  const me=meP(),mineN=Object.keys(kindsOf(S,1)).length,big=fr.map(f=>{const s=loadOf(f.id);return{f,n:s?Object.keys(kindsOf(s,1)).length:0}}).sort((a,b)=>b.n-a.n)[0];
+  h+='<div class="frPost" style="border-color:#6a4ab8;background:#f1eaff">🙋 You are playing as <b>'+esc(me.name)+'</b>, with '+mineN+' kind'+(mineN===1?'':'s')+' of animal in your zoo.'+(fr.length?' <button class="frGo" data-players="1" style="padding:5px 12px;font-size:13px;margin-left:6px">👤 Change player</button>':'')+'</div>';
+  if(big&&big.n>=3&&mineN*4<big.n&&(S.xp||0)<60)h+='<div class="frPost">🤔 <b>Looking for your own zoo?</b> You are playing as <b>'+esc(me.name)+'</b>, a new player who has hardly any animals yet. The zoo with '+big.n+' kinds of animal belongs to the player called <b>'+esc(big.f.name)+'</b>. If that is really you, switch back and all your animals will be yours again.<div class="frBtns"><button data-switch="'+big.f.id+'">👤 Play as '+esc(big.f.name)+'</button></div></div>';
   h+='<h3>👫 Friends on this device</h3>';
   if(!fr.length)h+='<div class="frCard"><b class="nm">Nobody else plays here yet</b><small>A brother, sister or friend can have their own zoo on this device. Press 👤 on the map and choose New player. A new player starts with no animals, so they need to go on safari and catch some before there is anything to visit.</small></div>';
   for(const f of fr){const s=loadOf(f.id),ks=s?Object.keys(kindsOf(s,1)):[],r=rankOf(s&&s.xp),bt=s&&s.bt||{};
@@ -199,6 +203,8 @@ function onClick(e){
   if(d.close){close();return}
   if(d.home){view='home';B=null;draw();return}
   if(d.view){view=d.view;draw();return}
+  if(d.players){close();if(typeof CLOUD!=='undefined'&&CLOUD.open)CLOUD.open();return}
+  if(d.switch){const pl=roster();if(pl.list.some(x=>x.id===d.switch)){save();pl.cur=d.switch;try{localStorage.setItem(PK,JSON.stringify(pl))}catch(e){}location.reload()}return}
   if(d.copy){const t=document.getElementById('frCode');if(t){t.select();const done=()=>toast('📋 Copied! Now give the code to your friend.',5000);
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,()=>{try{document.execCommand('copy');done()}catch(e){toast('Press and hold the code, then choose Copy.')}});else{try{document.execCommand('copy');done()}catch(e){toast('Press and hold the code, then choose Copy.')}}}return}
   if(d.addpal){const r=addPal((document.getElementById('frPaste')||{}).value);
