@@ -12,9 +12,13 @@ function roster(){try{const p=JSON.parse(localStorage.getItem(PK)||'null');if(p&
 const keyOf=id=>id==='main'?'safariZoo1':'safariZoo1_'+id;
 function meP(){const p=roster();return p.list.find(x=>x.id===p.cur)}
 function others(){const p=roster();return p.list.filter(x=>x.id!==p.cur)}
-function nameOf(id){const f=roster().list.find(x=>x.id===id);return f?f.name:'Your friend'}
-function loadOf(id){try{return JSON.parse(localStorage.getItem(keyOf(id))||'null')}catch(e){return null}}
-function change(id,fn){const s=loadOf(id);if(!s)return false;fn(s);s.at=Date.now();try{localStorage.setItem(keyOf(id),JSON.stringify(s));return true}catch(e){return false}}
+// friends on other devices: you add them with their zoo code. It is a picture of their zoo on the day they made the code.
+function pals(){return Array.isArray(S.pals)?S.pals:(S.pals=[])}
+const palOf=id=>pals().find(x=>x.id===id);
+function nameOf(id){const f=roster().list.find(x=>x.id===id)||palOf(id);return f?f.name:'Your friend'}
+function loadOf(id){const p=palOf(id);if(p){let u=1;const animals=[];for(const k in p.kinds)if(SP[k])for(let i=0;i<p.kinds[k];i++)animals.push({uid:u++,k});return{xp:p.xp||0,areas:[{animals,barn:[]}],holding:[],code:1}}
+  try{return JSON.parse(localStorage.getItem(keyOf(id))||'null')}catch(e){return null}}
+function change(id,fn){if(palOf(id))return false;const s=loadOf(id);if(!s)return false;fn(s);s.at=Date.now();try{localStorage.setItem(keyOf(id),JSON.stringify(s));return true}catch(e){return false}}
 function post(id,item){return change(id,s=>{const me=meP();(s.inbox=s.inbox||[]).push(Object.assign({at:Date.now(),from:me.name,fromId:me.id},item));if(s.inbox.length>30)s.inbox.splice(0,s.inbox.length-30)})}
 // every list in a saved zoo that holds animals living there
 function lists(s){return[s.holding||[],...(s.areas||[]).flatMap(a=>[a.animals||[],a.barn||[]]),s.deadly||[]]}
@@ -22,6 +26,18 @@ function kindsOf(s,park){const c={};for(const l of park?[...lists(s),s.park||[]]
 function canSwap(an){const sp=SP[an.k],d=sp&&sp.def;return!!d&&sp.cont!=='mix'&&!an.preg&&!an.born&&!d.mate&&!d.unique&&!d.lagoon&&!d.monthly}
 function swapKinds(s){const c={};for(const l of lists(s))for(const an of l)if(canSwap(an))c[an.k]=(c[an.k]||0)+1;return c}
 function takeOne(s,k){for(const l of lists(s)){const i=l.findIndex(an=>an.k===k&&canSwap(an));if(i>=0)return l.splice(i,1)[0]}return null}
+const b64={to:t=>btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),from:t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/'))))};
+// my zoo code: my player name, my ranger points and up to 90 kinds of my animals. Nothing else.
+function myCode(){const c=kindsOf(S,1);let ks=Object.keys(c);if(ks.length>90){ks.sort(()=>Math.random()-.5);ks=ks.slice(0,90)}
+  const g={};for(const k of ks){const[cont,i]=k.split(':');(g[cont]=g[cont]||[]).push(i+(c[k]>1?'*'+Math.min(c[k],20):''))}for(const k in g)g[k]=g[k].join(' ');
+  return'SZD1.'+b64.to(JSON.stringify({n:meP().name.slice(0,20),x:Math.round(S.xp||0),k:g}))}
+// reading a friend's code: only a name, a number and animals this game knows are kept
+function readCode(text){try{const t=String(text||'').replace(/\s+/g,'');if(!t.startsWith('SZD1.')||t.length>6000)return null;const o=JSON.parse(b64.from(t.slice(5)));
+    const name=String(o.n||'').replace(/[^\p{L}\p{N} _-]/gu,'').trim().slice(0,20)||'Friend',kinds={};let n=0;
+    for(const cont in o.k||{})for(const part of String(o.k[cont]).split(' ')){const[i,c]=part.split('*'),k=cont+':'+i;if(SP[k]&&SP[k].cont!=='mix'&&n<120){kinds[k]=clamp(parseInt(c)||1,1,20);n++}}
+    return n?{id:'pal_'+name.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),name,xp:clamp(Math.round(+o.x)||0,0,1e7),kinds,at:Date.now()}:null}catch(e){return null}}
+function addPal(text){const p=readCode(text);if(!p)return null;if(p.name===meP().name&&JSON.stringify(Object.keys(p.kinds).sort())===JSON.stringify(Object.keys(kindsOf(S,1)).filter(k=>p.kinds[k]).sort())&&Object.keys(p.kinds).length===Math.min(90,Object.keys(kindsOf(S,1)).length))return'me';
+  const i=pals().findIndex(x=>x.id===p.id);if(i>=0)S.pals[i]=p;else S.pals.push(p);if(S.pals.length>30)S.pals.shift();save();return p}
 function rankOf(xp){let r=RANGER.RANKS[0];for(const q of RANGER.RANKS)if((xp||0)>=q[0])r=q;return r}
 const sortN=ks=>ks.sort((a,b)=>SP[a].n.localeCompare(SP[b].n));
 
@@ -50,7 +66,7 @@ function open(id,v){if(!el)build();fid=id||null;view=v||'home';pick={give:null,w
 function close(){if(!el)return;el.hidden=true;B=null;RANGER.modal=false;paint()}
 function isOpen(){return!!el&&!el.hidden}
 function frame(inner){el.innerHTML='<div class="frBox"><button class="x" data-close="1" aria-label="Close">×</button>'+inner+'</div>'}
-function draw(){if(view==='hi')drawHi();else if(view==='swap')drawSwap();else if(view==='team')drawTeam();else if(view==='battle')drawBattle();else drawHome()}
+function draw(){if(view==='mycode')drawMyCode();else if(view==='addcode')drawAddCode();else if(view==='hi')drawHi();else if(view==='swap')drawSwap();else if(view==='team')drawTeam();else if(view==='battle')drawBattle();else drawHome()}
 
 function postText(it){const f=esc(it.from||'A friend');
   if(it.t==='hi')return'👋 <b>'+f+'</b> says: '+esc(HELLOS[it.msg]||HELLOS[0]);
@@ -63,13 +79,21 @@ function drawHome(){
   let h='<h2>🌀 Friends</h2><p>Visit a friend\'s animals, say hi, swap an animal or have a friendly battle.</p>';
   if(box.length)h+='<h3>📬 Your post</h3>'+box.map((it,i)=>'<div class="frPost">'+postText(it)+(it.t==='swap'?'<div class="frBtns"><button class="hi" data-yes="'+i+'">✅ Swap</button><button class="no" data-no="'+i+'">❌ No thanks</button></div>':'')+'</div>').join('')+
     (box.some(it=>it.t!=='swap')?'<div class="frBtns" style="justify-content:center"><button class="no" data-clear="1">🧹 Tidy away the post I have read</button></div>':'');
-  h+='<h3>👫 Your friends</h3>';
-  if(!fr.length)h+='<div class="frCard"><b class="nm">Nobody here yet</b><small>Friends are the other players on this device. Make a player for your brother, sister or friend, and you can visit each other through the portal.</small><div class="frBtns"><button data-players="1">👤 Add a player</button></div></div>';
+  h+='<h3>👫 Friends on this device</h3>';
+  if(!fr.length)h+='<div class="frCard"><b class="nm">Nobody else plays here yet</b><small>A brother, sister or friend can have their own zoo on this device. Press 👤 on the map and choose New player. A new player starts with no animals, so they need to go on safari and catch some before there is anything to visit.</small></div>';
   for(const f of fr){const s=loadOf(f.id),ks=s?Object.keys(kindsOf(s,1)):[],r=rankOf(s&&s.xp),bt=s&&s.bt||{};
-    h+='<div class="frCard"><b class="nm">'+r[2]+' '+esc(f.name)+'</b><small>'+(s?esc(r[1])+' · '+ks.length+' kind'+(ks.length===1?'':'s')+' of animal'+(bt.w?' · 🏆 '+bt.w+' battle win'+(bt.w>1?'s':''):''):'Has not started their zoo yet')+'</small>'+
+    h+='<div class="frCard"><b class="nm">'+r[2]+' '+esc(f.name)+'</b><small>'+(ks.length?esc(r[1])+' · '+ks.length+' kind'+(ks.length===1?'':'s')+' of animal'+(bt.w?' · 🏆 '+bt.w+' battle win'+(bt.w>1?'s':''):''):'Has not caught any animals yet, so there is nothing to visit. Switch to '+esc(f.name)+' with the 👤 button and go on safari!')+'</small>'+
       '<div class="frBtns"><button data-visit="'+f.id+'" '+(ks.length?'':'disabled')+'>🌀 Visit</button><button class="hi" data-hi="'+f.id+'" '+(s?'':'disabled')+'>👋 Say hi</button><button class="sw" data-swap="'+f.id+'" '+(ks.length?'':'disabled')+'>🔁 Swap</button><button class="bt" data-team="'+f.id+'" '+(ks.length?'':'disabled')+'>⚔️ Battle</button></div></div>'}
-  h+='<div class="frNote">🔒 Friends are players on this device. Nothing is sent over the internet, and hellos are picked from a list.</div>';
+  h+='<h3>🌍 Friends on other devices</h3>';
+  for(const f of pals()){const ks=Object.keys(f.kinds).filter(k=>SP[k]),r=rankOf(f.xp);
+    h+='<div class="frCard"><b class="nm">'+r[2]+' '+esc(f.name)+'</b><small>'+esc(r[1])+' · '+ks.length+' kind'+(ks.length===1?'':'s')+' of animal · from their zoo code</small>'+
+      '<div class="frBtns"><button data-visit="'+f.id+'" '+(ks.length?'':'disabled')+'>🌀 Visit</button><button class="bt" data-team="'+f.id+'" '+(ks.length?'':'disabled')+'>⚔️ Battle</button><button class="no" data-drop="'+f.id+'">🗑️ Remove</button></div></div>'}
+  h+='<div class="frCard" style="border-style:dashed"><small style="margin:0 0 8px">Swap zoo codes with a friend who plays on their own tablet or computer. Then you can step through the portal to see their animals and battle their team.</small><div class="frBtns"><button data-view="mycode">📤 My zoo code</button><button class="hi" data-view="addcode">📥 Add a friend\'s code</button></div></div>';
+  h+='<div class="frNote">🔒 The game sends nothing over the internet. A zoo code holds only a player name and a list of animals. Hellos are picked from a list.</div>';
   frame(h)}
+function drawMyCode(){frame('<h2>📤 My zoo code</h2><p>Copy this code and give it to your friend. A grown-up can help you send it. Your friend taps <b>Add a friend\'s code</b> and pastes it in.</p><textarea id="frCode" readonly style="width:100%;height:120px;box-sizing:border-box;font:13px monospace;border-radius:12px;border:2px solid #c8b88a;padding:8px;word-break:break-all">'+esc(myCode())+'</textarea><p class="frNote">It holds your player name ('+esc(meP().name)+') and your animals. Make a new code when you have new animals to show.</p><div class="frBtns" style="justify-content:center"><button class="no" data-home="1">⬅ Back</button><button data-copy="1">📋 Copy the code</button></div>');
+  const t=document.getElementById('frCode');if(t)t.onclick=()=>t.select()}
+function drawAddCode(){frame('<h2>📥 Add a friend\'s code</h2><p>Paste your friend\'s zoo code here.</p><textarea id="frPaste" placeholder="SZD1…" style="width:100%;height:120px;box-sizing:border-box;font:13px monospace;border-radius:12px;border:2px solid #c8b88a;padding:8px;word-break:break-all"></textarea><p id="frCodeErr" style="color:#b8201a;min-height:20px"></p><div class="frBtns" style="justify-content:center"><button class="no" data-home="1">⬅ Back</button><button class="hi" data-addpal="1">➕ Add friend</button></div>')}
 function drawHi(){frame('<h2>👋 Say hi to '+esc(nameOf(fid))+'</h2><p>Pick a message. '+esc(nameOf(fid))+' will see it next time they play.</p><div class="frBtns" style="flex-direction:column;align-items:stretch">'+HELLOS.map((m,i)=>'<button class="hi" data-say="'+i+'" style="font-size:18px;padding:12px">'+m+'</button>').join('')+'</div><div class="frBtns" style="justify-content:center;margin-top:12px"><button class="no" data-home="1">⬅ Back</button></div>')}
 const tile=(k,n,attr,on)=>'<button class="frT'+(on?' on':'')+'" '+attr+'><span class="e">'+SP[k].e+'</span><span class="n">'+esc(SP[k].n)+'</span><span class="s">'+n+'</span></button>';
 function drawSwap(){const mine=swapKinds(S),s=loadOf(fid),theirs=s?swapKinds(s):{},nm=esc(nameOf(fid));
@@ -135,7 +159,8 @@ function finish(win){B.over=win?'win':'lose';B.prize=win?100+60*B.them.reduce((t
 function visit(id){const s=loadOf(id),name=nameOf(id);if(!s)return;
   const c0=kindsOf(s,1),ks=Object.keys(c0).filter(k=>!(SP[k].cont==='ocean'&&SP[k].def.swim)&&!SP[k].def.lagoon&&SP[k].def.plan!=='person');
   if(!ks.length){toast(name+' has no animals to visit yet.');return}
-  const pool=ks.sort((a,b)=>SP[b].r-SP[a].r||c0[b]-c0[a]).slice(0,24),tally={};for(const k of pool)tally[SP[k].cont]=(tally[SP[k].cont]||0)+c0[k];
+  const pool=ks.sort(()=>Math.random()-.5).slice(0,24),tally={}; // a different mix of their animals each visit: common ones as well as rare ones
+  for(const k of pool)tally[SP[k].cont]=(tally[SP[k].cont]||0)+c0[k];
   const best=Object.keys(tally).sort((a,b)=>tally[b]-tally[a])[0],base=CONT.find(c=>c.id===best&&!c.sea&&!c.kingdom&&c.id!=='dino')||CONT.find(c=>c.id==='europe')||CONT[0];
   const c={id:'friend_'+id,name:name+'\'s zoo',place:'through the Friends Portal',hab:base.hab,deco:base.deco,animals:[],friend:{id,name},pool,total:Math.min(50,Math.max(14,pool.reduce((t,k)=>t+c0[k],0)))};
   post(id,{t:'visit'});close();safari.running=false;if(typeof zoo!=='undefined')zoo.running=false; // stop the world you are in before the new one is built
@@ -173,7 +198,14 @@ function onClick(e){
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.close){close();return}
   if(d.home){view='home';B=null;draw();return}
-  if(d.players){close();if(typeof CLOUD!=='undefined'&&CLOUD.open)CLOUD.open();return}
+  if(d.view){view=d.view;draw();return}
+  if(d.copy){const t=document.getElementById('frCode');if(t){t.select();const done=()=>toast('📋 Copied! Now give the code to your friend.',5000);
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,()=>{try{document.execCommand('copy');done()}catch(e){toast('Press and hold the code, then choose Copy.')}});else{try{document.execCommand('copy');done()}catch(e){toast('Press and hold the code, then choose Copy.')}}}return}
+  if(d.addpal){const r=addPal((document.getElementById('frPaste')||{}).value);
+    if(r==='me')document.getElementById('frCodeErr').textContent='That is your own zoo code! Ask your friend for theirs.';
+    else if(!r)document.getElementById('frCodeErr').textContent='That does not look like a zoo code. Copy the whole code, starting with SZD1.';
+    else{toast('🌍 '+r.name+' is now in your friends! Step through the portal to visit.',6000);view='home';draw()}return}
+  if(d.drop){S.pals=pals().filter(x=>x.id!==d.drop);save();draw();return}
   if(d.visit){visit(d.visit);return}
   if(d.hi){fid=d.hi;view='hi';draw();return}
   if(d.say){post(fid,{t:'hi',msg:+d.say});toast('📮 Sent! '+nameOf(fid)+' will see "'+HELLOS[+d.say]+'" next time they play.',5000);view='home';draw();return}
@@ -196,4 +228,4 @@ function init(){
   const z=document.getElementById('dzOpen')||document.getElementById('relOpen');if(z&&!document.getElementById('frZoo')){const b=document.createElement('button');b.className='act';b.id='frZoo';b.style.cssText='background:#6a4ab8;box-shadow:0 5px 0 #3a2470';b.onclick=()=>open();z.parentNode.insertBefore(b,z.nextSibling)}
   paint();const n=(S.inbox||[]).length;if(n)setTimeout(()=>toast('📬 You have post from your friends! Press 🌀 Friends to read it.',7000),2500)}
 init();
-return{open,close,isOpen,visit,tick,hint,zooHint,buildZooPortal,buildHomePortal,nearPortal,paint,post,others}})();
+return{open,close,isOpen,myCode,readCode,visit,tick,hint,zooHint,buildZooPortal,buildHomePortal,nearPortal,paint,post,others}})();
