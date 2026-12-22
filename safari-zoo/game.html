@@ -133,8 +133,9 @@ body.onAir #zooSide,body.onAir .zooGo,body.onAir #zoo .hud,body.onAir #zoo .hint
 
 /* zoo panel */
 #zoo .hud h1{font-size:clamp(26px,5vw,40px);color:var(--paper);text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}
-.stars{color:var(--sun);font-size:18px;letter-spacing:1px;text-shadow:0 1px 4px rgba(0,0,0,.7);font-weight:800;pointer-events:none;flex:1;min-width:0}
-#zooSide{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(70px + env(safe-area-inset-top,0px));width:320px;max-height:calc(100% - 140px);overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.stars{color:var(--sun);font-size:18px;letter-spacing:1px;text-shadow:0 1px 4px rgba(0,0,0,.7);font-weight:800;pointer-events:none;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#zoo .hud{align-items:flex-start}#zoo .hud h1{margin:0;line-height:42px}#zoo .hud .stars{line-height:42px}
+#zooSide{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(var(--hudH,58px) + 12px);width:320px;max-height:calc(100% - 140px);overflow-y:auto;display:flex;flex-direction:column;gap:10px}
 #zooSide.min .panel{display:none}
 .sideTop{display:flex;gap:8px}
 .panel{background:rgba(255,250,240,.95);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:9px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
@@ -172,7 +173,7 @@ body.onAir #zooSide,body.onAir .zooGo,body.onAir #zoo .hud,body.onAir #zoo .hint
 .x{border:0;background:none;font-size:22px;font-weight:900;color:var(--ink);padding:0 4px}
 #zoo .hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:rgba(15,25,15,.75);color:var(--paper);padding:8px 14px;border-radius:999px;font-weight:700;font-size:14px;white-space:nowrap}
 @media (max-width:700px){
-  .zooGo{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}.zooGo .act{font-size:15px;padding:9px 14px}
+  .zooGo{top:calc(var(--hudH,56px) + 8px);bottom:auto}.zooGo .act{font-size:15px;padding:9px 14px}
   #zooSide{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;right:max(12px,env(safe-area-inset-right,0px));max-height:45%}
   #areaCard{left:max(12px,env(safe-area-inset-left,0px));width:auto;max-height:40%}
   #zoo .hint{display:none}}

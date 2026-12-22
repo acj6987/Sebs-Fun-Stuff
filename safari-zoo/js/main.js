@@ -230,6 +230,9 @@ $('#truckInfo').addEventListener('click',e=>{if(!e.target.closest('#unload'))ret
   [...new Set(S.areas.map(a=>a.id))].forEach((id,i)=>{if(!zoo.areas.has(id)){buildArea(S.areas[i],i);syncVisitors()}});if(made.length)rebuildPaths();syncZooAnimals();renderZooUI();toast('Your animals went straight into their domes! 🏠',6000)});
 $('#acClose').onclick=()=>{zoo.sel=null;renderAreaCard();const w=zoo.cam.w;w.dist=700;w.tx=0;w.tz=-400};
 $('#sideToggle').onclick=()=>$('#zooSide').classList.toggle('min');
+// the top bar can wrap onto two lines on a narrow screen: keep the panels underneath it, so nothing covers the Map button
+for(const id of['#zoo','#drive']){const hud=$(id+' .hud'),fit=()=>{const h=hud.getBoundingClientRect().height;if(h>0)$(id).style.setProperty('--hudH',Math.round(h)+'px')};
+ if(window.ResizeObserver)new ResizeObserver(fit).observe(hud);addEventListener('resize',fit);fit()}
 function build(type){const free=(S.freeDomes||0)>0,cost=free?0:250;
   if(S.coins<cost){toast('You need '+cost+' coins. Catch more animals!');return}
   S.coins-=cost;if(free)S.freeDomes--;const area={id:S.aid++,type,hab:$('#habSel').value,animals:[],eggs:[]};S.areas.push(area);save();

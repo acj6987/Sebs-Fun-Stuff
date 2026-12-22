@@ -285,7 +285,7 @@ const CSS=`
 #rgBar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#ffffffd0;border-radius:18px;padding:10px 14px;margin:10px 0;color:#2a2418}
 .rgRank{display:flex;gap:10px;align-items:center;min-width:240px}.rgRank b{font-size:17px}.rgRank small{font-weight:700;font-size:12px}.rgXp{width:220px;margin:3px 0}
 .rgNext{flex:1;min-width:200px}.rgNext small{display:block;font-weight:800;color:#7a6a4a;font-size:12px}.rgNext b{font-size:15px}
-#rgTrack{position:fixed;left:14px;top:66px;z-index:6;background:rgba(20,30,22,.72);color:#fff;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;cursor:pointer;max-width:60vw}
+#rgTrack{position:fixed;left:14px;top:calc(var(--hudH,58px) + 8px);z-index:6;background:rgba(20,30,22,.72);color:#fff;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;cursor:pointer;max-width:60vw}
 #rgCard{position:fixed;left:14px;bottom:150px;z-index:40;width:min(360px,86vw);background:#fbf2dc;color:#2a2418;border-radius:18px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:14px;cursor:pointer}
 #rgCard .rgHead{font-weight:800;color:#2f5a3a;margin-bottom:4px}#rgCard .rgRow{display:flex;gap:10px;align-items:center}#rgCard .rgRow b{font-size:18px;display:block}#rgCard i{color:#7a6a4a}#rgCard p{margin:5px 0}
 #rgFlash{position:fixed;inset:0;z-index:45;background:#fff;opacity:0;pointer-events:none}#rgFlash.go{animation:rgFl .35s ease-out}@keyframes rgFl{0%{opacity:.85}100%{opacity:0}}
