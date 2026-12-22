@@ -308,7 +308,7 @@ async function enterZoo(progress){
   checkDream();const made=autoHome();if(made.length)setTimeout(()=>toast('New dome built for your '+made.map(h=>HAB[h].name).join(', ')+' animals!'),400);
   S.areas.forEach((a,i)=>{if(!zoo.areas.has(a.id))buildArea(a,i)});
   rebuildPaths();
-  const need=[...new Set([...S.areas.flatMap(a=>a.animals.map(x=>x.k)),...dzList().map(x=>x.k)])].filter(k=>!ANIMALS.isBuilt(SP[k]));
+  const need=[...new Set([...S.areas.flatMap(a=>a.animals.map(x=>x.k)),...S.areas.flatMap(a=>barnKinds(a)),...dzList().map(x=>x.k)])].filter(k=>!ANIMALS.isBuilt(SP[k]));
   for(let i=0;i<need.length;i++){progress('Getting the animals ready… '+(i+1)+'/'+need.length);await nextFrame();ANIMALS.species(SP[need[i]])}
   syncZooAnimals();syncEggs();syncNurseryEggs();syncLabShelves();
   if(!ANIMALS.isBuilt(SP['dino:1'])){progress('Saddling up the Triceratops…');await nextFrame();ANIMALS.species(SP['dino:1'])}
