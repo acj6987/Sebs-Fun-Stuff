@@ -356,7 +356,7 @@ function zooCount(s){return s?[s.holding||[],...(s.areas||[]).flatMap(a=>[a.anim
 const SPARE=SAVE_KEY+'.spare';
 function spareInfo(){try{const m=JSON.parse(localStorage.getItem(SPARE+'.info')||'null');return m&&localStorage.getItem(SPARE)?m:null}catch(e){return null}}
 // once a day, when the zoo has loaded properly, a spare copy is kept. A spare is never replaced by a much smaller zoo.
-function spareKeep(){try{if(NOSAVE)return;const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const n=zooCount(S),old=spareInfo();
+function spareKeep(){try{if(NOSAVE)return;const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const n=zooCount(S),old=spareInfo();if(!n)return;
   if(old&&Date.now()-old.t<20*3600e3)return;if(old&&old.n>5&&n<old.n*.5)return;
   localStorage.setItem(SPARE,raw);localStorage.setItem(SPARE+'.info',JSON.stringify({t:Date.now(),n,coins:S.coins}))}catch(e){}}
 // bring the spare copy back: the zoo as it is now is kept as well, in case it is wanted after all

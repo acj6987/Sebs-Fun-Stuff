@@ -67,7 +67,7 @@ function open(id,v){if(!el)build();fid=id||null;view=v||'home';pick={give:null,w
 function close(){if(!el)return;el.hidden=true;B=null;RANGER.modal=false;paint()}
 function isOpen(){return!!el&&!el.hidden}
 function frame(inner){el.innerHTML='<div class="frBox"><button class="x" data-close="1" aria-label="Close">×</button>'+inner+'</div>'}
-function draw(){if(view==='mycode')drawMyCode();else if(view==='addcode')drawAddCode();else if(view==='hi')drawHi();else if(view==='swap')drawSwap();else if(view==='team')drawTeam();else if(view==='battle')drawBattle();else drawHome()}
+function draw(){if(view==='find')drawFind();else if(view==='mycode')drawMyCode();else if(view==='addcode')drawAddCode();else if(view==='hi')drawHi();else if(view==='swap')drawSwap();else if(view==='team')drawTeam();else if(view==='battle')drawBattle();else drawHome()}
 
 function postText(it){const f=esc(it.from||'A friend');
   if(it.t==='hi')return'👋 <b>'+f+'</b> says: '+esc(HELLOS[it.msg]||HELLOS[0]);
@@ -82,7 +82,7 @@ function drawHome(){
     (box.some(it=>it.t!=='swap')?'<div class="frBtns" style="justify-content:center"><button class="no" data-clear="1">🧹 Tidy away the post I have read</button></div>':'');
   // say plainly who is playing, because a new player's empty zoo is easy to mistake for a lost zoo
   const me=meP(),mineN=Object.keys(kindsOf(S,1)).length,big=fr.map(f=>{const s=loadOf(f.id);return{f,n:s?Object.keys(kindsOf(s,1)).length:0}}).sort((a,b)=>b.n-a.n)[0];
-  h+='<div class="frPost" style="border-color:#6a4ab8;background:#f1eaff">🙋 You are playing as <b>'+esc(me.name)+'</b>, with '+mineN+' kind'+(mineN===1?'':'s')+' of animal in your zoo.'+(fr.length?' <button class="frGo" data-players="1" style="padding:5px 12px;font-size:13px;margin-left:6px">👤 Change player</button>':'')+'</div>';
+  h+='<div class="frPost" style="border-color:#6a4ab8;background:#f1eaff">🙋 You are playing as <b>'+esc(me.name)+'</b>, with '+mineN+' kind'+(mineN===1?'':'s')+' of animal in your zoo.'+(fr.length?' <button class="frGo" data-players="1" style="padding:5px 12px;font-size:13px;margin-left:6px">👤 Change player</button>':'')+' <button class="frGo" data-view="find" style="padding:5px 12px;font-size:13px;margin-left:6px;background:#b8741a">🛟 Find a missing zoo</button></div>';
   if(big&&big.n>=3&&mineN*4<big.n&&(S.xp||0)<60)h+='<div class="frPost">🤔 <b>Looking for your own zoo?</b> You are playing as <b>'+esc(me.name)+'</b>, a new player who has hardly any animals yet. The zoo with '+big.n+' kinds of animal belongs to the player called <b>'+esc(big.f.name)+'</b>. If that is really you, switch back and all your animals will be yours again.<div class="frBtns"><button data-switch="'+big.f.id+'">👤 Play as '+esc(big.f.name)+'</button></div></div>';
   h+='<h3>👫 Friends on this device</h3>';
   if(!fr.length)h+='<div class="frCard"><b class="nm">Nobody else plays here yet</b><small>A brother, sister or friend can have their own zoo on this device. Press 👤 on the map and choose New player. A new player starts with no animals, so they need to go on safari and catch some before there is anything to visit.</small></div>';
@@ -96,6 +96,24 @@ function drawHome(){
   h+='<div class="frCard" style="border-style:dashed"><small style="margin:0 0 8px">Swap zoo codes with a friend who plays on their own tablet or computer. Then you can step through the portal to see their animals and battle their team.</small><div class="frBtns"><button data-view="mycode">📤 My zoo code</button><button class="hi" data-view="addcode">📥 Add a friend\'s code</button></div></div>';
   h+='<div class="frNote">🔒 The game sends nothing over the internet. A zoo code holds only a player name and a list of animals. Hellos are picked from a list.</div>';
   frame(h)}
+/* ---------- 🛟 find a missing zoo: every zoo saved on this device, with how many animals it holds ---------- */
+function allZoos(){const out=[],pl=roster();
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i),m=/^safariZoo1(?:_([A-Za-z0-9]+))?(?:\.(spare|before|broken))?$/.exec(key||'');if(!m)continue;
+    let z=null;try{z=JSON.parse(localStorage.getItem(key))}catch(e){}if(!z||typeof z!=='object'||!Array.isArray(z.areas))continue;
+    const id=m[1]||'main',who=pl.list.find(x=>x.id===id);
+    out.push({key,id,kind:m[2]||'zoo',name:who?who.name:'A zoo with no player name',known:!!who,n:zooCount(z),kinds:Object.keys(z.dex||{}).length,coins:z.coins||0,at:z.at||0,cur:id===pl.cur&&!m[2]})}
+  return out.filter(z=>z.kind==='zoo'||z.n>0).sort((a,b)=>b.n-a.n||b.kinds-a.kinds)} // empty spare copies are not worth showing
+function drawFind(){const zs=allZoos(),when=t=>t?new Date(t).toLocaleDateString()+' '+new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'no date';
+  frame('<h2>🛟 Find a missing zoo</h2><p>These are all the zoos saved on this device, biggest first. Zoos are saved inside this app or browser on this device, so a zoo made somewhere else will not be here.</p>'+
+    (zs.map(z=>'<div class="frCard"'+(z.cur?' style="border-color:#2f7a4a;background:#e9f8e4"':'')+'><b class="nm">'+esc(z.name)+(z.kind==='spare'?' · spare copy':z.kind==='before'?' · copy from before a rescue':'')+'</b><small>'+z.n.toLocaleString()+' animal'+(z.n===1?'':'s')+' · '+z.kinds+' kind'+(z.kinds===1?'':'s')+' ever found · '+Number(z.coins).toLocaleString()+' coins · last saved '+when(z.at)+'</small>'+
+      (z.cur?'<small style="margin:0">✅ This is the zoo you are playing now.</small>':'<div class="frBtns"><button data-usezoo="'+esc(z.key)+'">'+(z.kind==='zoo'?'👤 Play this zoo':'🛟 Use this copy')+'</button></div>')+'</div>').join('')||'<p>No saved zoos were found on this device.</p>')+
+    '<div class="frBtns" style="justify-content:center"><button class="no" data-home="1">⬅ Back</button></div>')}
+function useZoo(key){const z=allZoos().find(x=>x.key===key);if(!z||z.cur)return;const pl=roster();
+  if(!pl.list.some(x=>x.id===z.id)){pl.list.push({id:z.id,name:'Found zoo'})}                    // a zoo whose player went missing from the list gets its player back
+  save();
+  if(z.kind!=='zoo'){const live=z.id==='main'?'safariZoo1':'safariZoo1_'+z.id;try{localStorage.setItem(live+'.before',localStorage.getItem(live)||'')}catch(e){}
+    try{localStorage.setItem(live,localStorage.getItem(key))}catch(e){toast('Sorry, there was no room to copy that zoo.');return}}
+  NOSAVE=true;pl.cur=z.id;try{localStorage.setItem(PK,JSON.stringify(pl))}catch(e){}location.reload()}
 function drawMyCode(){frame('<h2>📤 My zoo code</h2><p>Copy this code and give it to your friend. A grown-up can help you send it. Your friend taps <b>Add a friend\'s code</b> and pastes it in.</p><textarea id="frCode" readonly style="width:100%;height:120px;box-sizing:border-box;font:13px monospace;border-radius:12px;border:2px solid #c8b88a;padding:8px;word-break:break-all">'+esc(myCode())+'</textarea><p class="frNote">It holds your player name ('+esc(meP().name)+') and your animals. Make a new code when you have new animals to show.</p><div class="frBtns" style="justify-content:center"><button class="no" data-home="1">⬅ Back</button><button data-copy="1">📋 Copy the code</button></div>');
   const t=document.getElementById('frCode');if(t)t.onclick=()=>t.select()}
 function drawAddCode(){frame('<h2>📥 Add a friend\'s code</h2><p>Paste your friend\'s zoo code here.</p><textarea id="frPaste" placeholder="SZD1…" style="width:100%;height:120px;box-sizing:border-box;font:13px monospace;border-radius:12px;border:2px solid #c8b88a;padding:8px;word-break:break-all"></textarea><p id="frCodeErr" style="color:#b8201a;min-height:20px"></p><div class="frBtns" style="justify-content:center"><button class="no" data-home="1">⬅ Back</button><button class="hi" data-addpal="1">➕ Add friend</button></div>')}
@@ -204,6 +222,7 @@ function onClick(e){
   if(d.close){close();return}
   if(d.home){view='home';B=null;draw();return}
   if(d.view){view=d.view;draw();return}
+  if(d.usezoo){useZoo(d.usezoo);return}
   if(d.players){close();if(typeof CLOUD!=='undefined'&&CLOUD.open)CLOUD.open();return}
   if(d.switch){switchTo(d.switch);return}
   if(d.copy){const t=document.getElementById('frCode');if(t){t.select();const done=()=>toast('📋 Copied! Now give the code to your friend.',5000);
@@ -241,9 +260,12 @@ function rescue(){
   // kinds written in your catch book that are missing from the zoo's records (an old fault could lose them when part of the game did not load)
   const lostK=[...new Set(Object.values(S.caught||{}).flat())].filter(k=>SP[k]&&!S.dex[k]&&SP[k].cont!=='mix');
   if(lostK.length&&!NOSAVE)h+='<div class="frRes">📒 <b>Your catch book</b> lists '+lostK.length+' kind'+(lostK.length===1?'':'s')+' of animal that '+(lostK.length===1?'is':'are')+' missing from your zoo. <button data-book="1">📒 Bring them back</button></div>';
+  const top=allZoos()[0];if(!h&&top&&!top.cur&&top.n>mine*2+3)h+='<div class="frRes">🛟 <b>Looking for your animals?</b> Another zoo saved on this device has <b>'+top.n+' animals</b>. Yours has '+mine+'. <button data-find="1">🛟 Find a missing zoo</button></div>';
+  else if(h)h+='<div class="frRes" style="background:#fff;border-style:dashed">See every zoo saved on this device: <button data-find="1">🛟 Find a missing zoo</button></div>';
   if(!h)return;if(!el)build();
   const d=document.createElement('div');d.id='frRescue';d.innerHTML=h;host.parentNode.insertBefore(d,host);
   d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.find){open(null,'find');return}
     if(b.dataset.switch)switchTo(b.dataset.switch);
     else if(b.dataset.book){for(const k of lostK){S.dex[k]=1;S.holding.push({uid:S.uid++,k,h:[[Date.now(),'came back from the catch book']]})}save();b.parentNode.innerHTML='📒 '+lostK.length+' animal'+(lostK.length===1?' is':'s are')+' back! They will be in their domes when you open your zoo.';if(typeof renderMap==='function')renderMap()}
     else if(b.dataset.spare){if(b.dataset.sure){if(!spareRestore())toast('Sorry, the spare copy could not be read.')}else{b.dataset.sure=1;b.textContent='Tap again to swap your zoo for the spare copy'}}})}
