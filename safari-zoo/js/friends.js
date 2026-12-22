@@ -58,7 +58,8 @@ function build(){
 .frArena{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:8px 0}.frSide{background:#fff;border:3px solid #d8caa0;border-radius:16px;padding:8px}.frSide .e{font-size:64px;line-height:1.1;display:block;transition:transform .15s}.frSide.hit .e{transform:translateX(10px) rotate(12deg)}.frSide.me.hit .e{transform:translateX(-10px) rotate(-12deg)}
 .frSide .n{font-weight:800}.frHp{height:14px;background:#00000022;border-radius:999px;overflow:hidden;margin:4px 0}.frHp i{display:block;height:100%;border-radius:999px;transition:width .3s}.frDots{font-size:13px;font-weight:700}
 .frLog{min-height:66px;background:#2a2440;color:#fff;border-radius:12px;padding:8px 10px;font-weight:700;text-align:left;font-size:15px}.frLog div{opacity:.6}.frLog div:last-child{opacity:1}
-.frNote{font-size:13px;font-weight:700;opacity:.7;margin-top:10px}`;document.head.appendChild(st);
+.frNote{font-size:13px;font-weight:700;opacity:.7;margin-top:10px}
+.frRes{background:#fff8dc;border:3px solid #e0b020;border-radius:16px;padding:12px 16px;margin:0 0 12px;font-weight:700;color:#2a2418;font-size:16px}.frRes button{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:800;color:#fff;background:#6a4ab8;cursor:pointer;margin-left:6px}`;document.head.appendChild(st);
   el=document.createElement('div');el.id='frPanel';el.hidden=true;document.body.appendChild(el);
   el.addEventListener('click',onClick);
   addEventListener('keydown',e=>{if(!el||el.hidden)return;if(e.code==='Escape')close();e.stopImmediatePropagation()},true)}
@@ -204,7 +205,7 @@ function onClick(e){
   if(d.home){view='home';B=null;draw();return}
   if(d.view){view=d.view;draw();return}
   if(d.players){close();if(typeof CLOUD!=='undefined'&&CLOUD.open)CLOUD.open();return}
-  if(d.switch){const pl=roster();if(pl.list.some(x=>x.id===d.switch)){save();pl.cur=d.switch;try{localStorage.setItem(PK,JSON.stringify(pl))}catch(e){}location.reload()}return}
+  if(d.switch){switchTo(d.switch);return}
   if(d.copy){const t=document.getElementById('frCode');if(t){t.select();const done=()=>toast('📋 Copied! Now give the code to your friend.',5000);
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,()=>{try{document.execCommand('copy');done()}catch(e){toast('Press and hold the code, then choose Copy.')}});else{try{document.execCommand('copy');done()}catch(e){toast('Press and hold the code, then choose Copy.')}}}return}
   if(d.addpal){const r=addPal((document.getElementById('frPaste')||{}).value);
@@ -229,7 +230,26 @@ function onClick(e){
 
 /* ---------- buttons on the map and in the zoo, with a badge when there is post ---------- */
 function paint(){const n=(S.inbox||[]).length;for(const id of['frMap','frZoo']){const b=document.getElementById(id);if(b)b.textContent='🌀 Friends'+(n?' 📬'+n:'')}}
+// On the map: help for a zoo that seems to have gone missing. Either you are playing as a new, empty player and your
+// real zoo is under another player's name, or there is a spare copy that is much bigger than the zoo you have now.
+function rescue(){
+  const host=document.getElementById('conts');if(!host||document.getElementById('frRescue'))return;const mine=zooCount(S),me=meP();let h='';
+  const big=others().map(f=>({f,n:zooCount(loadOf(f.id))})).sort((a,b)=>b.n-a.n)[0];
+  if(big&&big.n>=3&&mine*4<big.n&&(S.xp||0)<60)h+='<div class="frRes">🤔 <b>Looking for your zoo?</b> You are playing as <b>'+esc(me.name)+'</b>, a new player with '+mine+' animal'+(mine===1?'':'s')+'. A zoo with <b>'+big.n+' animals</b> is saved under the player called <b>'+esc(big.f.name)+'</b>. If that is you, switch back and it is all yours again. <button data-switch="'+big.f.id+'">👤 Play as '+esc(big.f.name)+'</button></div>';
+  const sp=spareInfo();
+  if(sp&&sp.n>mine*2+3)h+='<div class="frRes">🛟 <b>Animals gone missing?</b> Your zoo has '+mine+' animal'+(mine===1?'':'s')+' now, but a spare copy from '+new Date(sp.t).toLocaleDateString()+' has <b>'+sp.n+'</b>. <button data-spare="1">🛟 Bring back my zoo</button></div>';
+  // kinds written in your catch book that are missing from the zoo's records (an old fault could lose them when part of the game did not load)
+  const lostK=[...new Set(Object.values(S.caught||{}).flat())].filter(k=>SP[k]&&!S.dex[k]&&SP[k].cont!=='mix');
+  if(lostK.length&&!NOSAVE)h+='<div class="frRes">📒 <b>Your catch book</b> lists '+lostK.length+' kind'+(lostK.length===1?'':'s')+' of animal that '+(lostK.length===1?'is':'are')+' missing from your zoo. <button data-book="1">📒 Bring them back</button></div>';
+  if(!h)return;if(!el)build();
+  const d=document.createElement('div');d.id='frRescue';d.innerHTML=h;host.parentNode.insertBefore(d,host);
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.switch)switchTo(b.dataset.switch);
+    else if(b.dataset.book){for(const k of lostK){S.dex[k]=1;S.holding.push({uid:S.uid++,k,h:[[Date.now(),'came back from the catch book']]})}save();b.parentNode.innerHTML='📒 '+lostK.length+' animal'+(lostK.length===1?' is':'s are')+' back! They will be in their domes when you open your zoo.';if(typeof renderMap==='function')renderMap()}
+    else if(b.dataset.spare){if(b.dataset.sure){if(!spareRestore())toast('Sorry, the spare copy could not be read.')}else{b.dataset.sure=1;b.textContent='Tap again to swap your zoo for the spare copy'}}})}
+function switchTo(id){const pl=roster();if(!pl.list.some(x=>x.id===id))return;save();pl.cur=id;try{localStorage.setItem(PK,JSON.stringify(pl))}catch(e){}location.reload()}
 function init(){
+  rescue();
   const row=document.querySelector('#map .top > div:last-child');if(row&&!document.getElementById('frMap')){const b=document.createElement('button');b.className='btn';b.id='frMap';b.style.cssText='background:#6a4ab8;color:#fff';b.onclick=()=>open();row.appendChild(b)}
   const z=document.getElementById('dzOpen')||document.getElementById('relOpen');if(z&&!document.getElementById('frZoo')){const b=document.createElement('button');b.className='act';b.id='frZoo';b.style.cssText='background:#6a4ab8;box-shadow:0 5px 0 #3a2470';b.onclick=()=>open();z.parentNode.insertBefore(b,z.nextSibling)}
   paint();const n=(S.inbox||[]).length;if(n)setTimeout(()=>toast('📬 You have post from your friends! Press 🌀 Friends to read it.',7000),2500)}

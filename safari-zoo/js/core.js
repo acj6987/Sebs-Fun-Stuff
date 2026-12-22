@@ -264,6 +264,7 @@ if(typeof moreAnimals==='function')moreAnimals(CONT); // js/more.js adds lots mo
 const SP={};
 ENV.carnivore=ENV.dino;
 CONT.forEach(c=>c.animals.forEach((a,i)=>{SP[c.id+':'+i]={k:c.id+':'+i,n:a[0],e:a[1],r:a[2],s:a[3],def:a[4],cont:c.id,hab:a[4].home||c.hab}}));
+const SP_N=Object.keys(SP).length; // how many kinds of animal the game knows this time (before your own made-up ones are added)
 const VALUE=[0,20,60,150],RAR=['','Common','Rare','Super rare'],CAP={paddock:9999,dome:9999},PEN_SIZE=6;
 let CAGES=6,PENS=2;
 // the hay lorry from the shop has 16 spaces and no bars; every worker truck adds 4 more
@@ -276,15 +277,20 @@ function fresh(){return{coins:150,holding:[],cages:[],dex:{},uid:1,aid:4,areas:[
   {id:3,type:'dome',hab:'polar',animals:[]}]}}
 // every player on this device has their own zoo (see js/cloud.js). The first player keeps the original saved game.
 const SAVE_KEY=(()=>{try{const p=JSON.parse(localStorage.getItem('safariZooPlayers')||'null');if(p&&p.cur&&p.cur!=='main')return'safariZoo1_'+p.cur}catch(e){}return'safariZoo1'})();
-function load(){try{const t=localStorage.getItem(SAVE_KEY);return t?JSON.parse(t):null}catch(e){return null}}
+// a saved zoo that cannot be read is kept to one side, never thrown away
+function load(){let t=null;try{t=localStorage.getItem(SAVE_KEY);return t?JSON.parse(t):null}catch(e){try{if(t&&!localStorage.getItem(SAVE_KEY+'.broken'))localStorage.setItem(SAVE_KEY+'.broken',t)}catch(e2){}return null}}
 let saveNamesT=0;
-function save(){try{S.at=Date.now();if(S.at-saveNamesT>20000){saveNamesT=S.at;S.kn=keyNames()}localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(typeof CLOUD!=='undefined')CLOUD.changed()}catch(e){}}
+function save(){if(NOSAVE)return;try{S.at=Date.now();S.spn=SP_N;if(S.at-saveNamesT>20000){saveNamesT=S.at;S.kn=keyNames()}localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(typeof CLOUD!=='undefined')CLOUD.changed()}catch(e){}}
 // saved games remember animals by their place in the list. They also remember the names, so a save still works if the lists ever change.
 function keyNames(){const m={},t=JSON.stringify(S,(k,v)=>k==='kn'?undefined:v).match(/"[a-z]+:\d+"/g)||[];for(const q of t){const k=q.slice(1,-1);if(SP[k]&&SP[k].cont!=='mix')m[k]=SP[k].n}return m}
 function fixKeys(o){if(!o||!o.kn)return o;const re={};
   for(const k in o.kn){if(SP[k]&&SP[k].n===o.kn[k])continue;const c=k.split(':')[0],nk=Object.keys(SP).find(x=>SP[x].cont===c&&SP[x].n===o.kn[k]);if(nk)re[k]=nk}
   if(!Object.keys(re).length)return o;delete o.kn;return JSON.parse(JSON.stringify(o).replace(/"([a-z]+:\d+)"/g,(m,k)=>re[k]?'"'+re[k]+'"':m))}
 let S=fixKeys(load())||fresh();
+// SAFETY: if the game knows fewer animals than when this zoo was last saved, part of the game did not load.
+// Then nothing is saved this time, so a half-loaded game can never harm the zoo.
+let NOSAVE=!!(S.spn&&SP_N<S.spn);
+if(NOSAVE)setTimeout(()=>{try{toast('⚠️ Part of the game did not load, so nothing will be saved this time. Your zoo is safe. Please reload the page.',20000)}catch(e){}},2500);
 S.cages=S.cages||[];S.deadly=S.deadly||[]; // deadly: meat-eaters you have locked up in the Deadly Zone
 // 🧬 animals you make in the DNA Lab by mixing two animals' DNA
 function mixDef(da,db){
@@ -337,8 +343,26 @@ S.shop=S.shop||{shuttles:0,workers:0,paint:null};
 if(!S.gift50){S.gift50=1;S.shop.helpers=Math.min(16,(S.shop.helpers||0)+2);S.shop.crew=(S.shop.crew||0)+50}
 updateCaps();
 S.mixes=S.mixes||[];S.mixes.forEach(addMix);S.dna=S.dna||{};
-{const ok=x=>SP[x.k];S.holding=S.holding.filter(ok);S.cages=S.cages.filter(ok);S.deadly=S.deadly.filter(ok);S.areas.forEach(a=>a.animals=a.animals.filter(ok));
- for(const k in S.dex)if(!SP[k])delete S.dex[k]}
+// An animal whose kind the game does not know right now is put safely to one side (S.limbo). It is never thrown away,
+// and it comes straight back the next time the game knows its kind.
+{const limbo=S.limbo=S.limbo||[],dl=S.dexLimbo=S.dexLimbo||{};
+ for(const an of limbo.splice(0))(SP[an.k]?S.holding:limbo).push(an);
+ for(const k in dl)if(SP[k]){S.dex[k]=Math.max(S.dex[k]||0,dl[k]);delete dl[k]}
+ const keep=l=>(l||[]).filter(an=>SP[an.k]?true:(limbo.push(an),false));
+ S.holding=keep(S.holding);S.cages=keep(S.cages);S.deadly=keep(S.deadly);S.areas.forEach(a=>{a.animals=keep(a.animals);if(a.barn)a.barn=keep(a.barn)});
+ for(const k in S.dex)if(!SP[k]){dl[k]=S.dex[k];delete S.dex[k]}}
+/* ---------- a spare copy of your zoo ---------- */
+function zooCount(s){return s?[s.holding||[],...(s.areas||[]).flatMap(a=>[a.animals||[],a.barn||[]]),s.deadly||[],s.park||[],s.cages||[],s.limbo||[]].reduce((n,l)=>n+l.length,0):0}
+const SPARE=SAVE_KEY+'.spare';
+function spareInfo(){try{const m=JSON.parse(localStorage.getItem(SPARE+'.info')||'null');return m&&localStorage.getItem(SPARE)?m:null}catch(e){return null}}
+// once a day, when the zoo has loaded properly, a spare copy is kept. A spare is never replaced by a much smaller zoo.
+function spareKeep(){try{if(NOSAVE)return;const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const n=zooCount(S),old=spareInfo();
+  if(old&&Date.now()-old.t<20*3600e3)return;if(old&&old.n>5&&n<old.n*.5)return;
+  localStorage.setItem(SPARE,raw);localStorage.setItem(SPARE+'.info',JSON.stringify({t:Date.now(),n,coins:S.coins}))}catch(e){}}
+// bring the spare copy back: the zoo as it is now is kept as well, in case it is wanted after all
+function spareRestore(){try{const raw=localStorage.getItem(SPARE);if(!raw)return false;JSON.parse(raw);try{localStorage.setItem(SAVE_KEY+'.before',localStorage.getItem(SAVE_KEY)||'')}catch(e){}
+  NOSAVE=true;localStorage.setItem(SAVE_KEY,raw);location.reload();return true}catch(e){return false}}
+spareKeep();
 S.areas.forEach(a=>a.type='dome');
 if(!S.barnOut){S.barnOut=1;S.areas.forEach(a=>{if((a.barn||[]).length){a.animals.push(...a.barn);a.barn=[]}})} // animals waiting in the animal houses go into their domes // every area is a big glass dome now
 S.areas.forEach(a=>a.eggs=a.eggs||[]);
