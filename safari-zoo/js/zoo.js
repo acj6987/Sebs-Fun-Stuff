@@ -54,7 +54,7 @@ function buildZoo(){
   zoo.cols.push(...NATURE.scatter(scene,types,Math.round(1600*QUALITY.trees),rr=>{const x=(rr()-.5)*1400,z=40-rr()*2600;
     return(Math.abs(x)<ROAD+10+MEGA*2+40||x>0&&x<ULTRA.x+ULTRA.R+40)&&z<60?null:V(x,0,z)},r));
   NATURE.scatter(scene,types,Math.round(260*QUALITY.trees),rr=>{const x=(rr()-.5)*900,z=60+rr()*300;return Math.abs(x)<110&&z<190?null:V(x,0,z)},r);
-  buildEntrance();buildFoodStore();buildNursery();buildFamilyPens();buildDoctor();buildLab();buildStaffArea();buildLaunchRoom();buildArena();
+  buildEntrance();buildFoodStore();buildNursery();buildFamilyPens();buildDoctor();buildLab();buildStaffArea();buildLaunchRoom();buildArena();buildDeadly();
   // planes flying high over the zoo
   zoo.skyPlanes=[0,1,2].map(i=>{const g=planeModel();g.scale.setScalar(1.6);scene.add(g);return{g,a:i*2.1,r:350+i*120,h:110+i*35,spd:(i%2?-1:1)*(30+i*6),cx:0,cz:-500}});
   // entrance gate
@@ -93,6 +93,7 @@ function drawMask(){
   for(const c of[STAFF_AREA,LUNCH])g.fillRect(X(c.x-c.w/2-1),Z(c.z-c.d/2-1),(c.w+2)*k,(c.d+8)*k);
   if(zoo.tunnel){const t=zoo.tunnel;g.strokeStyle='#000';g.lineWidth=20*k;g.beginPath();g.moveTo(X(t.p0.x),Z(t.p0.z));g.lineTo(X(t.p1.x),Z(t.p1.z));g.stroke()}
   for(const d of L.list){if(d.ultra)g.fillRect(X(ROAD),Z(d.z-10),(d.x-d.R-ROAD+3)*k,20*k);else g.fillRect(X(d.side>0?ROAD:-ROAD-12),Z(d.z-7),12*k,14*k);g.beginPath();g.arc(X(d.x),Z(d.z),(d.R+1.5)*k,0,7);g.fill()}
+  dzMask(g,X,Z,k);
   tex.needsUpdate=true;
 }
 
@@ -211,6 +212,7 @@ function syncZooAnimals(){
   for(const A of zoo.areas.values())syncBarn(A);
   if(zoo.vetArea)zoo.vetArea.area=vetWard();
   for(const P of[...(zoo.penAreas||[]),zoo.vetArea].filter(Boolean))for(const an of P.area.animals){const o=addZooAnimal(an,P,P.x+(Math.random()-.5)*8,P.z+(Math.random()-.5)*8,Math.random()*6.28);const k=Math.min(1,5/o.inst.h,9/Math.max(o.inst.len,1));if(k<1)o.inst.inner.scale.multiplyScalar(k)}
+  dzSync();
   syncMumTags();
 }
 function addZooAnimal(an,A,x,z,yaw){const inst=ANIMALS.make(SP[an.k]),o={an,A,inst,x,z,tx:x,tz:z,yaw,t:Math.random()*3};inst.g.position.set(x,0,z);zoo.scene.add(inst.g);zoo.animals.push(o);return o}
@@ -239,12 +241,15 @@ function updateZooAnimals(dt,time){
   const driving=curView==='drive'&&world&&world.zoo,px=mode==='car'?car.x:me.x,pz=mode==='car'?car.z:me.z;
   for(const o of zoo.animals){
     if(o.follow&&driving&&mode==='foot'){const b=V(Math.sin(look.yaw),0,Math.cos(look.yaw)),side=o.follow===1?-1:1;o.tx=me.x+b.x*4+b.z*side*2.5;o.tz=me.z+b.z*4-b.x*side*2.5;o.t=1}
-    // meat-eating dinosaurs charge at you when you come into their dome, and attack your truck
-    const sp=SP[o.an.k],meat=driving&&!o.follow&&o.A.R0>0&&sp.cont==='dino'&&!!(sp.def.hunts||sp.def.chase)&&!sp.def.swim;o.hunting=0;
+    // meat-eating dinosaurs charge at you when you come into their dome; they and the other big hunters smash up your truck
+    const sp=SP[o.an.k],dinoMeat=sp.cont==='dino'&&!!(sp.def.hunts||sp.def.chase),hunter=dinoMeat||mode==='car'&&!!sp.def.hunts&&o.inst.len>=1.5,
+      meat=driving&&!o.follow&&!o.A.pen&&o.A.R0>0&&hunter&&!sp.def.swim&&!o.an.born&&!(mode==='car'&&car.safe>0);o.hunting=0;
+    if(o.A.deadly&&driving)dzWatch(o,px,pz,dt);
     if(meat&&Math.hypot(px-o.A.x,pz-o.A.z)<o.A.R0-2){const dd=Math.hypot(o.x-px,o.z-pz);
-      if(dd<110){o.hunting=1;o.tx=px;o.tz=pz;o.t=2;o.pile=null;
-        if(dd<5+o.inst.len*.35){o.biteT=(o.biteT||0)-dt;if(o.biteT<=0){o.biteT=2.5;world.shake=1.2;if(mode==='car')car.v*=-.5;
-          toast(mode==='car'?'🦖 ROAR!! The '+sp.n+' is attacking your truck! Drive away, quick!':'🦖 ROAR!! The '+sp.n+' is after you! Run back to the truck!',3500)}}}}
+      if(dd<(dinoMeat?110:45)){o.hunting=1;o.tx=px;o.tz=pz;o.t=2;o.pile=null;
+        if(dd<5+o.inst.len*.35){o.biteT=(o.biteT||0)-dt;if(o.biteT<=0){o.biteT=dinoMeat?2.5:4;
+          if(mode==='car')truckHit(sp,o.inst.len,o.x,o.z);
+          else{world.shake=1.2;toast('🦖 ROAR!! The '+sp.n+' is after you! Run back to the truck!',3500)}}}}}
     // move out of the way of the jeep or of you
     if(driving&&!o.follow&&!o.hunting&&!swims(o.an)&&Math.hypot(o.x-px,o.z-pz)<9){const a=Math.atan2(o.x-px,o.z-pz);const lim=o.A.R0-4;let nx=o.x+Math.sin(a)*8-o.A.x,nz=o.z+Math.cos(a)*8-o.A.z;const d=Math.hypot(nx,nz);if(d>lim){nx*=lim/d;nz*=lim/d}o.tx=o.A.x+nx;o.tz=o.A.z+nz;o.t=2}
     const dx=o.tx-o.x,dz=o.tz-o.z,d=Math.hypot(dx,dz);let spd=0;
@@ -302,7 +307,7 @@ async function enterZoo(progress){
   checkDream();const made=autoHome();if(made.length)setTimeout(()=>toast('New dome built for your '+made.map(h=>HAB[h].name).join(', ')+' animals!'),400);
   S.areas.forEach((a,i)=>{if(!zoo.areas.has(a.id))buildArea(a,i)});
   rebuildPaths();
-  const need=[...new Set(S.areas.flatMap(a=>a.animals.map(x=>x.k)))].filter(k=>!ANIMALS.isBuilt(SP[k]));
+  const need=[...new Set([...S.areas.flatMap(a=>a.animals.map(x=>x.k)),...dzList().map(x=>x.k)])].filter(k=>!ANIMALS.isBuilt(SP[k]));
   for(let i=0;i<need.length;i++){progress('Getting the animals ready… '+(i+1)+'/'+need.length);await nextFrame();ANIMALS.species(SP[need[i]])}
   syncZooAnimals();syncEggs();syncNurseryEggs();syncLabShelves();
   if(!ANIMALS.isBuilt(SP['dino:1'])){progress('Saddling up the Triceratops…');await nextFrame();ANIMALS.species(SP['dino:1'])}
@@ -343,6 +348,8 @@ function autoHome(){
   for(const an of moving){const hab=SP[an.k].hab;
     // the sea giants go straight to the Sea Dome in your Dino Kingdom (Blue and Rexy stay at the zoo until you visit the Kingdom)
     if(SP[an.k].def.lagoon){delete an.wait;(S.park=S.park||[]).push(an);setTimeout(()=>toast('🦖 '+SP[an.k].n+' went straight to the Sea Dome in your Dino Kingdom!',7000),300);continue}
+    // a kind you have locked up in the Deadly Zone: the new one joins its family there
+    if(dzKinds().includes(an.k)){delete an.wait;dzList().push(an);continue}
     let d=S.areas.find(a=>a.hab===hab);
     if(!d){d={id:S.aid++,type:'dome',hab,animals:[],eggs:[]};S.areas.push(d);made.push(hab)}
     const wait=an.wait&&!SP[an.k].def.mate;delete an.wait;(wait?(d.barn=d.barn||[]):d.animals).push(an)}
@@ -620,7 +627,8 @@ function buildNursery(){
 // catch an animal in your zoo (like a mum who is having a baby) and put it in your truck
 function zooCatch(){
   const f=V(0,0,-1).applyQuaternion(cam.quaternion);let best=null,bs=1e9;
-  for(const o of zoo.animals){const p=V(o.x,o.inst.g.position.y+o.inst.h*.5,o.z),d=p.clone().sub(cam.position),dist=d.length();if(dist>16)continue;const ang=f.angleTo(d.normalize());if(ang<.4&&ang*30+dist<bs){bs=ang*30+dist;best=o}}
+  for(const o of zoo.animals){if(o.A.deadly)continue; // the ones in the Deadly Zone stay behind their bars
+    const p=V(o.x,o.inst.g.position.y+o.inst.h*.5,o.z),d=p.clone().sub(cam.position),dist=d.length();if(dist>16)continue;const ang=f.angleTo(d.normalize());if(ang<.4&&ang*30+dist<bs){bs=ang*30+dist;best=o}}
   if(!best){toast('Walk up to an animal in a dome and look right at it to catch it');return}
   const big=S.cages.filter(c=>c.pen==null).length>=CAGES;if(big){toast('Your truck cages are full! Put some animals back in their domes first.');return}
   const area=best.A.area,an=best.an;area.animals.splice(area.animals.indexOf(an),1);zoo.scene.remove(best.inst.g);zoo.animals.splice(zoo.animals.indexOf(best),1);
@@ -786,6 +794,7 @@ function foodAction(){
   const px=mode==='car'?car.x:me.x,pz=mode==='car'?car.z:me.z;
   if(inLab()||nearLab(px,pz)){openLab();return}
   if(nearArena(px,pz)){openArena();return}
+  if(nearDeadly(px,pz)){dzOpen();return}
   {const bA=nearBarn(px,pz);if(bA&&(bA.area.barn||[]).length){openRelease(bA.area.id);return}}if(nearNursery(px,pz)&&dropEggs())return;if(nearPens(px,pz)&&dropFamily())return;if(nearDoctor(px,pz)&&visitDoctor())return;const f=truckFood();
   if(nearStore()){if(f.meat>=FOOD.max&&f.hay>=FOOD.max){toast('Your truck is full of food! Drive it to a dome and press G to feed the animals.');return}
     f.meat=FOOD.max;f.hay=FOOD.max;save();showFood();toast('🥩🌾 Loaded '+FOOD.max+' crates of meat and '+FOOD.max+' bales of hay onto your truck! Take them to the domes and press G.');return}

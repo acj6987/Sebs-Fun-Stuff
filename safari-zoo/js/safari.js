@@ -135,7 +135,7 @@ function addVolcano(scene){
 /* ---------- the jeep ---------- */
 const TS=1.7;
 function buildCar(scene,opts={}){
-  const g=new T.Group();scene.add(g);car.g=g;
+  const g=new T.Group();scene.add(g);car.g=g;truckReset();
   const paint=new T.MeshPhysicalMaterial({color:S.shop.paint||'#c4843a',roughness:.38,metalness:.25,clearcoat:.7,clearcoatRoughness:.2});
   const dark=new T.MeshStandardMaterial({color:'#1f1d1b',roughness:.85}),trim=new T.MeshStandardMaterial({color:'#2e2924',roughness:.7});
   const seat=new T.MeshPhysicalMaterial({color:'#6e3f1f',roughness:.55,sheen:.4,sheenColor:new T.Color('#3a2010')});
@@ -373,7 +373,8 @@ function updateAnimals(dt,time){
       if(r>=2&&(d<scareR||herdRun)&&a.stam>0){if(G&&d<scareR)G.fleeT=3;
         const chase=a.sp.def.chase&&d>4;if(chase&&a.state!=='flee'&&mode==='foot')toast('ROAR! The '+a.sp.n+' is chasing you! Run back to the truck!');
         if(a.sp.def.mate&&a.state==='wander'&&d<scareR&&G&&G.members[0]===a)toast((a.sp.def.monthly?'🦅 The '+a.sp.n+' just flew away!':'✨ Something glittery just flew away!')+' Sneak up slowly…');
-        a.state='flee';const fs=a.sp.def.mate?12:Math.max(a.sp.s*2.4,r===3?9.5:7)*(a.sp.def.chase?.62:1),dir=a.sp.def.chase?-1:1;a.vx=(a.x-px)/d*fs*dir;a.vz=(a.z-pz)/d*fs*dir;if(a.sp.def.chase&&d<4){a.vx*=.1;a.vz*=.1}a.stam-=dt/(r===3?4.5:3.5);a.graze=0;
+        a.state='flee';const fs=a.sp.def.mate?12:Math.max(a.sp.s*2.4,r===3?9.5:7)*(a.sp.def.chase?.62:1),dir=a.sp.def.chase?-1:1;a.vx=(a.x-px)/d*fs*dir;a.vz=(a.z-pz)/d*fs*dir;if(a.sp.def.chase&&d<4){a.vx*=.1;a.vz*=.1}
+        if(a.sp.def.chase&&mode==='car'&&d<a.m.rad+5){a.hitT=(a.hitT||0)-dt;if(a.hitT<=0){a.hitT=2.5;truckHit(a.sp,a.m.len,a.x,a.z)}} // it smashes into your trucka.stam-=dt/(r===3?4.5:3.5);a.graze=0;
         if(a.stam<=0){a.state='tired';a.tired=a.sp.def.mate?15:6;if(d<45&&(!G||G.members[0]===a))toast('The '+a.sp.n+(G?'s are':' is')+' tired! Quick, throw your net!')}}
       else{if(a.state==='flee')a.state='wander';a.stam=Math.min(1,a.stam+dt*.15);
         const lead=G&&G.members[0];
@@ -523,6 +524,7 @@ function pressE(){
   if(world.zoo&&(labAction()||eggAction()||pickEgg()))return;
   const tp=trailerPos();
   if(Math.hypot(me.x-car.x,me.z-car.z)<5.5*TS||Math.hypot(me.x-tp.x,me.z-tp.z)<5*TS){
+    if(car.dead){toast('💥 This truck is wrecked! Hold on, the mechanic is bringing a new one…');return}
     if(me.pack.length)releaseLeash();dismount(true);if(world.zoo)eggsIntoTruck();mode='car';look.yaw=0;look.pitch=-.12;footRig.visible=false;setDriveUI()}
   else toast('Walk back to your truck to get in');
 }
@@ -619,7 +621,8 @@ function updatePets(dt,time){
 
 /* ---------- moving ---------- */
 function updateCar(dt){
-  const gas=keys.up?1:pad.gas,brk=keys.down?1:pad.brake,up=gas>.05,dn=brk>.05,turn=((keys.left?1:0)-(keys.right?1:0))||-pad.steer;
+  if(car.toss)truckToss(dt);const stuck=!!car.toss||car.dead; // thrown through the air, or wrecked: the controls do nothing
+  const gas=stuck?0:keys.up?1:pad.gas,brk=stuck?0:keys.down?1:pad.brake,up=gas>.05,dn=brk>.05,turn=stuck?0:((keys.left?1:0)-(keys.right?1:0))||-pad.steer;
   const deep=world.sea&&H(car.x,car.z)<-.9,wet=deep||inPond(car.x,car.z)&&world.c.hab!=='polar',max=deep?15:wet?7:world.zoo?34:21;
   if(up)car.v+=(car.v<0?16:8)*gas*dt;if(dn)car.v-=(car.v>0?16:7)*brk*dt;
   if(!up&&!dn)car.v*=Math.pow(.35,dt);
@@ -632,7 +635,8 @@ function updateCar(dt){
   const sy=Math.sin(car.yaw),cy=Math.cos(car.yaw);
   const hf=HW(car.x-sy*1.6*TS,car.z-cy*1.6*TS),hb=HW(car.x+sy*1.6*TS,car.z+cy*1.6*TS),hl=HW(car.x-cy*TS,car.z+sy*TS),hr=HW(car.x+cy*TS,car.z-sy*TS);
   car.y=(hf+hb+hl+hr)/4+(deep?Math.sin(performance.now()*.0016)*.08:0);
-  const g=car.g;g.position.set(car.x,car.y+Math.sin(performance.now()*.03)*.006*Math.min(1,Math.abs(car.v)),car.z);g.rotation.set(Math.atan2(hf-hb,3.2*TS),car.yaw,Math.atan2(hr-hl,2*TS),'YXZ');
+  const roll=car.roll||0; // rolled over by an animal: lift it so the roof, not the wheels, sits on the ground
+  const g=car.g;g.position.set(car.x,car.y+(car.air||0)+(1-Math.cos(roll))*1.15*TS+Math.sin(performance.now()*.03)*.006*Math.min(1,Math.abs(car.v)),car.z);g.rotation.set(Math.atan2(hf-hb,3.2*TS),car.yaw,Math.atan2(hr-hl,2*TS)+roll,'YXZ');
   for(const w of car.wheels)w.rotation.x-=car.v*dt/.47;
   for(const f of car.front)f.rotation.y=car.steer*.45;
   car.sw.rotation.z=car.steer*1.6;
@@ -677,7 +681,7 @@ const safari={running:false,
     else if(mode==='plane'){for(let i=0;i<n&&mode==='plane';i++)updatePlane(h)}
     else if(mode==='car'){for(let i=0;i<n;i++)updateCar(h);if(!look.drag){look.idle+=dt;if(look.idle>2.5&&Math.abs(car.v)>2){look.yaw*=Math.pow(.2,dt);look.pitch=lerp(look.pitch,-.12,dt*2)}}}
     else{car.g.updateMatrixWorld(true);for(let i=0;i<n;i++)updateFoot(h)}
-    updateHelpers();updateAmbulance(dt,time);updateAnimals(dt,time);updatePets(dt,time);placeCamera();updateNet(dt);if(world.treasure)updateTreasure(dt,time);if(world.dnaVials)updateDNA(time);if(world.potion)updatePotion(dt,time);updateSpecial(dt,time);
+    updateHelpers();updateAmbulance(dt,time);updateAnimals(dt,time);updatePets(dt,time);truckTick(dt);placeCamera();updateNet(dt);if(world.treasure)updateTreasure(dt,time);if(world.dnaVials)updateDNA(time);if(world.potion)updatePotion(dt,time);updateSpecial(dt,time);
     for(const a of car.caged||[])ANIMALS.animate(a,dt,0,time,{});
     if(world.tick)world.tick(dt,time);
     if(world.grass)world.grass.userData.update(cam.position,time,world.scene.fog,world.sky.sunDir);
@@ -707,7 +711,7 @@ function hud(){
   else if(mode==='sub')msg=target&&target.dist<=26?`Press <b>F</b> to catch the ${target.a.sp.n}!`:'🚢 <b>W</b> go · <b>A D</b> turn · <b>Space</b> up · <b>Shift</b> dive · <b>F</b> catch · <b>E</b> snorkel · <b>B</b> truck';
   else if(paddockHint())msg=paddockHint();
   else if(world.c.kingdom&&nearHatchery())msg='🥚 Press <b>G</b> to hatch Blue, Rexy or another famous dinosaur';
-  else if(world.zoo)msg=labHint()||(nearArena(mode==='car'?car.x:me.x,mode==='car'?car.z:me.z)?(zoo.stage?'🎪 Press <b>G</b> to end the show':'🎪 Press <b>G</b> to put an animal from your truck on the stage'):'')||barnHint()||foodHint()||eggHint()||(mode==='car'?'<b>W A S D</b> to drive · go through a doorway to drive inside a dome · <b>G</b> food':'Walk around · <b>Space</b> jump · <b>E</b> by the truck to get in');
+  else if(world.zoo)msg=labHint()||(nearArena(mode==='car'?car.x:me.x,mode==='car'?car.z:me.z)?(zoo.stage?'🎪 Press <b>G</b> to end the show':'🎪 Press <b>G</b> to put an animal from your truck on the stage'):'')||dzHint()||barnHint()||foodHint()||eggHint()||(mode==='car'?'<b>W A S D</b> to drive · go through a doorway to drive inside a dome · <b>G</b> food':'Walk around · <b>Space</b> jump · <b>E</b> by the truck to get in');
   else if(mode==='car')msg=target&&target.dist<30?`A <b>${target.a.sp.n}</b>! Stop and press <b>E</b> to jump out`:'<b>W A S D</b> to drive · drag to look around · find an animal';
   else if(me.pack.length){const tp=trailerPos(),n=me.pack.length,nm=n>1?n+' animals':'the '+me.pack[0].sp.n;msg=Math.hypot(me.x-tp.x,me.z-tp.z)<7.5*TS?`Press <b>E</b> to put ${nm} in the cages`:`Leading <b>${nm}</b> (${n}/${PACK}) · catch more with <b>F</b> or walk back to the cages`}
   else if(world.sea&&H(me.x,me.z)<-1.2&&!target)msg='🤿 Swimming! <b>Space</b> up · <b>Shift</b> dive · <b>F</b> net · <b>E</b> by the '+(sub.on?'submarine':'truck')+' to get in';

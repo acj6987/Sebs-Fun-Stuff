@@ -206,7 +206,7 @@ CONT.at(-1).animals.push(
   ['White Jiggly Hippo','🦛',2,1.4,{home:'dream',amph:1,jiggle:1,herd:[2,3],L:2.9,W:1.45,Hb:1.25,leg:.45,legW:.24,neck:.2,neckW:.55,neckAng:1.35,headL:.95,headW:.8,headH:.6,muzzle:1.6,col:'#f6f4f2',belly:'#ffdbe4',hoof:'#e8c8d0',snout:'#ffe2ea',ears:'round',earCol:'#ffc0d0',tail:'short',hp:.2}],
   ['Bubble Dragon','🐉',3,2,{home:'dream',amph:1,soar:1,fly:1,fairy:1,sparkle:1,plan:'lizard',s:1.6,col:'#3ab8ff',tex:'spots',col2:'#b45aff',belly:'#c8f0ff',frill:'#ff7ad8'}]);
 const DREAM=['ocean:10','ocean:11'],DREAM_PRIZE=2000000;
-function owns(k){return S.cages.some(c=>c.k===k)||S.holding.some(c=>c.k===k)||S.areas.some(a=>a.animals.some(x=>x.k===k)||(a.barn||[]).some(x=>x.k===k))||!!(S.vet&&S.vet.animals.some(x=>x.k===k))||(S.fam||[]).some(p=>p.some(x=>x.k===k))||(S.park||[]).some(x=>x.k===k)}
+function owns(k){return S.cages.some(c=>c.k===k)||S.holding.some(c=>c.k===k)||S.areas.some(a=>a.animals.some(x=>x.k===k)||(a.barn||[]).some(x=>x.k===k))||!!(S.vet&&S.vet.animals.some(x=>x.k===k))||(S.fam||[]).some(p=>p.some(x=>x.k===k))||(S.park||[]).some(x=>x.k===k)||(S.deadly||[]).some(x=>x.k===k)}
 // lots more real animals, and more prehistoric giants (always added at the end of each list)
 {const P=(id,...l)=>CONT.find(c=>c.id===id).animals.push(...l);
  P('dino',
@@ -285,7 +285,7 @@ function fixKeys(o){if(!o||!o.kn)return o;const re={};
   for(const k in o.kn){if(SP[k]&&SP[k].n===o.kn[k])continue;const c=k.split(':')[0],nk=Object.keys(SP).find(x=>SP[x].cont===c&&SP[x].n===o.kn[k]);if(nk)re[k]=nk}
   if(!Object.keys(re).length)return o;delete o.kn;return JSON.parse(JSON.stringify(o).replace(/"([a-z]+:\d+)"/g,(m,k)=>re[k]?'"'+re[k]+'"':m))}
 let S=fixKeys(load())||fresh();
-S.cages=S.cages||[];
+S.cages=S.cages||[];S.deadly=S.deadly||[]; // deadly: meat-eaters you have locked up in the Deadly Zone
 // 🧬 animals you make in the DNA Lab by mixing two animals' DNA
 function mixDef(da,db){
   const d=Object.assign({},da),same=(da.plan||'quad')===(db.plan||'quad');
@@ -337,7 +337,7 @@ S.shop=S.shop||{shuttles:0,workers:0,paint:null};
 if(!S.gift50){S.gift50=1;S.shop.helpers=Math.min(16,(S.shop.helpers||0)+2);S.shop.crew=(S.shop.crew||0)+50}
 updateCaps();
 S.mixes=S.mixes||[];S.mixes.forEach(addMix);S.dna=S.dna||{};
-{const ok=x=>SP[x.k];S.holding=S.holding.filter(ok);S.cages=S.cages.filter(ok);S.areas.forEach(a=>a.animals=a.animals.filter(ok));
+{const ok=x=>SP[x.k];S.holding=S.holding.filter(ok);S.cages=S.cages.filter(ok);S.deadly=S.deadly.filter(ok);S.areas.forEach(a=>a.animals=a.animals.filter(ok));
  for(const k in S.dex)if(!SP[k])delete S.dex[k]}
 S.areas.forEach(a=>a.type='dome');
 if(!S.barnOut){S.barnOut=1;S.areas.forEach(a=>{if((a.barn||[]).length){a.animals.push(...a.barn);a.barn=[]}})} // animals waiting in the animal houses go into their domes // every area is a big glass dome now
