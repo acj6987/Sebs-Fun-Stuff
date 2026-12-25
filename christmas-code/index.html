@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Christmas code cup</title>
+<meta name="claude:search" content="A Christmas code-breaking tournament for two linked computers, red and blue. Two players race to crack the same hard code locks, with quarterfinals, semifinals, a third place fight and a final for the Smartest trophy. Dark green Christmas room with a tree, two computers and wires running to a gold trophy. Also has practice locks. Like an escape room race or quiz knockout.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--pine:#123d2f;--deep:#0b2a20;--red:#d3222f;--blue:#3f9fd0;--gold:#f2b632;--snow:#fffdf6;--ink:#16291f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pine);color:var(--snow);font:600 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,6vw,50px)}h2{font-size:clamp(25px,4vw,34px)}h3{font-size:21px}
+p{margin:0;max-width:62ch}ul,ol{list-style:none;margin:0;padding:0}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:10px max(16px,4vw);background:var(--deep)}
+header .big{font-size:20px}header div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#link{font-size:15px}
+main,header{position:relative;z-index:1}main{max-width:1180px;margin:auto;padding:22px max(16px,3vw) 60px;display:grid;gap:22px}
+.top{display:grid;gap:8px;text-align:center;justify-items:center}
+.scene{display:block;width:100%;height:auto;max-height:58vh;border-radius:18px;background:#1a5340}
+.panel{background:var(--snow);color:var(--ink);border-radius:18px;padding:clamp(16px,3vw,28px);display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mid{justify-content:center}
+button{font:800 17px/1.2 Nunito,system-ui,sans-serif;min-height:46px;padding:10px 18px;border:0;border-radius:12px;background:#e4e0cf;color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+.go{background:var(--gold)}.r{background:var(--red);color:#fff}.b{background:var(--blue);color:#06202e}
+.huge{font:400 25px/1.1 'Lilita One',system-ui,sans-serif;min-height:74px;padding:14px 28px;border-radius:18px}
+.quiet{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+header button{min-height:44px;padding:6px 12px;font-size:15px}
+.warn{background:var(--gold);color:var(--ink);padding:12px 16px;border-radius:12px;text-align:center;max-width:none}
+/* people */
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.people li{display:flex;gap:8px;align-items:center;background:#efeada;border-radius:14px;padding:6px}
+.face{padding:0;background:none;flex:none;width:58px;height:58px}.face svg,.pf svg{width:100%;height:100%;display:block}
+input{font:800 17px Nunito,system-ui,sans-serif;width:100%;min-height:44px;border:2px solid #8a9a8f;border-radius:10px;padding:6px 10px;background:#fff;color:var(--ink)}
+.x{flex:none;width:44px;padding:0}
+/* bracket */
+.bracket{display:grid;gap:18px}
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px;align-items:center}
+.stage ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.match{width:100%;text-align:left;padding:10px 12px;background:#efeada;display:grid;gap:4px;border-radius:14px}
+.match span{display:flex;gap:8px;align-items:center;min-height:36px}.match .pf{width:36px;height:36px;flex:none}
+.match em{margin-left:auto;font-style:normal;font-size:15px}
+.match .lost{opacity:.55;text-decoration:line-through}
+.match .won{font-weight:800}.match.next{background:var(--gold)}
+@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}}
+/* race */
+.strip{position:sticky;top:0;z-index:5;background:var(--deep);border-radius:0 0 16px 16px;padding:10px 14px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.strip .lane{display:grid;gap:4px}.strip .lane:last-child{text-align:right}
+.strip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pips{display:flex;gap:5px}.lane:last-child .pips{flex-direction:row-reverse}
+.pips i{flex:1;height:14px;border-radius:7px;background:#2f5b4a}.pips.pr .on{background:#ff5a64}.pips.pb .on{background:#6cc7f3}
+#clock{font-size:27px;font-variant-numeric:tabular-nums}
+.play{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:760px){.play{grid-template-columns:minmax(0,1fr)}}
+.play>div{display:grid;gap:14px}
+.slots{display:flex;gap:6px;justify-content:center;min-height:56px}
+.slots i{font:400 28px/52px 'Lilita One',system-ui,sans-serif;text-align:center;flex:0 1 48px;height:54px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 3px #8a9a8f}
+.slots i.f{box-shadow:inset 0 0 0 3px var(--ink)}
+.keys{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}.keys.abc{grid-template-columns:repeat(7,1fr)}
+.keys button{padding:0;min-height:48px;font-size:20px;background:#dcd6c0}
+.keys .go{background:var(--gold)}.keys.abc .wide{grid-column:span 3}.keys.abc .go{grid-column:span 6}
+.keys.abc .wide.del{grid-column:span 2}
+#say{min-height:28px;text-align:center;font-weight:800;max-width:none}
+.frozen .keys,.frozen .slots{opacity:.35;pointer-events:none}
+.clues,.sums,.says{display:grid;gap:8px}
+.clues li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:#efeada;border-radius:12px;padding:8px 12px}
+.clues b{display:flex;gap:4px}.clues i{font:400 24px/40px 'Lilita One',system-ui,sans-serif;width:34px;text-align:center;background:var(--pine);color:#fff;border-radius:8px}
+.sums li{display:flex;justify-content:space-between;align-items:center;font-size:25px;background:#efeada;border-radius:12px;padding:6px 14px}
+.sums span{display:flex;align-items:center;gap:6px}.sums .q,.doors .q,.magic .q{background:var(--gold)}
+.ic{width:42px;height:42px;flex:none}
+.cipher{font:800 clamp(18px,3vw,23px)/1.6 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:#efeada;border-radius:12px;padding:12px 16px}
+.cipher span{display:inline-block;margin-right:.5em}
+.wheel{display:grid;gap:8px}.wheel ul{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;text-align:center}
+.wheel li{border-radius:6px;overflow:hidden;background:var(--pine);color:#fff;line-height:27px}.wheel li b{display:block;background:var(--gold);color:var(--ink)}
+.morse,.chart{display:flex;flex-wrap:wrap;gap:8px}.morse{gap:10px;background:#efeada;border-radius:12px;padding:14px}
+.morse>.mm{padding:10px;background:#fff;border-radius:8px}
+.mm{display:inline-flex;gap:4px;align-items:center}.dot,.dash{display:block;height:9px;border-radius:5px;background:var(--red);width:9px}.dash{width:24px}
+.chart{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:3px 12px}.chart li{display:flex;gap:10px;align-items:center}.chart b{width:20px}
+.bulb{display:flex;align-items:center;gap:18px;background:var(--deep);color:#fff;border-radius:14px;padding:10px 20px}.bulb svg{width:80px}.glass{fill:#315c4b}.lit .glass{fill:#ffe169}
+.doors{display:flex;flex-wrap:wrap;gap:8px}.doors li,.magic li{font:400 26px/1 'Lilita One',system-ui,sans-serif;display:grid;place-items:center;background:var(--red);color:#fff;border-radius:8px;min-width:68px;height:74px;padding:0 10px}
+.doors .q,.magic .q{color:var(--ink)}
+.magic{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px}.magic li{background:#b9dcec;color:var(--ink)}
+.boxes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center}.boxes li{position:relative;text-transform:capitalize}.boxes svg{width:100%;max-width:90px}
+.boxes b{display:block;font:400 28px/1 'Lilita One',system-ui,sans-serif}
+.says li{background:#efeada;border-radius:12px;padding:8px 14px}
+#count{font-size:clamp(90px,24vw,190px);text-align:center;color:var(--gold)}
+.trophy{width:min(230px,56vw)}
+.podium{display:flex;justify-content:center;gap:clamp(10px,3vw,30px);flex-wrap:wrap}.podium li{text-align:center;display:grid;justify-items:center;gap:4px}.podium .pf{width:96px;height:96px}
+#snow i{position:fixed;top:-12px;width:8px;height:8px;border-radius:50%;background:#fff;opacity:.6;pointer-events:none;animation:f linear infinite}
+@keyframes f{to{transform:translate(30px,105vh)}}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-tree" viewBox="0 0 48 48"><path d="M21 38h6v8h-6z" fill="#7a4a28"/><path d="M24 4 38 21h-6l9 10h-6l8 9H5l8-9H7l9-10h-6z" fill="#1f7a4d"/><path d="M24 4 38 21h-6l9 10h-6l8 9H24z" fill="#155c39"/><circle cx="19" cy="25" r="2.6" fill="#f2b632"/><circle cx="29" cy="33" r="2.6" fill="#d3222f"/></symbol>
+<symbol id="i-bell" viewBox="0 0 48 48"><circle cx="24" cy="40" r="5" fill="#a8551b"/><path d="M24 5c-10 0-13 8-13 17 0 8-3 11-6 15h38c-3-4-6-7-6-15 0-9-3-17-13-17Z" fill="#f2b632"/><path d="M24 5c10 0 13 8 13 17 0 8 3 11 6 15H28c4-9 4-22-4-32Z" fill="#cf8d17"/></symbol>
+<symbol id="i-star" viewBox="0 0 48 48"><path d="m24 3 6 14 15 1-12 10 4 15-13-8-13 8 4-15L3 18l15-1z" fill="#3f9fd0"/><path d="m24 3 6 14 15 1-12 10 4 15-13-8z" fill="#2878a3"/></symbol>
+<symbol id="i-gift" viewBox="0 0 48 48"><path d="M6 20h36v24H6z" fill="#d3222f"/><path d="M24 20h18v24H24z" fill="#a81823"/><path d="M4 13h40v9H4z" fill="#e5404c"/><path d="M20 13h8v31h-8z" fill="#f2b632"/><path d="M24 13C8 12 11 0 24 11 37 0 40 12 24 13Z" fill="none" stroke="#f2b632" stroke-width="3.5"/></symbol>
+<symbol id="i-cup" viewBox="0 0 160 190"><path d="M36 34H12c0 36 14 52 38 56M124 34h24c0 36-14 52-38 56" fill="none" stroke="#d99a1c" stroke-width="11"/><path d="M32 16h96c0 58-12 94-48 98C44 110 32 74 32 16Z" fill="#f2b632"/><path d="M80 16h48c0 58-12 94-48 98 18-20 22-54 22-98Z" fill="#d99a1c"/><path d="M46 26c0 34 5 52 14 64" fill="none" stroke="#ffe9a8" stroke-width="7" stroke-linecap="round"/><path d="M70 112h20l5 26H65z" fill="#d99a1c"/><path d="M44 138h72v12H44z" fill="#f2b632"/><path d="M32 150h96v36H32z" fill="#7d1720"/><path d="M42 157h76v22H42z" fill="#ffe9a8"/><text x="80" y="173" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="15" fill="#5b1118">SMARTEST</text><path d="m80 34 6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#fff6d6"/></symbol>
+</defs></svg>
+<div id="snow" aria-hidden="true"></div>
+<header><span class="big">Christmas code cup</span><div><span id="link" role="status">Plugging in…</span><button class="quiet" data-a="sound" id="snd">Sound on</button><button class="quiet" data-a="swap" id="swap" hidden>Change computer</button></div></header>
+<main id="app"></main>
+<script src="puzzles.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mem = { get(k){ try { return JSON.parse(sessionStorage.getItem('xmascup_'+k)); } catch { return null; } }, set(k,v){ try { sessionStorage.setItem('xmascup_'+k, JSON.stringify(v)); } catch {} } };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const clock = ms => { const s = Math.max(0, Math.floor(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const exact = ms => clock(ms)+'.'+Math.floor(ms%1000/100);
+const newSeed = () => Math.floor(Math.random()*2**31)+1;
+const other = s => s === 'red' ? 'blue' : 'red';
+
+/* ---------- people ---------- */
+const LOOKS = [
+ ['#f3c9a5','#e9e9e4','bun',1],['#e8b58f','#d5d5d0','bald',1],['#8d5a3b','#2b2420','curly',0],['#f0c19b','#8a5a2b','short',0],
+ ['#c98d62','#33261e','long',0],['#6b432c','#dcdcd6','curly',1],['#f6d3b5','#d98b3a','long',1],['#eab98f','#f3f3ee','beard',0],
+ ['#b57a50','#1f1a17','short',1],['#f3c9a5','#e8c45a','bun',0]];
+const CROWN = ['#d3222f','#f2b632','#3f9fd0','#ee8fb4','#6cc28e'];
+function bust(l) { // 100 x 120 drawing
+  const [s,h,c,g] = LOOKS[l % LOOKS.length], k = CROWN[l % 5], j = CROWN[(l+2) % 5];
+  return `<path d="M8 120c0-26 18-36 42-36s42 10 42 36z" fill="${j}"/><path d="M50 84c24 0 42 10 42 36H62z" fill="#0002"/><path d="M41 72h18v16q-9 8-18 0z" fill="${s}"/>
+  ${c==='long'?`<path d="M20 46c0-40 60-40 60 0v42H20z" fill="${h}"/>`:''}${c==='bun'?`<circle cx="50" cy="13" r="12" fill="${h}"/>`:''}
+  ${c==='curly'?[[24,40],[28,26],[40,17],[56,16],[70,24],[77,39]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="12" fill="${h}"/>`).join(''):''}
+  <ellipse cx="50" cy="51" rx="26" ry="29" fill="${s}"/><path d="M50 22c14 0 26 13 26 29S64 80 50 80c14-14 16-42 0-58Z" fill="#0001"/>
+  ${c==='short'||c==='bun'||c==='long'?`<path d="M24 46c0-32 52-32 52 0-8-12-16-14-26-14s-18 2-26 14Z" fill="${h}"/>`:''}
+  ${c==='bald'?`<path d="M23 44q-5 12 3 20l3-18zM77 44q5 12-3 20l-3-18z" fill="${h}"/>`:''}
+  ${c==='beard'?`<path d="M24 52c2 44 50 44 52 0-8 14-14 10-26 10s-18 4-26-10Z" fill="${h}"/><path d="M24 46c0-32 52-32 52 0-8-12-44-12-52 0Z" fill="${h}"/>`:''}
+  <circle cx="40" cy="50" r="3" fill="#1c1512"/><circle cx="60" cy="50" r="3" fill="#1c1512"/>
+  ${g?'<g fill="none" stroke="#1c1512" stroke-width="2.4"><circle cx="40" cy="50" r="8.5"/><circle cx="60" cy="50" r="8.5"/><path d="M48.500 49h3"/></g>':''}
+  <path d="M42 65q8 7 16 0" fill="none" stroke="#7a2f25" stroke-width="3" stroke-linecap="round"/>
+  <path d="M25 30 22 6l10 9 8-12 10 11L60 3l8 12 10-9-3 24q-25-10-50 0Z" fill="${k}"/>`;
+}
+const face = p => `<svg viewBox="8 0 84 100" aria-hidden="true">${p ? bust(p.l) : '<circle cx="50" cy="52" r="34" fill="#c9c3ae"/><text x="50" y="66" text-anchor="middle" font-size="40" font-weight="800" fill="#5d6a62">?</text>'}</svg>`;
+
+/* ---------- the picture ---------- */
+function scene({ a, b, pr = 0, pb = 0, tr = 'RED', tb = 'BLUE', won = null }) {
+  const cable = (d, col, glow, n) => `<path d="${d}" fill="none" stroke="#06170f" stroke-width="13" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"/><path d="${d}" pathLength="100" fill="none" stroke="${glow}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${n*100} 200" ${n?'':'visibility="hidden"'}/>`;
+  const pc = (x, col, t, n) => `<path d="M${x-22} 352h44l10 34h-64z" fill="#8f938c"/><path d="M${x-54} 382h108v10h-108z" fill="#b9bcb2"/><rect x="${x-106}" y="206" width="212" height="150" rx="14" fill="#dcdacb"/><path d="M${x+60} 206h32q14 0 14 14v122q0 14-14 14h-32z" fill="#bfbdac"/><rect x="${x-90}" y="220" width="180" height="110" rx="8" fill="#0a1f18"/>
+    <text x="${x}" y="268" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="34" fill="${col}">${t}</text>
+    ${[0,1,2,3,4].map(i => `<rect x="${x-72+i*30}" y="288" width="24" height="24" rx="5" fill="${n > i/5 ? col : '#23463a'}"/>`).join('')}<circle cx="${x+84}" cy="343" r="5" fill="${col}"/>`;
+  const bulbs = Array.from({length:21}, (_, i) => { const x = i*50, y = 26 + Math.sin((i%5)/5*Math.PI)*24; return `<ellipse cx="${x}" cy="${y+9}" rx="7" ry="10" fill="${['#ff5a64','#f2b632','#6cc7f3','#fff3c4'][i%4]}"/>`; }).join('');
+  return `<svg class="scene" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A red computer and a blue computer, each joined by a wire to the Smartest trophy">
+  <path d="M0 0h1000v500H0z" fill="#1a5340"/>${Array.from({length:12},(_, i)=>`<path d="M${i*90} 0h42v400h-42z" fill="#1e5c47"/>`).join('')}
+  <g><rect x="60" y="74" width="190" height="180" rx="6" fill="#f6efdc"/><rect x="72" y="86" width="166" height="156" fill="#24476b"/><circle cx="200" cy="118" r="15" fill="#fff3c4"/><path d="M72 206q50-30 90-6t76-8v50H72z" fill="#e8f3f8"/><path d="M150 86h9v156h-9zM72 158h166v9H72z" fill="#f6efdc"/><path d="M52 250h206v12H52z" fill="#fffdf6"/></g>
+  <g transform="translate(560 0)"><rect x="190" y="74" width="190" height="180" rx="6" fill="#f6efdc"/><rect x="202" y="86" width="166" height="156" fill="#24476b"/><path d="M202 200q60 20 90-4t76 10v36H202z" fill="#e8f3f8"/><path d="M280 86h9v156h-9zM202 158h166v9H202z" fill="#f6efdc"/><path d="M182 250h206v12H182z" fill="#fffdf6"/></g>
+  <g><path d="M500 46 590 170h-34l62 90h-36l70 120H348l70-120h-36l62-90h-34z" fill="#0f6b41"/><path d="M500 46 590 170h-34l62 90h-36l70 120H520c40-90 30-220-20-334Z" fill="#0b5433"/><path d="M430 168q70 34 136-6M404 262q100 44 190-6" fill="none" stroke="#f2b632" stroke-width="6" stroke-dasharray="2 13" stroke-linecap="round"/>${[[470,140,'#d3222f'],[530,205,'#6cc7f3'],[452,232,'#f2b632'],[560,300,'#d3222f'],[430,312,'#6cc7f3']].map(o=>`<circle cx="${o[0]}" cy="${o[1]}" r="11" fill="${o[2]}"/><circle cx="${o[0]-4}" cy="${o[1]-4}" r="3" fill="#fff9"/>`).join('')}<path d="m500 22 8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z" fill="#ffe169"/></g>
+  <path d="M0 14q125 60 250 12t250 12 250-6 250 0" fill="none" stroke="#0b2a20" stroke-width="4"/>${bulbs}
+  <g transform="translate(18 182) scale(1.72)">${bust(a ? a.l : 0)}</g><g transform="translate(982 182) scale(-1.72 1.72)">${bust(b ? b.l : 1)}</g>
+  <path d="M0 384h1000v116H0z" fill="#8a4b27"/><path d="M0 384h1000v14H0z" fill="#b0683a"/><path d="M0 440h1000M0 474h1000" stroke="#7a4020" stroke-width="4"/>
+  ${cable('M300 392C330 470 390 480 418 446S440 430 462 434','#8c1620','#ff8a91',pr)}${cable('M700 392C670 470 610 480 582 446S560 430 538 434','#1d5f85','#a9e4ff',pb)}
+  ${pc(300,'#ff5a64',esc(tr),pr)}${pc(700,'#6cc7f3',esc(tb),pb)}
+  <ellipse cx="500" cy="452" rx="66" ry="10" fill="#0004"/><use href="#i-cup" x="432" y="292" width="136" height="162"/>
+  ${won ? `<path d="M${won==='red'?120:830} 158l8 17 19 2-14 12 4 19-17-10-17 10 4-19-14-12 19-2z" fill="#ffe169"/>` : ''}</svg>`;
+}
+
+/* ---------- saving + the link between the computers ---------- */
+const data = { main: undefined, red: null, blue: null };
+let mode = 'wait', store = null, side = mem.get('side'), me = mem.get('me') || Math.random().toString(36).slice(2), practice = null, menu = null, ask = null, trouble = '';
+mem.set('me', me);
+const queue = {};
+function save(id, value) {
+  data[id] = value; onData();
+  if (!store) return;
+  queue[id] = (queue[id] || Promise.resolve()).then(async () => {
+    for (let i = 0; i < 3; i++) { try { await store.set(id, value); trouble = ''; return; } catch (e) { trouble = "That didn't save. Check the internet, then try again."; await wait(600 + Math.random()*600); } }
+  }).then(status);
+}
+const localStore = {
+  get(id){ try { return JSON.parse(localStorage.getItem('xmascup_'+id)); } catch { return null; } },
+  async set(id, v){ localStorage.setItem('xmascup_'+id, JSON.stringify(v)); }
+};
+function goLocal() {
+  mode = 'alone'; store = localStore;
+  for (const id of ['main','red','blue']) data[id] = localStore.get(id);
+  addEventListener('storage', e => { const id = (e.key || '').replace('xmascup_',''); if (id in data) { data[id] = localStore.get(id); onData(); } });
+  status(); onData();
+}
+async function connect() {
+  let db = null;
+  try { db = self.claude?.use ? await claude.use('db') : null; } catch {}
+  if (!db) return goLocal();
+  const ref = id => db.doc('cup/' + id);
+  store = { set: (id, v) => ref(id).set(v) };
+  const take = (id, s) => {
+    if (!s.exists && s.metadata?.fromCache) return;
+    if (s.metadata?.hasPendingWrites) return;
+    data[id] = s.exists ? structuredClone(s.data()) : null;
+    if (id === 'main') { mode = 'linked'; clearTimeout(slow); }
+    status(); onData();
+  };
+  const slow = setTimeout(() => { trouble = 'Still trying to plug in. Check the internet.'; status(); }, 10000);
+  for (const id of ['main','red','blue']) ref(id).onSnapshot(s => take(id, s), () => { clearTimeout(slow); mode = 'lost'; status(); });
+  // While a match is on, ask often so neither computer waits for news.
+  let busy = false;
+  setInterval(async () => {
+    if (busy || !data.main?.live || document.hidden || mode !== 'linked') return;
+    busy = true;
+    try { for (const id of side === 'watch' || !side ? ['red','blue','main'] : [other(side),'main']) {
+      const before = data[id], s = await ref(id).get();
+      if (data[id] === before && JSON.stringify(before) !== JSON.stringify(s.exists ? s.data() : null)) { await queue[id]; if (data[id] === before) take(id, await ref(id).get()); }
+    } } catch {} busy = false;
+  }, 2500);
+}
+const here = s => data[s]?.at && Date.now() - data[s].at < 3*3600e3;
+function status() {
+  const o = side === 'red' || side === 'blue' ? other(side) : null;
+  $('#link').textContent = trouble || (mode === 'wait' ? 'Plugging in…' : mode === 'lost' ? 'Link lost. Reload the page.' : mode === 'alone' ? 'Only this computer (not linked)' :
+    o ? (here(o) ? `Linked to the ${o} computer` : `Waiting for the ${o} computer`) : 'Link is working');
+  $('#swap').hidden = !side; $('#snd').textContent = sound ? 'Sound on' : 'Sound off';
+}
+
+/* ---------- tournament ---------- */
+const clone = o => structuredClone(o);
+function matches(cup) {
+  const S = cup.slots.length, R = Math.log2(S), list = [], by = {};
+  const add = m => { const w = cup.wins[m.id];
+    if (m.a === null || m.b === null) m.bye = m.a === m.b ? undefined : m.a === null ? 1 : 0;
+    m.w = m.bye ?? w; const p = [m.a, m.b];
+    m.winner = m.w === undefined ? undefined : p[m.w]; m.loser = m.w === undefined ? undefined : p[1-m.w];
+    list.push(m); by[m.id] = m; };
+  const names = {1:'Final',2:'Semifinals',4:'Quarterfinals',8:'Round of 16'};
+  for (let r = 0; r < R; r++) { const n = S >> (r+1);
+    if (n === 1 && S >= 4) add({ id:'T', stage:'Third place fight', a: by[`${r-1}-0`].loser, b: by[`${r-1}-1`].loser, from:[`${r-1}-0`,`${r-1}-1`], locks:4 });
+    for (let i = 0; i < n; i++) add(r ? { id:`${r}-${i}`, stage:names[n], a:by[`${r-1}-${2*i}`].winner, b:by[`${r-1}-${2*i+1}`].winner, from:[`${r-1}-${2*i}`,`${r-1}-${2*i+1}`], locks:n===1?5:n===2?4:3 }
+      : { id:`0-${i}`, stage:names[n], a:cup.slots[2*i], b:cup.slots[2*i+1], from:[], locks:n===1?5:n===2?4:3 });
+  }
+  return list;
+}
+const isReady = m => m.w === undefined && m.a != null && m.b != null;
+const dayText = d => { const [y,m,n] = d.split('-').map(Number); return new Date(y,m-1,n).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}); };
+function wednesday() { const d = new Date(); d.setDate(d.getDate() + (3 - d.getDay() + 7) % 7); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+function setWin(id, slot, ms) {
+  const c = clone(data.main), list = matches(c), gone = new Set([id]);
+  for (const m of list) if (m.from.some(f => gone.has(f))) gone.add(m.id);
+  for (const g of gone) { delete c.wins[g]; delete c.times[g]; }
+  if (slot !== null) { c.wins[id] = slot; if (ms) c.times[id] = ms; }
+  return c;
+}
+
+/* ---------- names ---------- */
+const IDEAS = ['Grandma','Grandad','Nan','Grandpa','Mum','Dad','Auntie','Uncle','Cousin','Santa','Mrs Claus','Rudolph','Head Elf','Snowman','Neighbour','Me'];
+let draft = mem.get('draft') || { hard:true, people: IDEAS.slice(0,8).map((n,i) => ({ n, l:[0,1,5,7,4,2,6,3][i] })) };
+const keepDraft = () => mem.set('draft', draft);
+
+/* ---------- sound ---------- */
+let sound = true, ac = null;
+function tune(notes) { if (!sound) return; try { ac ||= new AudioContext(); let t = ac.currentTime + .02;
+  for (const [f, d] of notes) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t+d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+d); t += d; } } catch {} }
+const JINGLE = [[659,.2],[659,.2],[659,.4],[659,.2],[659,.2],[659,.4],[659,.2],[784,.2],[523,.3],[587,.12],[659,.7]];
+
+/* ---------- a race ---------- */
+let race = null; // {key, puzzles, solved, t0, typed, frozenTill, wheel, done, practice}
+function newRace(key, seed, n, hard, solved = 0, t0 = null) { return { key, puzzles: Puzzles.make(seed, n, hard), solved, t0, typed:'', frozenTill:0, msg:'', wheel:0, done:0 }; }
+const mine = () => side === 'red' || side === 'blue' ? data[side] : null;
+const forKey = (s, key) => data[s]?.key === key ? data[s] : null;
+function liveInfo() { const c = data.main, L = c?.live; if (!L) return null; const m = matches(c).find(x => x.id === L.id); return m && m.a != null && m.b != null ? { c, L, m, a:c.people[m.a], b:c.people[m.b], r:forKey('red', L.key), bl:forKey('blue', L.key) } : null; }
+
+function judge() { // whoever has the lowest time wins, however slow the internet is
+  const i = liveInfo(); if (!i || i.L.over || !(side === 'red' || side === 'blue')) return;
+  const my = side === 'red' ? i.r : i.bl, op = side === 'red' ? i.bl : i.r; if (!my || !op) return;
+  let win = null;
+  if (my.done && op.done) win = my.done === op.done ? 'red' : my.done < op.done ? side : other(side);
+  else if (op.done && race?.key === i.L.key && race.t0 && Date.now() - race.t0 > op.done) win = other(side);
+  else if (my.done && race?.key === i.L.key && Date.now() - race.t0 > my.done + 9000) win = side;
+  if (!win) return;
+  const c = setWin(i.L.id, win === 'red' ? 0 : 1, win === side ? my.done : op.done);
+  c.live = { ...i.L, over: win };
+  if (i.L.id === finalId(c)) { const p = win === 'red' ? i.a : i.b; c.champs = [...(c.champs || []).filter(x => x.cup !== c.id), { cup:c.id, n:p.n, l:p.l }]; }
+  save('main', c); tune(JINGLE);
+}
+const finalId = c => matches(c).at(-1).id;
+
+function begin() { // both computers are ready: 3, 2, 1
+  const i = liveInfo(); if (!i || i.L.over || !i.r?.ready || !i.bl?.ready || !mine() || race?.key === i.L.key) return;
+  const kept = mem.get('t0'), my = mine();
+  race = newRace(i.L.key, i.L.seed, i.m.locks, i.c.hard, my.solved || 0, kept?.key === i.L.key ? kept.t0 : Date.now() + 3999);
+  race.done = my.done || 0; mem.set('t0', { key: race.key, t0: race.t0 });
+  draw(true);
+}
+function submit() {
+  const p = race.puzzles[race.solved];
+  if (!race.typed) return;
+  if (race.typed === p.answer) {
+    race.solved++; race.typed = ''; race.wheel = 0; race.msg = 'Click! That lock is open.'; race.hinted = false;
+    tune([[523,.1],[659,.1],[784,.25]]);
+    if (race.solved === race.puzzles.length) race.done = Date.now() - race.t0;
+    if (!race.practice) save(side, { ...mine(), solved: race.solved, done: race.done });
+    else if (race.done) tune(JINGLE);
+    draw(true); if (!race.done) scrollTo({ top:0 });
+  } else { race.typed = ''; freeze(10, 'Wrong! Frozen'); tune([[196,.2],[147,.35]]); }
+}
+function freeze(s, why) { race.frozenTill = Date.now() + s*1000; race.why = why; tick(); }
+function type(k) {
+  if (!race || race.done || Date.now() < race.frozenTill || Date.now() < race.t0) return;
+  const p = race.puzzles[race.solved]; race.msg = '';
+  if (k === 'del') race.typed = race.typed.slice(0,-1);
+  else if (k === 'ok') return submit();
+  else if (race.typed.length < p.answer.length && (p.kind === 'num' ? /^\d$/ : /^[A-Z]$/).test(k)) race.typed += k;
+  slots();
+}
+function slots() { const p = race.puzzles[race.solved], el = $('#slots'); if (el) el.innerHTML = [...p.answer].map((_, i) => `<i class="${race.typed[i] ? 'f' : ''}">${race.typed[i] || ''}</i>`).join(''); if ($('#say')) $('#say').textContent = race.msg; }
+
+const stripHTML = () => {
+  const n = race.puzzles.length, pips = (c, k) => `<div class="pips ${c}" aria-label="${k} of ${n} locks open">${Array.from({length:n}, (_, i) => `<i class="${i<k?'on':''}"></i>`).join('')}</div>`;
+  if (race.practice) return `<div class="lane"><b>Practice</b>${pips('pr', race.solved)}</div><span class="big" id="clock"></span><div class="lane"><button data-a="quit">Stop</button></div>`;
+  const i = liveInfo(); if (!i) return '';
+  const v = s => s === side ? race.solved : (forKey(s, race.key)?.solved || 0);
+  return `<div class="lane"><b>${esc(i.a.n)}</b>${pips('pr', v('red'))}</div><span class="big" id="clock"></span><div class="lane"><b>${esc(i.b.n)}</b>${pips('pb', v('blue'))}</div>`;
+};
+const wheelHTML = () => `<ul>${[...Puzzles.AZ].map(l => `<li><b>${l}</b>${Puzzles.shift(l, -race.wheel)}</li>`).join('')}</ul>`;
+function raceHTML() {
+  const p = race.puzzles[race.solved];
+  const keys = p.kind === 'num' ? `<div class="keys">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="del" aria-label="Rub out">Rub out</button><button data-k="0">0</button><button class="go" data-k="ok">Try it</button></div>`
+    : `<div class="keys abc">${[...Puzzles.AZ].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button class="wide del" data-k="del">Rub out</button><button class="go" style="grid-column:1/-1" data-k="ok">Try it</button></div>`;
+  return `<div class="strip" id="strip">${stripHTML()}</div><section class="panel play"><div>
+    <h1 style="font-size:clamp(27px,4vw,38px)">Lock ${race.solved+1}: ${p.title}</h1><p>${p.how}</p>${p.body}
+    ${p.wheel ? `<div class="wheel"><div id="wheel">${wheelHTML()}</div><p>Gold letters are the code. Green letters are what they really mean.</p><div class="row"><button data-w="-1">Turn back</button><button data-w="1">Turn forward</button></div></div>` : ''}</div>
+    <div id="pad"><div class="slots" id="slots" aria-live="polite"></div><p id="say" role="status"></p>${keys}
+    <div class="row mid"><button class="quiet" data-a="hint" id="hintb">Hint (freezes you for 20 seconds)</button></div><p id="hint" ${race.hinted ? '' : 'hidden'}>${p.hint}</p>
+    ${race.practice ? '' : `<div class="row mid"><button class="quiet" data-a="stopask">${ask === 'stop' ? 'Tap again to stop the match' : 'Stop the match'}</button></div>`}</div></section>`;
+}
+function doneHTML() {
+  if (race.practice) return `<section class="panel top"><h1>You cracked it!</h1><p>All ${race.puzzles.length} locks in ${exact(race.done)}.</p><div class="row"><button class="go" data-a="practice" data-h="${race.hard?1:0}">Try new locks</button><button data-a="quit">Back</button></div></section>`;
+  return `<div class="strip" id="strip">${stripHTML()}</div><section class="panel top"><h1>All locks open!</h1><p>Your time is ${exact(race.done)}. Checking the other computer to see who was first…</p></section>`;
+}
+
+let flashAt = 0, flashKey = '';
+function flash() { // draws the Morse bulb from the clock, so it needs no timers of its own
+  const p = race?.puzzles[race.solved], el = $('.bulb'); if (!p?.flash || !el) return;
+  const U = 260, seq = []; p.flash.forEach((m, i) => { for (const c of m) seq.push([c === '.' ? 1 : 3, 1, i], [1, 0, i]); seq.push([4, 0, i]); }); seq.push([7, 0, -1]);
+  const k = race.key + race.solved; if (flashKey !== k) { flashKey = k; flashAt = Date.now() + 1200; }
+  let t = (Date.now() - flashAt) / U; if (t < 0) return;
+  t %= seq.reduce((s, x) => s + x[0], 0);
+  for (const [n, on, i] of seq) { if (t < n) { el.classList.toggle('lit', !!on); const s = i < 0 ? 'Starting again…' : `Letter ${i+1}`; if ($('#bulbnow').textContent !== s) $('#bulbnow').textContent = s; return; } t -= n; }
+}
+function tick() {
+  if (!race) return;
+  const now = Date.now(), c = $('#count');
+  if (now < race.t0) { if (c) { const s = String(Math.max(1, Math.min(3, Math.ceil((race.t0-now)/1000)))); if (c.textContent !== s) { c.textContent = s; tune([[440,.15]]); } } return; }
+  if (c) { tune([[880,.4]]); return draw(true); }
+  if ($('#clock')) $('#clock').textContent = clock(race.done || now - race.t0);
+  const left = Math.ceil((race.frozenTill - now)/1000), pad = $('#pad');
+  if (pad) { const f = left > 0; if (f) $('#say').textContent = `${race.why} for ${left}`; else if (pad.classList.contains('frozen')) $('#say').textContent = 'Go go go!'; pad.classList.toggle('frozen', f); }
+}
+setInterval(tick, 200); setInterval(flash, 60); setInterval(judge, 1000);
+
+/* ---------- pages ---------- */
+function pickHTML() {
+  return `<div class="top"><h1>Who can crack the Christmas code?</h1><p>Two people race on two computers. The first to open every lock wins. The champion gets the Smartest trophy.</p></div>
+  ${scene({})}<div class="top"><h2>Which computer is this?</h2><div class="row mid"><button class="huge r" data-side="red">Red computer</button><button class="huge b" data-side="blue">Blue computer</button></div>
+  <p>Open this page on both computers. Pick red on one and blue on the other.</p>
+  <div class="row mid"><button class="quiet" data-side="watch">Just watching (big screen)</button><button class="quiet" data-a="practice" data-h="1">Practise on my own</button></div></div>`;
+}
+function setupHTML() {
+  const n = draft.people.length, left = IDEAS.filter(x => !draft.people.some(p => p.n === x));
+  return `<section class="panel"><h1>Who is playing?</h1><p>Tap a face to change it. Tap a name to type a new one. You can have 2 to 16 people. 8 people makes a full quarterfinal.</p>
+  <ul class="people">${draft.people.map((p, i) => `<li><button class="face" data-look="${i}" aria-label="Change ${esc(p.n)}'s face">${face(p)}</button><input id="name-${i}" data-name="${i}" maxlength="14" value="${esc(p.n)}" aria-label="Name ${i+1}"><button class="x" data-del="${i}" aria-label="Take out ${esc(p.n)}">✕</button></li>`).join('')}</ul>
+  ${n < 16 ? `<div><h3>Add someone</h3><div class="row" style="margin-top:8px">${left.map(x => `<button data-add="${esc(x)}">${esc(x)}</button>`).join('')}<button data-add="Player ${n+1}">Someone else</button></div></div>` : ''}
+  <div><h3>How hard?</h3><div class="row" style="margin-top:8px"><button data-hard="0" class="${draft.hard?'':'go'}" aria-pressed="${!draft.hard}">Hard</button><button data-hard="1" class="${draft.hard?'go':''}" aria-pressed="${draft.hard}">Really hard (for grown-ups)</button></div></div>
+  <div class="row"><button class="huge r" data-a="start" ${n < 2 || !['alone','linked'].includes(mode) ? 'disabled' : ''}>Start the cup with ${n} people</button>${data.main?.slots ? '<button data-a="nosetup">Keep the old cup</button>' : ''}</div></section>`;
+}
+function bracketHTML() {
+  const c = data.main, list = matches(c), fin = list.at(-1), next = list.find(isReady), P = i => i == null ? null : c.people[i], stages = [...new Set(list.map(m => m.stage))];
+  const line = (m, k) => { const i = k ? m.b : m.a, p = P(i); return `<span class="${m.w === undefined ? '' : m.w === k ? 'won' : 'lost'}"><i class="pf">${face(p)}</i>${p ? esc(p.n) : i === null ? 'Nobody (free pass)' : m.id === 'T' ? 'Semifinal loser to come' : 'Winner to come'}${m.w === k && m.bye === undefined ? `<em>${c.times[m.id] ? 'Won in '+clock(c.times[m.id]) : 'Won'}</em>` : ''}</span>`; };
+  const third = list.find(m => m.id === 'T'), wed = dayText(c.wed);
+  let out = '';
+  if (fin.w !== undefined) out += `<div class="top"><svg class="trophy" viewBox="0 0 160 190" role="img" aria-label="Smartest trophy"><use href="#i-cup"/></svg><h1>${esc(P(fin.winner).n)} is the smartest!</h1>
+    <ul class="podium"><li><i class="pf">${face(P(fin.winner))}</i><b>First: ${esc(P(fin.winner).n)}</b></li>${fin.loser != null ? `<li><i class="pf">${face(P(fin.loser))}</i><b>Second: ${esc(P(fin.loser).n)}</b></li>`:''}${third?.winner != null ? `<li><i class="pf">${face(P(third.winner))}</i><b>Third: ${esc(P(third.winner).n)}</b></li>`:''}</ul></div>`;
+  else out += `<div class="top"><h1>${next ? `Next: ${esc(P(next.a).n)} against ${esc(P(next.b).n)}` : 'The cup'}</h1><p>${next?.id === fin.id ? `This is the final! It's for the Smartest trophy on ${wed}.` : `The final is on ${wed}. Everything is saved until then.`}</p>${next ? `<button class="huge r" data-play="${next.id}">Play the ${next.stage.toLowerCase().replace(/finals$/, 'final')}</button>` : ''}</div>`;
+  out += `<section class="panel bracket">${stages.map(s => { const ms = list.filter(m => m.stage === s); return `<div class="stage"><div><h3>${s}</h3><p style="font-size:15px">${ms[0].locks} locks${s === 'Final' ? `<br>${wed}` : ''}</p></div><ul>${ms.map(m => `<li><button class="match ${m === next ? 'next' : ''}" data-menu="${m.id}" ${m.bye !== undefined || m.a == null || m.b == null ? 'disabled' : ''}>${line(m,0)}${line(m,1)}</button>${menu === m.id && m.a != null && m.b != null ? `<div class="row" style="margin-top:8px"><button class="go" data-play="${m.id}">${m.w === undefined ? 'Play' : 'Play again'}</button><button data-win="0" data-m="${m.id}">${esc(P(m.a).n)} won</button><button data-win="1" data-m="${m.id}">${esc(P(m.b).n)} won</button>${m.w !== undefined ? `<button data-win="x" data-m="${m.id}">Rub out result</button>` : ''}</div>` : ''}</li>`).join('')}</ul></div>`; }).join('')}
+  <p style="font-size:15px">Tap a match to play it, or to fix who won.</p></section>
+  ${c.champs?.length ? `<div class="top"><h2>Smartest trophy winners</h2><ul class="podium">${c.champs.map(p => `<li><i class="pf">${face(p)}</i><b>${esc(p.n)}</b></li>`).join('')}</ul></div>` : ''}
+  <div class="row mid"><button class="quiet" data-a="practice" data-h="${c.hard?1:0}">Practise on my own</button><button class="quiet" data-a="newcup">Start a new cup</button></div>`;
+  if (ask === 'new') out += `<section class="panel top"><h2>Start a new cup?</h2><p>This cup's matches will be wiped. The trophy winners list stays.</p><div class="row"><button data-a="noask">Keep this cup</button><button class="r" data-a="yesnew">Start a new one</button></div></section>`;
+  return out;
+}
+function lobbyHTML(i) {
+  const n = i.m.locks, my = side === 'red' ? i.r : side === 'blue' ? i.bl : null;
+  const pic = scene({ a:i.a, b:i.b, pr:(i.r?.solved||0)/n, pb:(i.bl?.solved||0)/n, tr: i.r?.done ? 'DONE!' : i.r?.ready ? 'READY' : 'RED', tb: i.bl?.done ? 'DONE!' : i.bl?.ready ? 'READY' : 'BLUE', won:i.L.over });
+  if (i.L.over) { const w = i.L.over === 'red' ? i.a : i.b, ms = i.c.times[i.L.id], last = i.L.id === finalId(i.c);
+    return `<div class="top"><h1>${esc(w.n)} wins${last ? ' the Smartest trophy' : ''}!</h1>${ms ? `<p>Every lock open in ${exact(ms)}.</p>` : ''}</div>${pic}<div class="top"><button class="huge r" data-a="endlive">${last ? 'See the winners' : 'Next match'}</button></div>`; }
+  const both = i.r?.ready && i.bl?.ready;
+  return `<div class="top"><h1>${esc(i.a.n)} against ${esc(i.b.n)}</h1><p>${i.m.stage}. ${n} locks. ${both ? 'The race is on!' : `${esc(i.a.n)} sits at the red computer, ${esc(i.b.n)} at the blue one.`}</p></div>${pic}
+  <div class="top">${side === 'watch' ? '' : my?.ready ? `<h2>Waiting for ${esc(side === 'red' ? i.b.n : i.a.n)} to press ready on the ${other(side)} computer</h2>${mode === 'alone' ? '<p>This page is not linked, so another computer cannot join. Open the claude.ai page while signed in on both.</p>' : ''}` : `<button class="huge ${side === 'red' ? 'r' : 'b'}" data-a="ready">I'm ready!</button>`}
+  <button class="quiet" data-a="endlive">${both ? 'Stop the match' : 'Back to the cup'}</button></div>`;
+}
+
+let last = '';
+function draw(force) {
+  const c = data.main, i = liveInfo(); let html, key;
+  if (race && !race.practice && (!i || i.L.over || i.L.key !== race.key)) race = null;
+  const clash = side && side !== 'watch' && mine()?.who && mine().who !== me;
+  if (race) { key = 'race' + race.key + race.solved + race.done + (Date.now() < race.t0) + ask; if (!force && key === last) { const s = $('#strip'); if (s) s.innerHTML = stripHTML(); tick(); return; }
+    html = Date.now() < race.t0 ? '<div class="top"><h2>Get ready…</h2><div class="big" id="count"></div></div>' : race.done ? doneHTML() : raceHTML(); }
+  else if (!side) { html = pickHTML(); }
+  else if (mode === 'wait') html = `<div class="top"><h1>Plugging in the wires…</h1></div>${scene({})}`;
+  else if (!c?.slots || draft.open) { key = 'setup' + mode; if (!force && key === last) return; html = setupHTML(); }
+  else if (i) html = lobbyHTML(i);
+  else html = bracketHTML();
+  if (clash) html = `<p class="warn">Another computer is the ${side} one too. <button data-side="${other(side)}">Make this one ${other(side)}</button> <button data-a="mineok">No, this is ${side}</button></p>` + html;
+  key ||= html; if (!force && key === last) return; last = key;
+  app.innerHTML = html; if (race) { if (!race.done && $('#slots')) slots(); tick(); }
+}
+function onData() { begin(); draw(); status(); }
+const sit = s => { side = s; mem.set('side', s); if (s && s !== 'watch') { if (store) save(s, { ...(data[s] || {}), who:me, at:Date.now() }); } draw(true); status(); };
+
+/* ---------- buttons ---------- */
+const ACT = {
+  sound(){ sound = !sound; status(); }, swap(){ race = null; side = null; mem.set('side', null); draw(true); status(); },
+  practice(b){ const hard = b.dataset.h === '1'; race = newRace('p'+newSeed(), newSeed(), 4, hard, 0, Date.now()); race.practice = true; race.hard = hard; draw(true); scrollTo({top:0}); },
+  quit(){ race = null; draw(true); },
+  mineok(){ sit(side); },
+  start(){
+    const people = draft.people.map((p, i) => ({ n: p.n.trim() || `Player ${i+1}`, l: p.l })), n = people.length;
+    const S = n <= 2 ? 2 : n <= 4 ? 4 : n <= 8 ? 8 : 16, order = people.map((_, i) => i).sort(() => Math.random() - .5), slots = Array(S).fill(null);
+    // First fill one place in every match, then the second, so free passes are spread out.
+    order.forEach((p, i) => { slots[i < S/2 ? 2*i : 2*(i - S/2) + 1] = p; });
+    draft.open = false; keepDraft();
+    save('main', { id: newSeed(), people, slots, hard: draft.hard, wins:{}, times:{}, live:null, wed: wednesday(), champs: data.main?.champs || [] });
+    scrollTo({top:0});
+  },
+  nosetup(){ draft.open = false; keepDraft(); draw(true); }, newcup(){ ask = 'new'; draw(true); $('main').lastElementChild.scrollIntoView(); }, noask(){ ask = null; draw(true); },
+  yesnew(){ ask = null; draft.open = true; keepDraft(); draw(true); scrollTo({top:0}); },
+  ready(){ const L = data.main.live; save(side, { who:me, at:Date.now(), key:L.key, ready:true, solved:0, done:0 }); },
+  endlive(){ race = null; const c = clone(data.main); c.live = null; menu = null; save('main', c); scrollTo({top:0}); },
+  stopask(){ if (ask === 'stop') { ask = null; ACT.endlive(); } else { ask = 'stop'; document.querySelector('[data-a=stopask]').textContent = 'Tap again to stop the match'; setTimeout(() => { if (ask === 'stop') { ask = null; const b = document.querySelector('[data-a=stopask]'); if (b) b.textContent = 'Stop the match'; } }, 4000); } },
+  hint(){ if (race.hinted || Date.now() < race.frozenTill) return; race.hinted = true; $('#hint').hidden = false; $('#hintb').disabled = true; freeze(20, 'Hint used! Frozen'); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (d.a) ACT[d.a](b);
+  else if (d.k) type(d.k);
+  else if (d.w) { race.wheel = (race.wheel + +d.w + 26) % 26; $('#wheel').innerHTML = wheelHTML(); }
+  else if (d.side) sit(d.side);
+  else if (d.look) { draft.people[d.look].l = (draft.people[d.look].l + 1) % LOOKS.length; keepDraft(); draw(true); }
+  else if (d.del) { draft.people.splice(+d.del, 1); keepDraft(); draw(true); }
+  else if (d.add) { const n = draft.people.length; if (n < 16) draft.people.push({ n:d.add, l:n % LOOKS.length }); keepDraft(); draw(true); }
+  else if (d.hard) { draft.hard = d.hard === '1'; keepDraft(); draw(true); }
+  else if (d.menu) { menu = menu === d.menu ? null : d.menu; draw(true); }
+  else if (d.win) { menu = null; const c = setWin(d.m, d.win === 'x' ? null : +d.win), f = matches(c).at(-1);
+    c.champs = (c.champs || []).filter(x => x.cup !== c.id); if (f.winner != null) c.champs.push({ cup:c.id, n:c.people[f.winner].n, l:c.people[f.winner].l });
+    save('main', c); }
+  else if (d.play) { menu = null; const c = setWin(d.play, null); c.live = { id:d.play, seed:newSeed(), key:'m'+newSeed() }; if (matches(c).at(-1).w === undefined) c.champs = (c.champs || []).filter(x => x.cup !== c.id); save('main', c); scrollTo({top:0}); }
+});
+document.addEventListener('input', e => { const i = e.target.dataset?.name; if (i !== undefined) { draft.people[i].n = e.target.value; keepDraft(); } });
+document.addEventListener('keydown', e => { if (!race || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+  if (e.key === 'Enter') { if (e.target.tagName === 'BUTTON' && !e.target.dataset.k) return; e.preventDefault(); type('ok'); } else if (e.key === 'Backspace') type('del'); else if (e.key.length === 1) type(e.key.toUpperCase()); });
+
+$('#snow').innerHTML = Array.from({length:14}, (_, i) => `<i style="left:${(i*37)%100}%;animation-duration:${9+i%6*2}s;animation-delay:${-i*1.7}s"></i>`).join('');
+if (self.__test) self.__test.peek = () => ({ race, data, mode });
+status(); draw(); connect();
+}
+</script>
+</body>
+</html>
