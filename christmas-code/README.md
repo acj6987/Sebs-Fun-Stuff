@@ -1,6 +1,6 @@
 # Christmas code cup
 
-Two people, two computers (red and blue), one hard code. First to open every lock wins the match.
+Two people, two computers (red and blue), one hard code. Each lock gives one piece of the Christmas code; first to break the whole code wins the match.
 Quarterfinals, semifinals, third place fight, then the final for the **Smartest** trophy.
 
 - `index.html` – the page, the picture, the tournament and the link between computers

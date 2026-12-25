@@ -149,13 +149,26 @@ const Puzzles = (() => {
       hint: `The ${order[0]} present is first.` };
   }
 
+  // Each opened lock gives one piece: a coded letter and how far to move it back.
+  // Move them all back, then put the letters in order to break the big code.
+  const BIG = { 3: ['ELF','JOY','TOY','ICE'], 4: ['TREE','BELL','GIFT','YULE'], 5: ['HOLLY','MERRY','JOLLY','CANDY'] };
+  function big(r, n) {
+    const answer = pick(r, BIG[n]);
+    let mix; do mix = shuffle(r, [...answer]).join(''); while (mix === answer);
+    const pieces = [...mix].map(l => { const k = int(r, 3, 9); return { l: shift(l, k), k }; });
+    return { title: 'Break the Christmas code', kind: 'abc', answer, big: true, pieces,
+      how: 'You have every piece of the code! Move each letter back through the alphabet by its number (after A, carry on from Z). Then put the letters in the right order to make a Christmas word.',
+      body: `<ul class="pieces">${pieces.map(p => `<li><b>${p.l}</b>back ${p.k}</li>`).join('')}</ul><p class="cipher">${AZ.split('').join(' ')}</p>`,
+      hint: `The word starts with ${answer[0]}.` };
+  }
+
   const TYPES = { safe, sums, letter, lights, sequence, magic, presents };
   const make = (seed, n, hard) => {
     const r = rng(seed);
     // Always at least one word lock and the safe goes last.
     const words = shuffle(r, ['letter', 'lights']), nums = shuffle(r, ['sums', 'sequence', 'magic', 'presents']);
     const kinds = shuffle(r, n > 3 ? [...words, ...nums].slice(0, n - 1) : [words[0], nums[0]]);
-    return [...kinds.slice(0, n - 1), 'safe'].map(k => TYPES[k](r, hard));
+    return [...[...kinds.slice(0, n - 1), 'safe'].map(k => TYPES[k](r, hard)), big(r, n)];
   };
   return { make, TYPES, rng, score, shift, AZ };
 })();
