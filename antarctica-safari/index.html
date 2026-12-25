@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Antarctica Safari</title>
+<meta name="claude:search" content="A 3D zoo safari game set in an endless snowy Antarctica. The player rides Santa's flying sleigh, throws a net to catch 30 kinds of cold-weather, magic and made-up animals, and sees them living in their own zoo. Includes the North Pole, Santa's grotto, elves, presents and a very hard to catch Rudolph. Big on-screen buttons for touch or mouse.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1c2550;--red:#d5202f;--teal:#0f7d8f;--gold:#ffc62e;--snow:#fff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#5b7ee0;color:var(--ink);font:500 17px/1.4 Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+/* title */
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:clamp(20px,5vh,56px) 20px clamp(24px,6vh,60px);text-align:center;pointer-events:none}
+h1{margin:0;font:400 clamp(44px,10.5vw,104px)/.95 "Titan One",Fredoka,sans-serif;color:#fff;text-shadow:0 3px 0 #b9d8ff,0 6px 0 #86b1f3,0 9px 0 var(--ink),0 14px 26px #1c255077}
+#title p{margin:14px auto 0;max-width:30ch;font-size:clamp(17px,2.4vw,22px);font-weight:600;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 14px var(--ink)}
+#play{pointer-events:auto;background:var(--red);color:#fff;font:400 38px/1 "Titan One",Fredoka,sans-serif;padding:20px 62px 22px;border-radius:26px;border:5px solid #fff;box-shadow:0 8px 0 #8e0f1f,0 16px 26px #1c255066}
+#play:active{transform:translateY(6px);box-shadow:0 2px 0 #8e0f1f}
+#loading{background:#fff;border-radius:18px;padding:14px 22px;font-weight:600;max-width:34ch}
+.play #title{display:none}
+/* game controls */
+.g{display:none}.play .g{display:flex}
+#top{position:fixed;top:10px;left:10px;right:10px;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#top>div{display:flex;gap:7px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:7px;background:#fff;border-radius:15px;padding:0 13px 0 9px;height:46px;font-weight:700;font-size:18px;white-space:nowrap;box-shadow:0 4px 0 #1c255033}
+.chip svg{width:26px;height:26px}
+.tb{pointer-events:auto;display:flex;align-items:center;gap:7px;height:46px;min-width:46px;justify-content:center;padding:0 13px;border-radius:15px;color:#fff;font-weight:600;background:var(--teal);box-shadow:0 4px 0 #084b57}
+.tb svg{width:24px;height:24px}.tb:active{transform:translateY(3px);box-shadow:none}
+#bplaces{background:#5a43b8;box-shadow:0 4px 0 #35257b}#bsleigh{background:var(--red);box-shadow:0 4px 0 #8e0f1f}#bsound{background:var(--ink);box-shadow:0 4px 0 #0b1029;padding:0 10px}
+#bsound .w{display:block}#bsound.off .w{display:none}#bsound .x{display:none}#bsound.off .x{display:block}
+#compass{position:fixed;top:66px;left:50%;width:min(620px,94vw);margin-left:calc(min(620px,94vw)/-2);height:50px;pointer-events:none}
+.play #compass{display:block}
+.mark{position:absolute;left:0;top:0;width:76px;text-align:center;font-size:13px;font-weight:700;line-height:1.1;color:#fff;will-change:transform}
+.mark span{display:inline-block;background:var(--c);border-radius:9px;padding:4px 7px;white-space:nowrap}
+.mark i{display:block;width:0;height:0;margin:0 auto 1px;border:9px solid transparent;border-bottom:12px solid var(--c);border-top:0}
+.mark.left i{transform:rotate(-90deg)}.mark.right i{transform:rotate(90deg)}
+.mz{--c:var(--teal)}.mp{--c:var(--red)}.mt{--c:var(--gold);color:var(--ink);z-index:2}.mr{--c:#ff1a2e;z-index:3;animation:pulse .7s infinite alternate}
+@keyframes pulse{to{opacity:.55}}
+#stick{position:fixed;left:16px;bottom:20px;width:clamp(118px,34vw,156px);aspect-ratio:1;border-radius:50%;background:#2f6fd84d;border:5px solid #fff;outline:4px solid #2f6fd8;align-items:center;justify-content:center;touch-action:none}
+#knob{width:46%;height:46%;border-radius:50%;background:#2f6fd8;box-shadow:0 5px 0 #1c4691;pointer-events:none}
+#pad{position:fixed;right:14px;bottom:20px;width:206px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:12px;pointer-events:none}
+.act{pointer-events:auto;touch-action:none;width:60px;height:60px;border-radius:20px;color:#fff;font-weight:700;font-size:14px;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:3px solid #fff;background:#2f6fd8;box-shadow:0 5px 0 #1c4691}
+.act svg{width:25px;height:25px}.act:active,.act.dn{transform:translateY(4px);box-shadow:none}
+#go{background:#17904c;box-shadow:0 5px 0 #0b5a2d;width:84px;height:84px;border-radius:26px;font-size:20px}#go svg{width:32px;height:32px}#go.stop{background:#5b6385;box-shadow:0 5px 0 #353b57}#go .b{display:none}#go.stop .a{display:none}#go.stop .b{display:block}
+#zoom{position:relative;overflow:hidden;background:#8a3fd1;box-shadow:0 5px 0 #562387}#zoom::after{content:"";position:absolute;inset:0;background:#1c2550b3;transform-origin:top;transform:scaleY(var(--c,0))}
+#net{width:104px;height:104px;border-radius:50%;background:#d98200;color:#fff;box-shadow:0 7px 0 #8a5200;font-size:22px;border-width:5px}#net svg{width:42px;height:42px}
+#net.hot{background:var(--red);box-shadow:0 7px 0 #8e0f1f;animation:hot .55s infinite alternate}@keyframes hot{to{transform:scale(1.07)}}
+#tag{position:fixed;left:0;top:0;background:var(--gold);font-weight:700;font-size:16px;padding:4px 12px;border-radius:12px;white-space:nowrap;pointer-events:none}
+#toast{position:fixed;left:50%;top:124px;transform:translate(-50%,-14px);background:var(--ink);color:#fff;font-weight:600;font-size:19px;line-height:1.25;padding:12px 20px;border-radius:18px;width:max-content;max-width:min(480px,90vw);text-align:center;opacity:0;transition:.2s;pointer-events:none}#toast.on{opacity:1;transform:translate(-50%,0)}
+#card{position:fixed;left:50%;top:118px;width:min(430px,92vw);display:flex;gap:14px;align-items:center;text-align:left;background:#fff;border-radius:26px;padding:12px 18px 12px 12px;transform:translate(-50%,-30px) scale(.85);opacity:0;visibility:hidden;transition:.25s;box-shadow:0 10px 0 #1c25503d}#card.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+#card img{width:118px;height:118px;flex:none;border-radius:18px;background:#bfe3ff}
+#card b{display:block;color:var(--red);font-size:16px}#card strong{display:block;font:400 25px/1.05 "Titan One",Fredoka,sans-serif;margin:2px 0 5px}#card span span{font-size:16px;line-height:1.3;display:block}
+/* menu */
+#menu{position:fixed;inset:0;background:#1c2550a6;display:none;align-items:center;justify-content:center;padding:10px}#menu.on{display:flex}
+#sheet{background:#eaf4ff;border-radius:28px;width:min(900px,100%);height:min(760px,100%);display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;gap:8px;padding:12px;background:var(--teal)}#tabs button{flex:1;height:50px;border-radius:15px;background:#ffffff2e;color:#fff;font-weight:700;font-size:17px;padding:0 6px}#tabs button[aria-pressed=true]{background:#fff;color:var(--teal)}#close{flex:none!important;width:50px;background:var(--red)!important;display:grid;place-items:center}#close svg{width:26px;height:26px}
+#page{overflow-y:auto;touch-action:pan-y;padding:6px 16px 22px;flex:1;-webkit-overflow-scrolling:touch}
+#page h3{font:400 23px/1.1 "Titan One",Fredoka,sans-serif;margin:18px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.grid button{position:relative;touch-action:pan-y;background:#bfe3ff;border-radius:18px;padding:6px 6px 9px;font-weight:600;font-size:15px;line-height:1.1}.grid.b button{background:#cdd2ff}.grid.m button{background:#ffd0ea}.grid.s button{background:#ffd3c2}
+.grid img{width:100%;aspect-ratio:1;display:block}.no img,.dark{filter:brightness(0) opacity(.42)}.grid b{position:absolute;right:7px;top:7px;background:var(--gold);border-radius:9px;padding:3px 7px}
+.info{display:flex;gap:14px;align-items:center;background:#fff;border-radius:22px;padding:12px;margin-top:12px}.info img{width:min(34%,190px);flex:none}.info strong{font:400 25px/1.05 "Titan One",Fredoka,sans-serif}.info p{margin:6px 0}.yours{color:#a3267f;font-weight:700}
+.big{background:var(--gold);font-weight:700;border-radius:15px;padding:12px 18px;margin-top:4px;box-shadow:0 4px 0 #b98400}
+.places{display:grid;gap:12px}.places button{color:#fff;border-radius:22px;padding:20px;text-align:left}.places strong{display:block;font:400 25px/1.1 "Titan One",Fredoka,sans-serif}
+.paints{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.paints button{background:#fff;border-radius:20px;padding:12px;border:4px solid #fff}.paints [aria-pressed=true]{border-color:var(--gold)}.paints i{display:block;height:70px;border-radius:13px;margin-bottom:8px}.paints strong,.paints span{display:block}.lock{opacity:.55}
+#white{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s}#white.on{opacity:1}
+@media(max-width:640px){.tb span,.chip em{display:none}.tb{padding:0 10px}.chip{padding:0 10px 0 7px;font-size:16px}#card img{width:92px;height:92px}#title{padding-top:12vh}#compass{top:116px}#toast,#card{top:172px}}
+@media(max-height:480px){#stick{width:112px;bottom:12px}#pad{width:300px;bottom:12px;gap:9px}#net{width:84px;height:84px}#go{width:66px;height:66px;font-size:16px}#toast,#card{top:64px}#title{padding:12px 20px 16px}h1{font-size:52px}#play{padding:12px 46px 14px;font-size:30px}}
+.chip em{font-style:normal;font-weight:600}
+@media(prefers-reduced-motion:reduce){#net.hot,.mr{animation:none}#toast,#card{transition:none}}
+</style></head><body>
+<canvas id="view"></canvas>
+<div id="title"><div><h1>Antarctica<br>Safari</h1><p>Ride Santa’s sleigh, catch snowy animals and fill your very own zoo!</p></div><div><div id="loading">Making the snow…</div><button id="play" hidden>Play</button></div></div>
+<div id="top" class="g"><div>
+<div class="chip"><svg viewBox="0 0 24 24" style="color:#0f7d8f"><circle cx="12" cy="16" r="4.2" fill="currentColor"/><circle cx="5.2" cy="10.5" r="1.4" fill="currentColor"/><circle cx="9.6" cy="6" r="1.5" fill="currentColor"/><circle cx="14.4" cy="6" r="1.5" fill="currentColor"/><circle cx="18.8" cy="10.5" r="1.4" fill="currentColor"/></svg><span id="nk"></span></div>
+<div class="chip"><svg viewBox="0 0 24 24" style="color:#d5202f"><path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7C9 7 7 5.500 8 4s3.500 0 4 3c.5-3 3-4.500 4-3s-1 3-4 3"/></svg><span id="np"></span></div></div>
+<div>
+<button class="tb" id="bbook" aria-label="Animal book"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.700-5-2-8-1.500V19c3-.5 6-.2 8 1.500 2-1.700 5-2 8-1.500V4.500C17 4 14 4.300 12 6zM12 6v14"/></svg><span>Animals</span></button>
+<button class="tb" id="bplaces" aria-label="Places"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500A7 7 0 0 0 5 9.500C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/></svg><span>Places</span></button>
+<button class="tb" id="bsleigh" aria-label="Paint your sleigh"><svg viewBox="0 0 24 24"><path d="M4 6v5c0 3 2 4 5 4h6c3 0 4-3 4-7M3 20h15c2 0 3-1 3-3M8 15v5M15 15v5M4 11h15"/></svg><span>Sleigh</span></button>
+<button class="tb" id="bsound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><path class="w" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button></div></div>
+<div id="compass" class="g"></div>
+<div id="tag" hidden></div>
+<div id="stick" class="g" aria-label="Steering"><div id="knob"></div></div>
+<div id="pad" class="g">
+<button class="act" id="up"><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></svg>Up</button>
+<button class="act" id="down"><svg viewBox="0 0 24 24"><path d="M12 5v14M5.500 12.500 12 19l6.500-6.500"/></svg>Down</button>
+<button class="act" id="zoom"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 9-12h-6z" fill="currentColor"/></svg>Zoom</button>
+<button class="act" id="go" aria-pressed="false"><svg class="a" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z" fill="currentColor"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></svg><span id="gol">Go</span></button>
+<button class="act" id="net"><svg viewBox="0 0 24 24"><circle cx="14" cy="9" r="6.500"/><path d="M9.500 13.700 3 21M11.500 3.500v11M16.500 3.500v11M8 7h12M8 11.500h12" stroke-width="1.900"/></svg>Net</button></div>
+<button id="card" aria-live="polite"><img id="cimg" alt=""><span><b id="cnew"></b><strong id="cname"></strong><span id="cfact"></span></span></button>
+<div id="toast" role="status"></div>
+<div id="menu"><div id="sheet"><div id="tabs"><button data-t="book">Animals</button><button data-t="places">Places</button><button data-t="sleigh">Sleigh</button><button id="close" aria-label="Back to the game"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="page"></div></div></div>
+<div id="white"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if(!window.THREE)document.getElementById('loading').textContent='The game could not load. Check the internet, then open it again.'</script>
+<script src="animals.js"></script><script src="world.js"></script><script src="game.js"></script>
+</body></html>
