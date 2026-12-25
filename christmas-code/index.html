@@ -377,7 +377,7 @@ function soloHTML(i, R) {
     <section class="panel"><h2>Round ${L.round+1} times so far</h2><ol class="says">${rows.map(([ids, d]) => `<li class="row"><b style="flex:1">${esc(team(c, ids))}</b><span>${result(d)}</span>${ids.length === 1 ? (c.people[ids[0]].out ? `<button data-back="${ids[0]}">Bring back</button>` : `<button data-out="${ids[0]}">Knock out</button>`) : ''}</li>`).join('')}</ol></section>`; }
   return `<div class="top"><h1>${esc(i.an)}, it's your turn!</h1><p>Round ${L.round+1}: ${R.name}. 3 puzzles, ${LIMITS.find(x => x[0] === c.limit)[1]} at most. ${w ? `Playing now on the ${on} computer.` : 'Sit at either computer and press the button there.'}</p></div>
   ${scene({ a:red ? who : null, b:red ? null : who, pr:red ? n : 0, pb:red ? 0 : n, tr:red && w || 'RED', tb:!red && w || 'BLUE', cr:red && w ? 1 : 0, cb:!red && w ? 1 : 0 })}
-  <div class="top">${side === 'watch' || L.on ? '' : `<button class="huge ${side === 'red' ? 'r' : 'b'}" data-a="ready">I'm ready!</button>`}<button class="quiet" data-a="${L.on ? 'stopask' : 'endlive'}">${L.on ? 'Stop (for the host)' : 'Back to the board'}</button></div>`;
+  <div class="top">${L.on ? '' : `<button class="huge ${side === 'blue' ? 'b' : 'r'}" data-a="ready">I'm ready!</button>`}<button class="quiet" data-a="${L.on ? 'stopask' : 'endlive'}">${L.on ? 'Stop (for the host)' : 'Back to the board'}</button></div>`;
 }
 function lobbyHTML(i) {
   const my = mine() && (side === 'red' ? i.r : i.bl), R = ROUNDS[i.L.round], c = i.c, over = i.L.over;
@@ -389,7 +389,7 @@ function lobbyHTML(i) {
     return `<div class="top"><h1>The times are in!</h1><p>Host, it's up to you. Write down the times, say who won, and knock someone out if you want to.</p></div><ul class="versus">${box(l.red, l.r, 'r', i.an)}${box(l.blue, l.b, 'b', i.bn)}</ul><div class="top"><button class="huge go" data-a="endlive">Back to the board</button></div>`; }
   const both = i.r?.ready && i.bl?.ready, lim = LIMITS.find(x => x[0] === c.limit)[1];
   return `<div class="top"><h1>${esc(i.an)} against ${esc(i.bn)}</h1><p>Round ${i.L.round+1}: ${R.name}. 3 puzzles, ${lim} at most. ${both ? 'The race is on!' : `Red computer: ${esc(i.an)}. Blue computer: ${esc(i.bn)}.`}</p></div>${pic}
-  <div class="top">${side === 'watch' ? '' : my?.ready ? `<h2>Waiting for the ${other(side)} computer to press ready</h2>${mode === 'alone' ? '<p>This page is not linked, so another computer cannot join. Open the claude.ai page while signed in on both.</p>' : ''}` : `<button class="huge ${side === 'red' ? 'r' : 'b'}" data-a="ready">Our wire is in. Ready!</button><p>Plug in your wire, then press the button to light it up.</p>`}
+  <div class="top">${side === 'watch' ? both ? '' : `<p>Playing on this screen? Tap which computer it is.</p><div class="row mid"><button class="huge r" data-side="red">Red computer</button><button class="huge b" data-side="blue">Blue computer</button></div>` : my?.ready ? `<h2>Waiting for the ${other(side)} computer to press ready</h2>${mode === 'alone' ? '<p>This page is not linked, so another computer cannot join. Open the claude.ai page while signed in on both.</p>' : ''}` : `<button class="huge ${side === 'red' ? 'r' : 'b'}" data-a="ready">Our wire is in. Ready!</button><p>Plug in your wire, then press the button to light it up.</p>`}
   <button class="quiet" data-a="${both ? 'stopask' : 'endlive'}">${both ? 'Stop (for the host)' : 'Back to the board'}</button></div>`;
 }
 
@@ -431,7 +431,10 @@ const ACT = {
   mix(){ const up = alive(data.show).sort(() => Math.random() - .5), h = Math.ceil(up.length/2); picks = { red:up.slice(0,h), blue:up.slice(h) }; draw(true); },
   nosetup(){ draft.open = false; keepDraft(); draw(true); }, newcup(){ ask = 'new'; draw(true); $('main').lastElementChild.scrollIntoView(); }, noask(){ ask = null; draw(true); },
   yesnew(){ ask = null; draft.open = true; keepDraft(); draw(true); scrollTo({top:0}); },
-  ready(){ const L = data.show.live; save(side, { who:me, at:Date.now(), key:L.key, ready:true, solved:0, done:0, ended:false }); if (L.solo) { const c = clone(data.show); c.live.on = side; save('show', c); } },
+  ready(){ const L = data.show.live;
+    // A host screen can play too: it becomes whichever computer isn't being used.
+    if (side === 'watch') { const taken = s => here(s) && data[s].who !== me; side = taken('red') && !taken('blue') ? 'blue' : 'red'; mem.set('side', side); }
+    save(side, { who:me, at:Date.now(), key:L.key, ready:true, solved:0, done:0, ended:false }); if (L.solo) { const c = clone(data.show); c.live.on = side; save('show', c); } },
   endlive(){ race = null; const c = clone(data.show); c.live = null; save('show', c); scrollTo({top:0}); },
   stopask(){ if (ask === 'stop') { ask = null; const i = liveInfo(); race = null; if (i) record(i); } else { ask = 'stop'; document.querySelector('[data-a=stopask]').textContent = 'Tap again to stop'; setTimeout(() => { if (ask === 'stop') { ask = null; const b = document.querySelector('[data-a=stopask]'); if (b) b.textContent = 'Stop (for the host)'; } }, 4000); } },
   hint(){ if (race.hinted || Date.now() < race.frozenTill) return; race.hinted = true; $('#hint').hidden = false; $('#hintb').disabled = true; freeze(20, 'Hint used! Frozen'); },
