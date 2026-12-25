@@ -83,6 +83,15 @@ function updateChunks(scene, x, z, budget) {
   for (const [, i, j] of want.slice(0, budget)) chunks.set(i + ',' + j, buildChunk(scene, i, j));
   for (const [k, c] of chunks) if (Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)) > VIEW + 1) { scene.remove(c.grp); c.grp.children.forEach(m => m.geometry.dispose()); chunks.delete(k); }
 }
+/* ---------- place names: the same spot always has the same name ---------- */
+const NAME1 = ['Penguin', 'Snowflake', 'Frosty', 'Whistling', 'Polar', 'Icicle', 'Crystal', 'Silver', 'Shiver', 'Blizzard', 'Walrus', 'Moonlight', 'Mammoth', 'Yeti', 'Dragon', 'Twinkle', 'Snowball', 'Marshmallow', 'Diamond', 'Woolly', 'Thunder', 'Jingle', 'Sleepy', 'Giant'];
+const NAME2 = { sea: ['Sea', 'Bay', 'Water', 'Lagoon'], mtn: ['Mountains', 'Peaks', 'Mountain', 'Heights'], snow: ['Plains', 'Valley', 'Fields', 'Hills', 'Land'] };
+function placeName(x, z) {
+  if (Math.hypot(x - POLE.x, z - POLE.z) < 125) return ['pole', 'Santa’s Grotto'];
+  if (Math.hypot(x - ZOO.x, z - ZOO.z) < 135) return ['zoo', 'My Zoo'];
+  const h = height(x, z), k = h < 0 ? 'sea' : h > 34 ? 'mtn' : 'snow', i = Math.floor(x / 550), j = Math.floor(z / 550), n = NAME2[k];
+  return [k, NAME1[hash(i * 3 + 11, j * 5 + k.length) * NAME1.length | 0] + ' ' + n[hash(i + 71, j + k.length * 9) * n.length | 0]];
+}
 /* ---------- signs ---------- */
 function signTexture(text, bg, fg, w = 512, h = 128) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');

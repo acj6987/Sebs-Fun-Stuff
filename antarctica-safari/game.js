@@ -330,6 +330,11 @@ function warp(x, z, h) { closeMenu(); $('white').classList.add('on'); sfx.zoom()
 /* arrows along the top */
 const marks = {}; for (const [id, cls] of [['zoo', 'mz'], ['track', 'mt']]) { const e = document.createElement('div'); e.className = 'mark ' + cls; e.innerHTML = '<i></i><span></span>'; $('compass').append(e); marks[id] = e; }
 function mark(id, p, name) { const e = marks[id]; e.hidden = !p; if (!p) return; const d = Math.hypot(p.x - P.x, p.z - P.z), a = wrap(P.h - Math.atan2(p.x - P.x, p.z - P.z)), w = $('compass').clientWidth, k = Math.max(-1, Math.min(1, a / 1.5)); e.style.transform = `translateX(${(k * .5 + .5) * (w - 76)}px)`; e.className = e.className.replace(/ (left|right)/g, '') + (a < -1.5 ? ' left' : a > 1.5 ? ' right' : ''); const t = name + ' ' + (d < 30 ? 'here' : Math.round(d) + 'm'); if (e.lastChild.textContent !== t) e.lastChild.textContent = t; }
+let here = '', maybe = '', mayT = 0;
+function placeTick() { // wait a moment before changing, so the sign doesn't flicker at the edges
+  const [k, n] = placeName(P.x, P.z); if (n === here) { maybe = ''; return; } if (n !== maybe) { maybe = n; mayT = 0; } mayT += .25; if (here && mayT < .8) return;
+  here = n; const e = $('place'); e.className = 'g ' + k; $('pname').textContent = n; void e.offsetWidth; e.classList.add('new');
+}
 function trackTick() {
   if (!track) { mark('track', null); return; } const s = BY[track]; let b = null, bd = 1e9; for (const a of wild) if (a.sp === s && a.caught === undefined && far(a) < bd) { bd = far(a); b = a; }
   if (b) { trackAt = null; mark('track', b, 'It’s'); return; }
@@ -364,7 +369,7 @@ updateChunks(scene, P.x, P.z, 99); P.y = Math.max(0, groundH(P.x, P.z)); newRudo
 if (!S.pos) { for (const [id, x, z] of [['penguin', 8, 172], ['redleo', -46, 200], ['leodeer', 52, 205]]) { for (let i = 0; i < 40; i++) { const X = x + rnd(-i, i), Z = z + rnd(0, i * 2); if (habitat(X, Z) === 'snow') { herd(id, X, Z); break; } } } }
 let last = performance.now(), slowT = 0, frames = 0, tick = 0, saveT = 0, seenPole = false;
 function update(dt) {
-    updateChunks(scene, P.x, P.z, 1); if (playing) ride(dt); dress(dt); tick += dt; if (tick > .25) { tick = 0; if (wild.length < 34) spawn(); fillZoo(); if (playing) trackTick(); }
+    updateChunks(scene, P.x, P.z, 1); if (playing) ride(dt); dress(dt); tick += dt; if (tick > .25) { tick = 0; if (wild.length < 34) spawn(); fillZoo(); if (playing) { trackTick(); placeTick(); } }
     for (const a of [...wild]) think(a, dt); for (const m of fakes) if (far(m.root.position) < 300) animate(m, dt, 0); zooTick(dt); giftTick(dt); if (playing) { findTarget(); netTick(dt); labels(); mark('zoo', { x: 0, z: 92 }, 'Zoo'); }
     if (rud && rud.caught === undefined) { const d = far(rud), on = d < 450; glowS.visible = on; if (on) { const s = 5 + Math.sin(time * 5) * 1.5 + d * .035; glowS.scale.set(s, s, 1); glowS.position.set(rud.x + Math.sin(rud.h) * 3.6, rud.y + 4.1, rud.z + Math.cos(rud.h) * 3.6); } }
     const p = toPole(P.x, P.z) < 120; if (playing && p && !seenPole) { toast('Santa says: Ho ho ho! Welcome to my grotto. Can you catch my cheeky elves?'); say('Ho ho ho! Welcome to my grotto!'); } if (p) seenPole = true; else if (toPole(P.x, P.z) > 300) seenPole = false;
