@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Christmas code cup</title>
-<meta name="claude:search" content="A Christmas quiz show for two linked computers, red and blue, run by a host. Adults race head to head through four rounds: code words, maths, team puzzles and English. The host sees both times, knocks people out and gives the last one the Smartest trophy. Dark green Christmas room with a tree, two computers and wires to a gold trophy. Like an escape room or TV game show.">
+<meta name="claude:search" content="A Christmas quiz show for two linked computers, red and blue, run by a host. Adults take turns against the clock, or race head to head, through four rounds: code words, maths, team puzzles and English. The host sees both times, knocks people out and gives the last one the Smartest trophy. Dark green Christmas room with a tree, two computers and wires to a gold trophy. Like an escape room or TV game show.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
@@ -153,7 +153,7 @@ function scene({ a, b, pr = 0, pb = 0, tr = 'RED', tb = 'BLUE', won = null, cr =
   <g transform="translate(560 0)"><rect x="190" y="74" width="190" height="180" rx="6" fill="#f6efdc"/><rect x="202" y="86" width="166" height="156" fill="#24476b"/><path d="M202 200q60 20 90-4t76 10v36H202z" fill="#e8f3f8"/><path d="M280 86h9v156h-9zM202 158h166v9H202z" fill="#f6efdc"/><path d="M182 250h206v12H182z" fill="#fffdf6"/></g>
   <g><path d="M500 46 590 170h-34l62 90h-36l70 120H348l70-120h-36l62-90h-34z" fill="#0f6b41"/><path d="M500 46 590 170h-34l62 90h-36l70 120H520c40-90 30-220-20-334Z" fill="#0b5433"/><path d="M430 168q70 34 136-6M404 262q100 44 190-6" fill="none" stroke="#f2b632" stroke-width="6" stroke-dasharray="2 13" stroke-linecap="round"/>${[[470,140,'#d3222f'],[530,205,'#6cc7f3'],[452,232,'#f2b632'],[560,300,'#d3222f'],[430,312,'#6cc7f3']].map(o=>`<circle cx="${o[0]}" cy="${o[1]}" r="11" fill="${o[2]}"/><circle cx="${o[0]-4}" cy="${o[1]-4}" r="3" fill="#fff9"/>`).join('')}<path d="m500 22 8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z" fill="#ffe169"/></g>
   <path d="M0 14q125 60 250 12t250 12 250-6 250 0" fill="none" stroke="#0b2a20" stroke-width="4"/>${bulbs}
-  <g transform="translate(18 182) scale(1.72)">${bust(a ? a.l : 0)}</g><g transform="translate(982 182) scale(-1.72 1.72)">${bust(b ? b.l : 1)}</g>
+  ${a === null ? '' : `<g transform="translate(18 182) scale(1.72)">${bust(a ? a.l : 0)}</g>`}${b === null ? '' : `<g transform="translate(982 182) scale(-1.72 1.72)">${bust(b ? b.l : 1)}</g>`}
   <path d="M0 384h1000v116H0z" fill="#8a4b27"/><path d="M0 384h1000v14H0z" fill="#b0683a"/><path d="M0 440h1000M0 474h1000" stroke="#7a4020" stroke-width="4"/>
   ${cable('M300 392C330 470 390 480 418 446S440 430 462 434','#8c1620','#ff8a91',cr)}${cable('M700 392C670 470 610 480 582 446S560 430 538 434','#1d5f85','#a9e4ff',cb)}
   ${pc(300,'#ff5a64',esc(tr),pr)}${pc(700,'#6cc7f3',esc(tb),pb)}
@@ -227,7 +227,7 @@ const team = (c, ids) => ids.map(i => c.people[i].n).join(', ').replace(/, ([^,]
 const result = x => x.ms ? exact(x.ms) : `${x.solved} of 3`;
 function timeOf(c, p, round) { const l = c.log.filter(x => x.round === round && (x.red.includes(p) || x.blue.includes(p))).at(-1); return l ? (l.red.includes(p) ? l.r : l.b) : null; }
 let picks = { red:[], blue:[] };
-function tidyPicks(c) { const ok = alive(c); for (const s of ['red','blue']) picks[s] = picks[s].filter(i => ok.includes(i)); if (!ROUNDS[c.round].team) for (const s of ['red','blue']) picks[s] = picks[s].slice(-1); }
+function tidyPicks(c) { const ok = alive(c); if (ROUNDS[c.round].team && c.teams && !picks.red.length && !picks.blue.length) picks = clone(c.teams); for (const s of ['red','blue']) picks[s] = picks[s].filter(i => ok.includes(i)); if (!ROUNDS[c.round].team) for (const s of ['red','blue']) picks[s] = picks[s].slice(-1); }
 
 /* ---------- names ---------- */
 const IDEAS = ['Grandma','Grandad','Nan','Grandpa','Mum','Dad','Auntie','Uncle','Cousin','Santa','Mrs Claus','Rudolph','Head Elf','Snowman','Neighbour','Me'];
@@ -245,21 +245,21 @@ let race = null; // {key, puzzles, solved, t0, typed, frozenTill, wheel, done, p
 function newRace(key, seed, round, hard, solved = 0, t0 = null) { return { key, puzzles: Puzzles.make(seed, round, hard), solved, t0, typed:'', frozenTill:0, msg:'', wheel:0, done:0 }; }
 const mine = () => side === 'red' || side === 'blue' ? data[side] : null;
 const forKey = (s, key) => data[s]?.key === key ? data[s] : null;
-function liveInfo() { const c = data.show, L = c?.live; return L ? { c, L, a:c.people[L.red[0]], b:c.people[L.blue[0]], an:team(c, L.red), bn:team(c, L.blue), r:forKey('red', L.key), bl:forKey('blue', L.key) } : null; }
+function liveInfo() { const c = data.show, L = c?.live; return L ? { c, L, a:c.people[L.red[0]], b:c.people[L.blue[0]], an:team(c, L.red), bn:team(c, L.blue), r:forKey('red', L.key), bl:forKey('blue', L.key), solo:!!L.solo, d:L.on ? forKey(L.on, L.key) : null } : null; }
 const finished = d => d && (d.done || d.ended);
 function record(i) { // both screens write the very same line, so it doesn't matter who gets there first
   const c = clone(i.c), one = d => ({ ms: d?.done || 0, solved: d?.solved || 0 });
-  if (!c.log.some(x => x.key === i.L.key)) c.log.push({ key:i.L.key, seed:i.L.seed, round:i.L.round, red:i.L.red, blue:i.L.blue, r:one(i.r), b:one(i.bl) });
+  if (!c.log.some(x => x.key === i.L.key)) c.log.push({ key:i.L.key, seed:i.L.seed, round:i.L.round, red:i.L.red, blue:i.L.blue, r:one(i.solo ? i.d : i.r), b:i.solo ? null : one(i.bl) });
   c.live = { ...i.L, over:true }; save('show', c); tune(JINGLE);
 }
 function judge() {
   const i = liveInfo(); if (!i || i.L.over || !mine()) return;
   if (race && !race.practice && race.key === i.L.key && !race.done && !race.ended && Date.now() - race.t0 > i.c.limit*1000) {
     race.ended = true; save(side, { ...mine(), solved:race.solved, ended:true }); tune([[330,.2],[262,.5]]); return draw(true); }
-  if (finished(i.r) && finished(i.bl)) record(i);
+  if (i.solo ? i.L.on === side && finished(i.d) : finished(i.r) && finished(i.bl)) record(i);
 }
 function begin() { // both computers are ready: 3, 2, 1
-  const i = liveInfo(); if (!i || i.L.over || !i.r?.ready || !i.bl?.ready || !mine() || race?.key === i.L.key) return;
+  const i = liveInfo(); if (!i || i.L.over || !mine() || (i.solo ? i.L.on !== side || !i.d?.ready : !i.r?.ready || !i.bl?.ready) || race?.key === i.L.key) return;
   const kept = mem.get('t0'), my = mine();
   race = newRace(i.L.key, i.L.seed, i.L.round, i.c.hard, my.solved || 0, kept?.key === i.L.key ? kept.t0 : Date.now() + 3999);
   race.done = my.done || 0; race.ended = !!my.ended; mem.set('t0', { key: race.key, t0: race.t0 });
@@ -292,6 +292,7 @@ const stripHTML = () => {
   const n = race.puzzles.length, pips = (c, k) => `<div class="pips ${c}" aria-label="${k} of ${n} puzzles solved">${Array.from({length:n}, (_, i) => `<i class="${i<k?'on':''}"></i>`).join('')}</div>`;
   if (race.practice) return `<div class="lane"><b>Practice</b>${pips('pr', race.solved)}</div><span class="big" id="clock"></span><div class="lane"><button data-a="quit">Stop</button></div>`;
   const i = liveInfo(); if (!i) return '';
+  if (i.solo) return `<div class="lane"><b>${esc(i.an)}</b>${pips(side === 'red' ? 'pr' : 'pb', race.solved)}</div><span class="big" id="clock"></span><div class="lane"><b>${ROUNDS[i.L.round].name}</b></div>`;
   const v = s => s === side ? race.solved : (forKey(s, race.key)?.solved || 0);
   return `<div class="lane"><b>${esc(i.an)}</b>${pips('pr', v('red'))}</div><span class="big" id="clock"></span><div class="lane"><b>${esc(i.bn)}</b>${pips('pb', v('blue'))}</div>`;
 };
@@ -309,7 +310,7 @@ function raceHTML() {
 }
 function doneHTML() {
   if (race.practice) return `<section class="panel top"><h1>You did it!</h1><p>Your time is ${exact(race.done)}.</p><div class="row mid"><button class="go" data-a="practice" data-r="${race.round}">Try new ones</button><button data-a="quit">Back</button></div></section>`;
-  return `<div class="strip" id="strip">${stripHTML()}</div><section class="panel top"><h1>${race.done ? 'Finished! Your time is' : "Time's up!"}</h1><div class="big time">${race.done ? exact(race.done) : `${race.solved} of 3`}</div><p>Waiting for the other computer to finish…</p><button class="quiet" data-a="stopask">${ask === 'stop' ? 'Tap again to stop' : 'Stop (for the host)'}</button></section>`;
+  return `<div class="strip" id="strip">${stripHTML()}</div><section class="panel top"><h1>${race.done ? 'Finished! Your time is' : "Time's up!"}</h1><div class="big time">${race.done ? exact(race.done) : `${race.solved} of 3`}</div><p>${liveInfo()?.solo ? 'Saving your time…' : 'Waiting for the other computer to finish…'}</p><button class="quiet" data-a="stopask">${ask === 'stop' ? 'Tap again to stop' : 'Stop (for the host)'}</button></section>`;
 }
 
 let flashAt = 0, flashKey = '';
@@ -334,7 +335,7 @@ setInterval(tick, 200); setInterval(flash, 60); setInterval(judge, 1000);
 
 /* ---------- pages ---------- */
 function pickHTML() {
-  return `<div class="top"><h1>Who can crack the Christmas code?</h1><p>Two computers. Four rounds. The host reads the times and knocks people out until one person wins the Smartest trophy.</p></div>
+  return `<div class="top"><h1>Who can crack the Christmas code?</h1><p>Four rounds. People take turns against the clock. The host reads the times and knocks people out until one person wins the Smartest trophy.</p></div>
   ${scene({})}<div class="top"><h2>Which computer is this?</h2><div class="row mid"><button class="huge r" data-side="red">Red computer</button><button class="huge b" data-side="blue">Blue computer</button></div>
   <p>Open this page on both computers. Pick red on one and blue on the other.</p>
   <div class="row mid"><button class="quiet" data-side="watch">Extra screen for the host</button></div></div>
@@ -351,14 +352,15 @@ function setupHTML() {
 }
 function boardHTML() {
   const c = data.show, R = ROUNDS[c.round], up = alive(c), P = i => c.people[i]; tidyPicks(c);
-  const {red, blue} = picks, ok = red.length && blue.length, champ = up.length === 1 ? P(up[0]) : null;
+  const solo = !c.together, one = solo && !R.team, {red, blue} = picks, ok = one ? red.length : red.length && blue.length, champ = up.length === 1 ? P(up[0]) : null;
   let out = champ ? `<div class="top"><svg class="trophy" viewBox="0 0 160 190" role="img" aria-label="Smartest trophy"><use href="#i-cup"/></svg><h1>${esc(champ.n)} is the smartest!</h1><i class="pf" style="width:120px;height:120px">${face(champ)}</i></div>`
    : `<div class="top"><h1>Round ${c.round+1}: ${R.name}</h1><p>${R.about}. ${up.length} people are still in. The Smartest trophy is on ${dayText(c.wed)}.</p></div>`;
   out += `<nav class="row mid" aria-label="Rounds">${ROUNDS.map((x, i) => `<button data-round="${i}" class="${i === c.round ? 'go' : ''}" aria-pressed="${i === c.round}">${i+1}. ${x.name}</button>`).join('')}</nav>`;
-  if (!champ) out += `<section class="panel"><h2>${R.team ? 'Pick two teams' : 'Pick who races'}</h2><p>${R.team ? 'Put people in the red team or the blue team, or mix them up.' : 'Pick one person for red and one for blue.'}</p>
+  if (!champ) out += `<section class="panel"><div class="row"><button data-mode="solo" class="${solo ? 'go' : ''}" aria-pressed="${solo}">One at a time</button><button data-mode="both" class="${solo ? '' : 'go'}" aria-pressed="${!solo}">Two at once</button></div>
+    <h2>${R.team ? 'Pick two teams' : one ? 'Whose turn is it?' : 'Pick who races'}</h2><p>${R.team ? 'Put people in the red team or the blue team, or mix them up.'+(solo ? ' The teams take turns.' : '') : one ? 'Pick one person. Everyone gets a turn, then you look at the times.' : 'Pick one person for red and one for blue.'}</p>
     <ul class="people cast">${c.people.map((p, i) => { const t = timeOf(c, i, c.round); return `<li class="${p.out ? 'gone' : red.includes(i) ? 'isr' : blue.includes(i) ? 'isb' : ''}"><i class="pf">${face(p)}</i><div><b>${esc(p.n)}</b><span>${p.out ? `Out in round ${p.out}` : t ? (t.ms ? 'Time: ' : 'Solved ') + result(t) : 'No time yet'}</span></div>
-      <div class="row">${p.out ? `<button data-back="${i}">Bring back</button>` : `<button class="r" data-pick="red" data-i="${i}" aria-pressed="${red.includes(i)}">Red</button><button class="b" data-pick="blue" data-i="${i}" aria-pressed="${blue.includes(i)}">Blue</button><button data-out="${i}">Knock out</button>`}</div></li>`; }).join('')}</ul>
-    <div class="row"><button class="huge go" data-a="go" ${ok ? '' : 'disabled'}>${ok ? `Start: ${esc(team(c, red))} against ${esc(team(c, blue))}` : R.team ? 'Pick both teams to start' : 'Pick red and blue to start'}</button>${R.team ? '<button data-a="mix">Mix up the teams</button>' : ''}${c.round < 3 ? '<button data-round="'+(c.round+1)+'">Go to the next round</button>' : ''}</div></section>`;
+      <div class="row">${p.out ? `<button data-back="${i}">Bring back</button>` : `${one ? `<button class="${red.includes(i) ? 'r' : 'go'}" data-pick="red" data-i="${i}" aria-pressed="${red.includes(i)}">${red.includes(i) ? 'Picked' : t ? 'Go again' : 'Pick'}</button>` : `<button class="r" data-pick="red" data-i="${i}" aria-pressed="${red.includes(i)}">Red</button><button class="b" data-pick="blue" data-i="${i}" aria-pressed="${blue.includes(i)}">Blue</button>`}<button data-out="${i}">Knock out</button>`}</div></li>`; }).join('')}</ul>
+    <div class="row">${solo && R.team && ok ? `<button class="huge r" data-a="go" data-t="red">Start red team</button><button class="huge b" data-a="go" data-t="blue">Start blue team</button>` : `<button class="huge go" data-a="go" data-t="red" ${ok ? '' : 'disabled'}>${one ? ok ? `Start ${esc(P(red[0]).n)}'s turn` : 'Pick someone to start' : ok ? `Start: ${esc(team(c, red))} against ${esc(team(c, blue))}` : R.team ? 'Pick both teams to start' : 'Pick red and blue to start'}</button>`}${R.team ? '<button data-a="mix">Mix up the teams</button>' : ''}${c.round < 3 ? '<button data-round="'+(c.round+1)+'">Go to the next round</button>' : ''}</div></section>`;
   else out += `<div class="row mid">${c.people.map((p, i) => p.out ? `<button class="quiet" data-back="${i}">Bring back ${esc(p.n)}</button>` : '').join('')}</div>`;
   out += `<section class="panel"><h2>All the times</h2><div class="scroll"><table><thead><tr><th>Name</th>${ROUNDS.map(x => `<th>${x.name}</th>`).join('')}</tr></thead><tbody>${c.people.map((p, i) => `<tr class="${p.out ? 'gone' : ''}"><th>${esc(p.n)}${p.out ? ' (out)' : ''}</th>${ROUNDS.map((_, k) => { const t = timeOf(c, i, k); return `<td>${t ? result(t) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p style="font-size:15px">"2 of 3" means they solved 2 puzzles before the time ran out.</p></section>
   ${c.champs?.length ? `<div class="top"><h2>Smartest trophy winners</h2><ul class="podium">${c.champs.map(p => `<li><i class="pf">${face(p)}</i><b>${esc(p.n)}</b></li>`).join('')}</ul></div>` : ''}
@@ -366,8 +368,20 @@ function boardHTML() {
   if (ask === 'new') out += `<section class="panel top"><h2>Start a new show?</h2><p>All these times will be wiped. The trophy winners list stays.</p><div class="row"><button data-a="noask">Keep this show</button><button class="r" data-a="yesnew">Start a new one</button></div></section>`;
   return out;
 }
+function soloHTML(i, R) {
+  const c = i.c, L = i.L, on = L.on || (side === 'blue' ? 'blue' : 'red'), n = (i.d?.solved || 0)/3, red = on === 'red', who = c.people[L.red[0]], w = i.d?.ready ? 'READY' : null;
+  if (L.over) { const l = c.log.find(x => x.key === L.key); if (!l) return '';
+    const seen = new Set(), rows = c.log.filter(x => x.round === L.round).reverse().flatMap(x => [[x.red, x.r], [x.blue, x.b]]).filter(([ids, d]) => { const k = [...ids].sort().join(); return d && !seen.has(k) && seen.add(k); })
+      .sort((p, q) => (p[1].ms ? 0 : 1) - (q[1].ms ? 0 : 1) || (p[1].ms ? p[1].ms - q[1].ms : q[1].solved - p[1].solved));
+    return `<div class="top"><h1>${esc(i.an)}: ${l.r.ms ? 'finished!' : "time's up!"}</h1><div class="big time" style="color:var(--gold)">${result(l.r)}</div><p>${l.r.ms ? 'All 3 puzzles solved.' : 'puzzles solved, not finished.'} Host, write it down!</p><button class="huge go" data-a="endlive">Next turn</button></div>
+    <section class="panel"><h2>Round ${L.round+1} times so far</h2><ol class="says">${rows.map(([ids, d]) => `<li class="row"><b style="flex:1">${esc(team(c, ids))}</b><span>${result(d)}</span>${ids.length === 1 ? (c.people[ids[0]].out ? `<button data-back="${ids[0]}">Bring back</button>` : `<button data-out="${ids[0]}">Knock out</button>`) : ''}</li>`).join('')}</ol></section>`; }
+  return `<div class="top"><h1>${esc(i.an)}, it's your turn!</h1><p>Round ${L.round+1}: ${R.name}. 3 puzzles, ${LIMITS.find(x => x[0] === c.limit)[1]} at most. ${w ? `Playing now on the ${on} computer.` : 'Sit at either computer and press the button there.'}</p></div>
+  ${scene({ a:red ? who : null, b:red ? null : who, pr:red ? n : 0, pb:red ? 0 : n, tr:red && w || 'RED', tb:!red && w || 'BLUE', cr:red && w ? 1 : 0, cb:!red && w ? 1 : 0 })}
+  <div class="top">${side === 'watch' || L.on ? '' : `<button class="huge ${side === 'red' ? 'r' : 'b'}" data-a="ready">I'm ready!</button>`}<button class="quiet" data-a="${L.on ? 'stopask' : 'endlive'}">${L.on ? 'Stop (for the host)' : 'Back to the board'}</button></div>`;
+}
 function lobbyHTML(i) {
   const my = mine() && (side === 'red' ? i.r : i.bl), R = ROUNDS[i.L.round], c = i.c, over = i.L.over;
+  if (i.solo) return soloHTML(i, R);
   const word = (d, t) => d?.done ? 'DONE!' : d?.ended ? 'TIME!' : d?.ready ? 'READY' : t;
   const pic = scene({ a:i.a, b:i.b, pr:(i.r?.solved||0)/3, pb:(i.bl?.solved||0)/3, tr:word(i.r,'RED'), tb:word(i.bl,'BLUE'), cr:+!!i.r?.ready, cb:+!!i.bl?.ready });
   if (over) { const l = c.log.find(x => x.key === i.L.key); if (!l) return pic;
@@ -382,7 +396,7 @@ function lobbyHTML(i) {
 let last = '';
 function draw(force) {
   const c = data.show, i = liveInfo(); let html, key;
-  if (race && !race.practice && (!i || i.L.over || i.L.key !== race.key)) race = null;
+  if (race && !race.practice && (!i || i.L.over || i.L.key !== race.key || (i.solo && i.L.on && i.L.on !== side))) race = null;
   const clash = side && side !== 'watch' && mine()?.who && mine().who !== me;
   if (race) { key = 'race' + race.key + race.solved + race.done + race.ended + (Date.now() < race.t0) + ask; if (!force && key === last) { const s = $('#strip'); if (s) s.innerHTML = stripHTML(); tick(); return; }
     html = Date.now() < race.t0 ? '<div class="top"><h2>Get ready…</h2><div class="big" id="count"></div></div>' : race.done || race.ended ? doneHTML() : raceHTML(); }
@@ -410,11 +424,14 @@ const ACT = {
     save('show', { id:newSeed(), people, hard:draft.hard, limit:draft.limit, round:0, log:[], live:null, wed:wednesday(), champs: data.show?.champs || [] });
     scrollTo({top:0});
   },
-  go(){ const c = clone(data.show); tidyPicks(c); if (!picks.red.length || !picks.blue.length) return; c.live = { key:'s'+newSeed(), seed:Puzzles.freshSeed(c.round, c.hard, c.log.filter(x => x.round === c.round).map(x => x.seed), newSeed), round:c.round, red:picks.red, blue:picks.blue }; picks = { red:[], blue:[] }; save('show', c); scrollTo({top:0}); },
+  go(b){ const c = clone(data.show); tidyPicks(c); const solo = !c.together, t = ROUNDS[c.round].team, ids = solo ? picks[b.dataset.t] : picks.red;
+    if (!ids.length || (!solo && !picks.blue.length)) return;
+    c.live = { key:'s'+newSeed(), seed:Puzzles.freshSeed(c.round, c.hard, c.log.filter(x => x.round === c.round).map(x => x.seed), newSeed), round:c.round, red:ids, blue:solo ? [] : picks.blue, solo };
+    if (t) c.teams = clone(picks); picks = { red:[], blue:[] }; save('show', c); scrollTo({top:0}); },
   mix(){ const up = alive(data.show).sort(() => Math.random() - .5), h = Math.ceil(up.length/2); picks = { red:up.slice(0,h), blue:up.slice(h) }; draw(true); },
   nosetup(){ draft.open = false; keepDraft(); draw(true); }, newcup(){ ask = 'new'; draw(true); $('main').lastElementChild.scrollIntoView(); }, noask(){ ask = null; draw(true); },
   yesnew(){ ask = null; draft.open = true; keepDraft(); draw(true); scrollTo({top:0}); },
-  ready(){ const L = data.show.live; save(side, { who:me, at:Date.now(), key:L.key, ready:true, solved:0, done:0, ended:false }); },
+  ready(){ const L = data.show.live; save(side, { who:me, at:Date.now(), key:L.key, ready:true, solved:0, done:0, ended:false }); if (L.solo) { const c = clone(data.show); c.live.on = side; save('show', c); } },
   endlive(){ race = null; const c = clone(data.show); c.live = null; save('show', c); scrollTo({top:0}); },
   stopask(){ if (ask === 'stop') { ask = null; const i = liveInfo(); race = null; if (i) record(i); } else { ask = 'stop'; document.querySelector('[data-a=stopask]').textContent = 'Tap again to stop'; setTimeout(() => { if (ask === 'stop') { ask = null; const b = document.querySelector('[data-a=stopask]'); if (b) b.textContent = 'Stop (for the host)'; } }, 4000); } },
   hint(){ if (race.hinted || Date.now() < race.frozenTill) return; race.hinted = true; $('#hint').hidden = false; $('#hintb').disabled = true; freeze(20, 'Hint used! Frozen'); },
@@ -431,6 +448,7 @@ document.addEventListener('click', e => {
   else if (d.hard) { draft.hard = d.hard === '1'; keepDraft(); draw(true); }
   else if (d.limit) { draft.limit = +d.limit; keepDraft(); draw(true); }
   else if (d.round) { const c = clone(data.show); c.round = +d.round; picks = { red:[], blue:[] }; save('show', c); scrollTo({top:0}); }
+  else if (d.mode) { const c = clone(data.show); c.together = d.mode === 'both'; picks = { red:[], blue:[] }; save('show', c); }
   else if (d.pick) { const i = +d.i, had = picks[d.pick].includes(i), many = ROUNDS[data.show.round].team; for (const s of ['red','blue']) picks[s] = picks[s].filter(x => x !== i);
     if (!had) picks[d.pick] = many ? [...picks[d.pick], i] : [i]; draw(true); }
   else if (d.out || d.back) { const c = clone(data.show), i = +(d.out ?? d.back); if (d.out && alive(c).length < 2) return; c.people[i].out = d.out ? c.round+1 : 0;
