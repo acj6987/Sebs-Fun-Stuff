@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Oscar War</title>
+<meta name="claude:search" content="Oscar War is a cartoon castle battle game. Send knights, archers and giants to beat a spooky shadow army, and use Oscar the orange monster's roar to blow enemies back. It has five levels under a big moon, plus a Sleepy Sheep prank with a jump scare. Similar to a lane battler or tug-of-war castle defence game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0b2f35;--cream:#fff0cf;--orange:#ff8136;--ink:#1c1420}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--cream);font:800 16px/1.45 Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,b,button{font-family:"Lilita One",Impact,sans-serif;font-weight:400}
+header{display:flex;align-items:center;gap:10px 16px;padding:8px 16px}
+h1{margin:0;font-size:26px;line-height:1.05;flex:1}
+main{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{min-height:44px;border:0;border-radius:12px;padding:8px 16px;font-size:18px;color:var(--ink);background:var(--cream);box-shadow:0 4px 0 #0006;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0006}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+header button{font-size:16px;padding:6px 12px}
+.go{background:var(--orange)}
+#bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 16px 18px;max-width:900px;width:100%;margin:auto}
+#bar button{padding:8px 4px;line-height:1.15}
+#bar small{display:block;font:800 14px Nunito,sans-serif}
+#panel{position:absolute;left:clamp(16px,5vw,64px);bottom:clamp(16px,6vh,56px);width:min(380px,calc(100% - 32px));background:var(--ink);border-radius:20px;padding:20px}
+#panel h2{margin:0 0 6px;font-size:36px;line-height:1.05}
+#panel p{margin:0 0 14px}
+#panel div{display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:520px){header{gap:8px;padding-inline:12px}h1{font-size:20px;flex:1 0 auto}#lvl{line-height:1.2;text-align:right}}
+[hidden]{display:none!important}
+#prank{position:fixed;inset:0;background:#bfe3f2;color:#23404d;text-align:center;padding:24px 16px;z-index:5}
+#prank h2{font-size:32px;margin:0}
+#field{position:absolute;inset:130px 0 0;background:#8fc46a;border-radius:50% 50% 0 0/60px 60px 0 0}
+#field button{position:absolute;background:none;box-shadow:none;padding:0;width:92px}
+#boo{position:fixed;inset:0;width:100%;height:100%;z-index:6;background:#a5160f}
+</style></head><body>
+<header><h1>Oscar War</h1><span id="lvl">Level 1</span><button id="pause" hidden>Pause</button><button id="mute">Sound on</button></header>
+<main><canvas id="c" aria-label="Battlefield with Oscar's castle on the left and the shadow castle on the right"></canvas>
+<section id="panel" aria-live="polite"><h2 id="pt">Oscar needs an army!</h2><p id="pp">Send out fighters and knock down the shadow castle. When things look bad, make Oscar roar.</p><div><button class="go" id="play">Start battle</button><button id="trick">Prank someone</button></div></section></main>
+<div id="bar"></div>
+<section id="prank" hidden><h2 id="sh">Sleepy Sheep</h2><p id="sp">A nice, calm game. Tap each sheep to count it.</p><div id="field"></div></section>
+<canvas id="boo" hidden></canvas>
+<script>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const T={ // hp, damage per second, reach, speed, cost
+ knight:{hp:60,d:14,r:30,s:44,cost:20,name:'Knight'},archer:{hp:32,d:12,r:135,s:38,cost:30,name:'Archer'},giant:{hp:230,d:25,r:42,s:24,cost:70,name:'Giant'},
+ ghost:{hp:36,d:9,r:28,s:48},bones:{hp:62,d:13,r:30,s:35},ogre:{hp:240,d:24,r:42,s:21}};
+const LV=5,ROAR=14;
+let level=1,W=800,H=400,G=320,mode='menu',us=[],fx=[],gold=0,cool=0,me=0,foe=1,foeMax=1,next=0,count=0,t=0,shout=0,mute=false,ac;
+try{level=Math.min(LV,Math.max(1,+localStorage.getItem('oscarwar-level')||1))}catch{}
+const save=()=>{try{localStorage.setItem('oscarwar-level',level)}catch{}};
+
+// sound
+function snd(f,to,len,type='square',v=.06){if(mute)return;try{ac??=new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+len);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(g).connect(ac.destination);o.start();o.stop(n+len)}catch{}}
+const roarSnd=v=>{snd(190,45,1.1,'sawtooth',v);snd(133,38,1.2,'square',v*.7);snd(420,70,.8,'sawtooth',v*.5)};
+
+// drawing helpers
+const el=(c,X,Y,a,b,f)=>{c.fillStyle=f;c.beginPath();c.ellipse(X,Y,a,b,0,0,7);c.fill()};
+const bx=(c,X,Y,w,h,f,r=0)=>{c.fillStyle=f;c.beginPath();c.roundRect(X,Y,w,h,r);c.fill()};
+const pl=(c,f,...p)=>{c.fillStyle=f;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()};
+const eye=(c,X,Y,r,f='#fff')=>{el(c,X,Y,r,r,f);el(c,X+r*.25,Y,r*.45,r*.5,'#1c1420')};
+function oscar(c,X,Y,s,open=0){c.save();c.translate(X,Y);c.scale(s,s);
+ el(c,0,2,34,6,'#0004');el(c,-14,-2,12,7,'#c9501a');el(c,14,-2,12,7,'#c9501a');
+ pl(c,'#f0b04a',-26,-62,-34,-86,-13,-70);pl(c,'#f0b04a',26,-62,34,-86,13,-70);
+ el(c,0,-38,33,38,'#d95f1f');el(c,3,-40,29,35,'#ff8136');
+ for(const a of[-1,1]){el(c,a*34,-34+(open?-16:0),8,13,'#d95f1f')}
+ el(c,2,-20,18,13,'#ffc27a');eye(c,-9,-52,10);eye(c,13,-52,10);
+ pl(c,'#8f3710',-21,-68,-2,-61,-2,-57,-21,-63);pl(c,'#8f3710',25,-68,6,-61,6,-57,25,-63);
+ const m=5+open*13;el(c,2,-32+open*4,17,m,'#4a0d18');if(open)el(c,2,-26+open*8,9,m*.4,'#ff6b7d');
+ for(let i=-1;i<2;i++)pl(c,'#fff',i*9-2,-33-m*.6,i*9+6,-33-m*.6,i*9+2,-27-m*.4);
+ c.restore()}
+function unit(c,u){const w=Math.sin(t*9+u.p)*(u.hit?0:3),hit=u.hit>.35?8:0;c.save();c.translate(u.x,G+u.y);
+ const B=u.k==='giant'||u.k==='ogre'?1.9:1.15;if(u.k!=='ghost')el(c,0,1,15*B,4*B,'#0004');
+ c.scale(u.foe?-B:B,B);c.translate(hit*.4,0);
+ const legs=f=>{bx(c,-8,-9+Math.max(0,w),6,9-Math.max(0,w),f,2);bx(c,3,-9+Math.max(0,-w),6,9-Math.max(0,-w),f,2)};
+ if(u.k==='knight'){legs('#53606b');bx(c,-10,-26,20,19,'#2f8fb5',5);el(c,0,-33,11,11,'#c5d3da');bx(c,-1,-36,12,5,'#1c1420',2);pl(c,'#ff8136',-3,-43,-14,-50,-9,-39);c.save();c.translate(10,-18);c.rotate(hit?1.1:.2);bx(c,-1.5,-24,4,22,'#fff',1);bx(c,-5,-5,11,3,'#e0a030');c.restore();el(c,-6,-17,7,9,'#ffc845')}
+ if(u.k==='archer'){legs('#5b3a22');bx(c,-8,-25,16,18,'#3f8f4c',5);el(c,1,-32,9,9,'#f3b98a');pl(c,'#2d6b39',-11,-30,-2,-47,11,-34);eye(c,5,-31,2.5);c.strokeStyle='#e0a030';c.lineWidth=3;c.beginPath();c.arc(8,-18,13,-1.3,1.3);c.stroke();c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();c.moveTo(11,-30);c.lineTo(hit?2:11,-18);c.lineTo(11,-6);c.stroke()}
+ if(u.k==='giant'){legs('#5b3a22');el(c,0,-20,16,15,'#c98a5b');bx(c,-15,-17,30,10,'#8c4a2a',4);el(c,2,-37,10,10,'#dfa273');el(c,4,-32,8,5,'#7a3a18');eye(c,6,-39,2.6);c.save();c.translate(14,-20);c.rotate(hit?1.2:.1);bx(c,-3,-26,8,28,'#7a4a24',4);c.restore()}
+ if(u.k==='ghost'){c.translate(0,-6+w);el(c,0,-22,12,14,'#d8f5ee');bx(c,-12,-22,24,16,'#d8f5ee');for(let i=-1;i<2;i++)el(c,i*8,-6,4,5,'#d8f5ee');el(c,1,-25,3,4,'#1c1420');el(c,8,-25,3,4,'#1c1420');el(c,5,-15,3,hit?6:3,'#1c1420')}
+ if(u.k==='bones'){legs('#efe6d0');bx(c,-2,-25,4,18,'#efe6d0');for(let i=0;i<3;i++)bx(c,-8,-24+i*5,16,3,'#efe6d0',2);el(c,1,-34,10,9,'#fffaf0');bx(c,-3,-28,11,6,'#fffaf0',2);el(c,1,-34,3,3,'#b3201a');el(c,7,-34,3,3,'#b3201a');c.save();c.translate(9,-19);c.rotate(hit?1.1:.2);bx(c,-1,-20,3,20,'#8b9aa0');c.restore()}
+ if(u.k==='ogre'){legs('#2a1030');el(c,0,-22,17,17,'#54245c');el(c,3,-37,11,10,'#6d3277');pl(c,'#fff0cf',-5,-44,-9,-54,1,-46);pl(c,'#fff0cf',8,-45,14,-54,12,-43);eye(c,6,-39,4,'#ffe14d');pl(c,'#fff',2,-31,6,-31,4,-37);pl(c,'#fff',9,-31,13,-31,11,-37);el(c,15,-19+(hit?-6:0),7,7,'#6d3277')}
+ c.restore();
+ if(u.hp<u.max){const w=26*B*.7;bx(c,u.x-w/2,G+u.y-56*B,w,5,'#0008',2);bx(c,u.x-w/2,G+u.y-56*B,w*Math.max(0,u.hp/u.max),5,u.foe?'#e8402f':'#7ddc6a',2)}}
+function castle(c,X,f,a,b,roof,hp){c.save();c.translate(X,G+6);if(f)c.scale(-1,1);
+ bx(c,-60,-92,104,92,a);bx(c,20,-92,24,92,b);for(let i=0;i<5;i++)bx(c,-60+i*22,-104,14,13,i>3?b:a);
+ bx(c,-60,-142,38,142,a);bx(c,-32,-142,10,142,b);pl(c,roof,-68,-140,-41,-186,-14,-140);
+ bx(c,-50,-124,14,22,'#ffd77a',7);bx(c,-14,-48,34,48,'#1c1420',17);c.fillStyle=b;for(const[p,q]of[[-52,-70],[-8,-76],[-40,-34],[-54,-16]])c.fillRect(p,q,14,6);
+ c.restore();const L=f?X-46:X-54;bx(c,L,G+18,100,12,'#0008',6);bx(c,L+2,G+20,96*Math.max(0,hp),8,f?'#e8402f':'#7ddc6a',4)}
+const hill=(y,a,l,o,f)=>{x.fillStyle=f;x.beginPath();x.moveTo(0,H);for(let i=0;i<=W+20;i+=20)x.lineTo(i,y+Math.sin(i/l+o)*a+Math.sin(i/l*2.3+o)*a*.4);x.lineTo(W+20,H);x.fill()};
+function draw(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width||!r.height)return;
+ if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ W=Math.min(1000,Math.max(500,r.width,r.height<300?250*r.width/r.height:0));const k=cv.width/W;H=cv.height/k;G=H-Math.min(80,H*.2);x.setTransform(k,0,0,k,0,0);
+ const g=x.createLinearGradient(0,0,0,G);g.addColorStop(0,'#0f4a52');g.addColorStop(1,'#3c9a8f');x.fillStyle=g;x.fillRect(0,0,W,H);
+ for(let i=0;i<40;i++)el(x,(i*197)%W,(i*83)%(G*.6),i%3?1:2,i%3?1:2,'#fff0cf99');
+ const M=Math.min(100,H*.2);el(x,W*.62,H*.27,M*1.25,M*1.25,'#fff0cf22');el(x,W*.62,H*.27,M,M,'#fff0cf');el(x,W*.62-M*.3,H*.27-M*.2,M*.2,M*.17,'#ecd6a6');el(x,W*.62+M*.35,H*.27+M*.3,M*.26,M*.2,'#ecd6a6');
+ hill(G-90,24,90,1,'#2b7d78');hill(G-48,16,60,3,'#1d6062');
+ for(let i=0;i<9;i++){const X=(i*W/8)-10,s=26+i*7%19;bx(x,X-3,G-s,6,s,'#12454a');pl(x,'#12454a',X-19,G-s*.5,X,G-s*2.3,X+19,G-s*.5)}
+ x.fillStyle='#416b32';x.fillRect(0,G-6,W,H);x.fillStyle='#2c4f2a';x.fillRect(0,G+14,W,H);for(let i=0;i<W;i+=26)pl(x,'#5c8a3e',i,G-5,i+4,G-13,i+8,G-5);
+ castle(x,W-62,1,'#4b2a4e','#341b38','#a5160f',foe/foeMax);
+ if(mode==='menu'){const small=r.width<640,hs=small?Math.min(2.2,H/230):Math.min(4.2,H/115);oscar(x,small?W*.5:W*.72,small?H*.42:H-12,hs,.35+(calm?0:Math.sin(t*2)*.25));return}
+ castle(x,62,0,'#b9a78c','#8f7c66','#ff8136',me/300);oscar(x,76,G-86,.8,shout>0?1:0);
+ if(shout>0){x.lineWidth=8;x.strokeStyle='#fff0cf99';for(let i=0;i<3;i++){x.beginPath();x.arc(90,G-60,(1-shout)*W+i*40,-.7,.7);x.stroke()}}
+ us.forEach(u=>unit(x,u));
+ for(const f of fx){if(f.to){const p=1-f.l/.25,X=f.x+(f.to-f.x)*p;bx(x,X-9,G-22-Math.sin(p*3)*16,18,3,'#fff0cf')}else el(x,f.x,f.y,7*f.l*2,7*f.l*2,f.c)}
+}
+// battle
+const add=(k,foe)=>us.push({k,foe,x:foe?W-100:105,y:Math.random()*14-3,hp:T[k].hp,max:T[k].hp,p:Math.random()*6,cd:0,hit:0});
+function begin(){us=[];fx=[];gold=45;cool=4;me=300;foeMax=foe=Math.round((200+level*70)*(W<650?1.7:1));next=2;count=0;shout=0;mode='play';$('panel').hidden=true;ui()}
+function step(dt){gold=Math.min(150,gold+dt*9.5);cool=Math.max(0,cool-dt);shout=Math.max(0,shout-dt*1.4);next-=dt;
+ if(next<=0){count++;add(level>1&&count%6===0||level>3&&count%9===4?'ogre':count%3===0||level>2&&count%2?'bones':'ghost',1);next=5-level*.45+Math.random()}
+ for(const u of us){const k=T[u.k],dir=u.foe?-1:1;let b=null,D=1e9;for(const v of us)if(v.foe!==u.foe&&v.hp>0){const q=Math.abs(v.x-u.x);if(q<D){D=q;b=v}}
+  const wall=u.foe?u.x-100:W-100-u.x;u.cd-=dt;u.hit=Math.max(0,u.hit-dt);
+  if(D<=k.r||wall<=k.r){u.hit=Math.max(u.hit,.01);if(u.cd<=0){u.cd=.7;u.hit=.55;const q=k.d*.7,X=D<=k.r?b.x:u.foe?100:W-100;if(D<=k.r)b.hp-=q;else if(u.foe)me-=q;else foe-=q;
+    if(u.k==='archer')fx.push({x:u.x,to:X,l:.25});fx.push({x:X,y:G-24,l:.4,c:'#ffc845'});snd(u.foe?130:240,70,.07,'triangle',.05)}}
+  else u.x+=dir*k.s*dt}
+ us=us.filter(u=>{if(u.hp>0)return 1;for(let i=0;i<5;i++)fx.push({x:u.x+i*7-14,y:G-10-i%3*12,l:.6,c:u.foe?'#d8f5ee':'#fff0cf'})});
+ fx=fx.filter(f=>(f.l-=dt)>0);
+ if(foe<=0)end(1);else if(me<=0)end(0)}
+function end(won){mode='over';const last=won&&level===LV;
+ $('pt').textContent=last?'Oscar wins the war!':won?'Castle smashed!':'The shadows got in!';
+ $('pp').textContent=last?'You beat all five levels. Play again from the start?':won?`Level ${level+1} is next. The shadow army is getting stronger.`:'Try sending knights in front with archers behind them.';
+ $('play').textContent=last?'Play again':won?'Next level':'Try again';if(won){level=last?1:level+1;save()}
+ [0,1,2,3].forEach(i=>setTimeout(()=>snd((won?[330,415,494,659]:[330,294,247,165])[i],(won?[330,415,494,659]:[330,294,247,165])[i]*.98,.25),i*150));
+ $('panel').hidden=false;ui()}
+function send(k){if(mode==='play'&&gold>=T[k].cost){gold-=T[k].cost;add(k,0);snd(300,600,.12);ui()}}
+function roar(){if(mode!=='play'||cool>0)return;cool=ROAR;shout=1;roarSnd(.1);for(const u of us)if(u.foe){u.hp-=22;u.x=Math.min(W-100,u.x+130)}ui()}
+$('bar').innerHTML=['knight','archer','giant'].map((k,i)=>`<button id="b-${k}">${T[k].name}<small>${T[k].cost} gold</small></button>`).join('')+'<button id="roar" class="go">Roar<small id="rs"></small></button>';
+function ui(){const p=mode==='play';for(const k of['knight','archer','giant'])$('b-'+k).disabled=!p||gold<T[k].cost;$('roar').disabled=!p||cool>0;
+ $('rs').textContent=p&&cool>0?Math.ceil(cool)+' seconds':'Ready';$('lvl').textContent=`Level ${level}`+(p||mode==='pause'?`, ${Math.floor(gold)} gold`:'');$('pause').hidden=!p&&mode!=='pause';$('pause').textContent=mode==='pause'?'Resume':'Pause'}
+for(const k of['knight','archer','giant'])$('b-'+k).onclick=()=>send(k);
+$('roar').onclick=roar;$('play').onclick=begin;$('pause').onclick=()=>{mode=mode==='pause'?'play':'pause';ui()};
+$('mute').onclick=()=>{mute=!mute;$('mute').textContent=mute?'Sound off':'Sound on'};
+addEventListener('keydown',e=>{if(e.repeat||!$('prank').hidden)return;const i='123'.indexOf(e.key);if(i>=0)send(['knight','archer','giant'][i]);if(e.key==='r')roar()});
+// prank
+let sheep=0,lock=0;
+$('trick').onclick=()=>{sheep=0;$('sh').textContent='Sleepy Sheep';$('sp').textContent='A nice, calm game. Tap each sheep to count it.';
+ $('field').innerHTML=[[8,14],[42,8],[70,20],[20,42],[56,46],[36,70]].map(([a,b])=>`<button style="left:${a}%;top:${b}%" aria-label="Sheep"><svg viewBox="0 0 92 66"><path d="M28 48v14M58 48v14" stroke="#33292b" stroke-width="6"/><g fill="#fff"><circle cx="26" cy="34" r="17"/><circle cx="44" cy="24" r="18"/><circle cx="60" cy="36" r="17"/><circle cx="42" cy="40" r="16"/></g><ellipse cx="74" cy="28" rx="13" ry="11" fill="#33292b"/><path d="M73 26h9" stroke="#fff" stroke-width="3"/></svg></button>`).join('');
+ $('prank').hidden=false};
+$('field').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;b.disabled=true;sheep++;snd(520,390,.35,'sine',.05);$('sh').textContent=sheep+' sheep';
+ if(sheep===5)$('sp').textContent='Shhh. One more, very quietly.';if(sheep===6)boo()};
+function boo(){const c=$('boo'),y=c.getContext('2d');c.hidden=false;c.width=innerWidth;c.height=innerHeight;roarSnd(.25);lock=1;const s=Math.min(innerWidth/78,innerHeight/100),t0=performance.now();
+ const f=n=>{const p=calm?1:Math.min(1,(n-t0)/180),j=calm||n-t0>900?0:Math.sin(n/18)*9;y.fillStyle='#a5160f';y.fillRect(0,0,c.width,c.height);oscar(y,c.width/2+j,c.height*.5+44*s*p,s*p+.01,1);
+  y.font=`${Math.min(90,innerWidth/5)}px "Lilita One",Impact,sans-serif`;y.textAlign='center';y.fillStyle='#fff0cf';y.fillText('BOO!',c.width/2+j,Math.min(100,innerHeight*.14));if(n-t0<1200)requestAnimationFrame(f);else lock=0};requestAnimationFrame(f)}
+$('boo').onclick=()=>{if(lock)return;$('boo').hidden=true;$('prank').hidden=true};
+// loop, keeping a battle across page updates
+let was=0,tick=0;
+function loop(n){const dt=Math.min(.05,(n-was)/1000||0);was=n;if(mode!=='pause')t+=dt;if($('prank').hidden){if(mode==='play'){step(dt);if((tick+=dt)>.1&&mode==='play'){tick=0;ui()}}draw()}requestAnimationFrame(loop)}
+const hot=window.claude?.hot;hot?.snapshot(()=>({level,mode,us,gold,cool,me,foe,foeMax,count,next}));
+const start=d=>{if(d?.level){level=d.level;if(d.mode==='play'||d.mode==='pause'){({us,gold,cool,me,foe,foeMax,count,next}=d);mode='pause';$('panel').hidden=true}}ui();requestAnimationFrame(loop)};
+hot?.ready?hot.ready(start):start(hot?.data);
+}</script></body></html>
