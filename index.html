@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alexa Computer Control</title>
+<style>
+:root{--bg:#eef3f6;--card:#fff;--ink:#14232e;--soft:#526675;--line:#d3dee5;--ring:#0088b3;--glow:#19c8f0;--bad:#b3361f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101a21;--card:#1a2730;--ink:#edf5f9;--soft:#a0b4c1;--line:#30424e;--ring:#4fd0f2;--glow:#19c8f0;--bad:#ff9a85;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Trebuchet MS","Avenir Next",Verdana,sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 20px 64px}
+header{display:flex;gap:32px;align-items:center;margin-bottom:32px}
+.echo{flex:none;width:132px;height:132px;border-radius:50%;background:#1d2a33;border:9px solid #3a4c58;display:grid;place-items:center;font-size:46px;transition:border-color .3s,box-shadow .3s}
+.echo.linked{border-color:var(--glow)}
+.echo.talk{box-shadow:0 0 0 10px color-mix(in srgb,var(--glow) 35%,transparent),0 0 44px var(--glow)}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;margin:36px 0 12px}
+h3{font-size:16px;margin:22px 0 8px;color:var(--soft)}
+p{margin:0 0 8px;max-width:64ch}
+.soft{color:var(--soft)}.bad{color:var(--bad)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 22px}
+.warn{border-color:var(--bad);margin-bottom:20px}
+ol{margin:0;padding-left:24px}li{margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:36px 1fr;gap:4px 10px}
+.item.off .say,.item.off .icon{opacity:.45}
+.icon{font-size:26px;line-height:1.2}
+.say{min-width:0;overflow-wrap:anywhere}.say b{display:block}.say span{font-size:15px;color:var(--soft)}
+.tools{grid-column:1/-1;align-self:end;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tools label{display:flex;gap:6px;align-items:center;font-size:15px;margin-right:auto;min-height:40px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ring)}
+button{font:inherit;font-weight:bold;min-height:40px;padding:6px 14px;border-radius:10px;border:2px solid var(--ring);background:transparent;color:var(--ring);cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--ring) 14%,transparent)}
+button.main{background:#00769c;border-color:#00769c;color:#fff}button.main:hover{background:#005f7e}
+button.del{border-color:transparent;color:var(--bad);padding:6px 8px}
+:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+form{display:grid;grid-template-columns:1fr 150px 1fr auto;gap:12px;align-items:end}
+form label{font-size:15px;color:var(--soft);min-width:0}
+form input,form select{display:block;width:100%;height:42px;margin-top:4px;padding:0 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:10px}
+#message{min-height:26px;margin-top:8px}
+#log{list-style:none}#log li{display:flex;gap:14px;overflow-wrap:anywhere}#log time{flex:none;color:var(--soft);font-variant-numeric:tabular-nums}
+@media(max-width:720px){form{grid-template-columns:1fr}header{gap:18px}.echo{width:84px;height:84px;font-size:30px;border-width:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="echo" id="echo" aria-hidden="true">💻</div>
+  <div>
+    <h1>Alexa Computer Control</h1>
+    <p id="status" role="status">Starting…</p>
+  </div>
+</header>
+
+<div class="panel warn" id="port" hidden>
+  <b class="bad">Alexa can't connect yet.</b> Another program is using port 80, the only one Alexa will use. Close that program, then start this again. The buttons on this page still work.
+</div>
+
+<section class="panel">
+  <h2 style="margin-top:0">Connect Alexa</h2>
+  <ol>
+    <li>Put this computer and your Echo on the same home Wi-Fi.</li>
+    <li>If your computer asks about the firewall, allow <b>private networks</b>.</li>
+    <li>Say <b>“Alexa, discover devices”</b> and wait about a minute.</li>
+    <li>Say <b>“Alexa, turn on mouse left”</b> and watch the mouse!</li>
+  </ol>
+  <p class="soft" style="margin-top:10px">Nothing found? In the Alexa app, add a light, choose Philips Hue, then “Philips Hue Bridge V1 (round)”. Unplugging the Echo for ten seconds can help too.</p>
+</section>
+
+<h2>What Alexa can do</h2>
+<p class="soft">Untick a button to hide it from Alexa. For the volume, mouse and scrolling, you can say a number from 1 to 100.</p>
+<div id="buttons"></div>
+
+<h2>Make your own</h2>
+<form class="panel" id="add">
+  <label>What you'll call it<input name="name" required minlength="2" maxlength="32" placeholder="my game" autocomplete="off"></label>
+  <label>Opens<select name="kind"><option value="website">A website</option><option value="app">An app</option></select></label>
+  <label><span id="detailLabel">Website address</span><input name="detail" required maxlength="500" placeholder="www.example.com" autocomplete="off"></label>
+  <button class="main">Add button</button>
+</form>
+<p id="message" role="status"></p>
+
+<h2>What just happened</h2>
+<ul class="panel" id="log"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+let shown = '', lastLog = null, glow;
+
+async function send(path, data) {
+  try {
+    const r = await fetch('/site/' + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+    const answer = await r.json();
+    say(answer.error || '', true);
+    await refresh();
+    return r.ok;
+  } catch { say("The helper isn't running. Start it again.", true); return false; }
+}
+function say(text, bad) { $('message').textContent = text; $('message').className = bad ? 'bad' : ''; }
+
+function card(b) {
+  const item = el('div', '', 'item' + (b.enabled ? '' : ' off'));
+  const words = el('div', '', 'say');
+  words.append(el('b', `“Alexa, turn on ${b.name}”`));
+  if (['volume', 'mouse', 'scroll'].includes(b.kind)) words.append(el('span', `or “set ${b.name} to 30”`));
+  else if (b.group === 'Open things') words.append(el('span', b.detail));
+  const tools = el('div', '', 'tools'), label = el('label'), tick = el('input');
+  tick.type = 'checkbox'; tick.checked = b.enabled;
+  tick.setAttribute('aria-label', `Let Alexa use ${b.name}`);
+  tick.onchange = () => send('enable', {id: b.id, enabled: tick.checked});
+  label.append(tick, 'Alexa can use it'); tools.append(label);
+  if (b.custom) {
+    const del = el('button', 'Delete', 'del');
+    del.setAttribute('aria-label', 'Delete ' + b.name);
+    del.onclick = () => confirm(`Delete “${b.name}”?`) && send('delete', {id: b.id});
+    tools.append(del);
+  }
+  if (b.kind !== 'click') {
+    const go = el('button', 'Try it');
+    go.setAttribute('aria-label', 'Try ' + b.name);
+    // Let go of the button first, or a pretend key press could press it again.
+    go.onclick = () => { go.blur(); send('try', {id: b.id}); };
+    tools.append(go);
+  }
+  item.append(el('div', b.icon, 'icon'), words, tools);
+  return item;
+}
+
+async function refresh() {
+  let s;
+  try { s = await (await fetch('/site/status')).json(); }
+  catch { $('status').textContent = "The helper isn't running. Start it again on this computer."; $('echo').className = 'echo'; return; }
+  const text = s.connected ? 'Connected. Something on your home network, probably Alexa, is talking to this computer.'
+    : s.searched ? 'Something on your network is looking for devices. Waiting for it to connect…'
+    : 'Ready and waiting for Alexa.';
+  if ($('status').textContent !== text) $('status').textContent = text;
+  $('echo').classList.toggle('linked', !!s.connected);
+  $('port').hidden = s.port === 80;
+  const now = JSON.stringify(s.buttons);
+  if (now !== shown) {
+    shown = now;
+    $('buttons').replaceChildren(...[...new Set(s.buttons.map(b => b.group))].flatMap(g => {
+      const grid = el('div', '', 'grid');
+      grid.append(...s.buttons.filter(b => b.group === g).map(card));
+      return [el('h3', g), grid];
+    }));
+  }
+  const newest = s.log.length ? s.log.at(-1).n : 0;
+  if (newest !== lastLog) {
+    if (lastLog !== null && s.log.some(l => l.n > lastLog && l.kind === 'alexa')) {
+      $('echo').classList.add('talk'); clearTimeout(glow);
+      glow = setTimeout(() => $('echo').classList.remove('talk'), 1800);
+    }
+    lastLog = newest;
+    $('log').replaceChildren(...s.log.slice(-10).reverse().map(l => {
+      const row = el('li'); row.append(el('time', l.time), el('span', l.text, l.kind === 'bad' ? 'bad' : '')); return row;
+    }));
+  }
+}
+const form = $('add');
+form.kind.onchange = () => {
+  const app = form.kind.value === 'app';
+  $('detailLabel').textContent = app ? 'App name' : 'Website address';
+  form.detail.placeholder = app ? 'notepad' : 'www.example.com';
+};
+form.onsubmit = async e => {
+  e.preventDefault();
+  const name = form.elements.name.value;
+  if (await send('add', {name, kind: form.kind.value, detail: form.detail.value})) {
+    form.reset(); form.kind.onchange();
+    say(`Added! Say “Alexa, discover devices”, then “Alexa, turn on ${name}”.`);
+  }
+};
+(async function loop() { await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>
