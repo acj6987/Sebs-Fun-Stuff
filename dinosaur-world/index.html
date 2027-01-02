@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dinosaur World</title>
+<meta name="claude:search" content="A 3D dinosaur park game for children. Walk through five gates to meet giants, flying reptiles, meat eaters, plant eaters and everything eaters, watch a YouTube video at each gate, hear dinosaurs say facts out loud, and play dance, feeding and true or false games to earn stars. Bright jungle look with big on-screen buttons.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@600;800;900&display=swap">
+<style>
+:root{color-scheme:light;--deep:#0c3b2e;--leaf:#1c7a4d;--hot:#ff5a2b;--sun:#ffd43b;--ink:#0b2a21;--paper:#fffdf5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#7fd0e6;color:var(--ink);font:800 17px/1.4 Nunito,"Trebuchet MS",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,a.btn{font:900 18px/1.15 Nunito,sans-serif;min-height:54px;padding:10px 20px;border:0;border-radius:16px;background:var(--sun);color:var(--ink);box-shadow:0 5px 0 #c99700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;touch-action:manipulation}
+button:active,a.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c99700}
+button:focus-visible,a:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.hot{background:var(--hot);color:#fff;box-shadow:0 5px 0 #b02f0b}
+.hot,.leaf{text-shadow:0 1px 2px #0005}
+.leaf{background:var(--leaf);color:#fff;box-shadow:0 5px 0 #0b4a2c}
+.plain{background:#fff;box-shadow:0 5px 0 #b9cfc5}
+[hidden]{display:none!important}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;z-index:3;pointer-events:none}
+#top>*{pointer-events:auto}#top button{min-height:46px;padding:6px 14px;font-size:16px}
+#where{flex:1;pointer-events:none;color:#fff;font:400 18px/1.1 "Bowlby One",Impact,sans-serif;text-shadow:0 2px 0 #0008,0 0 8px #0006}
+#joy{position:fixed;left:18px;bottom:22px;width:132px;height:132px;border-radius:50%;background:#0c3b2e88;border:4px solid #fffa;z-index:2;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:var(--sun);box-shadow:0 4px 0 #c99700}
+#act{position:fixed;right:18px;bottom:30px;max-width:calc(100vw - 190px);z-index:2;min-height:68px;font-size:20px}
+#chips{position:fixed;right:12px;top:68px;display:grid;gap:10px;z-index:2}
+#chips button{min-height:46px;font-size:15px;padding:6px 14px}
+#panel{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(760px,100%);max-height:72%;overflow:auto;background:var(--paper);border-radius:26px 26px 0 0;padding:18px 20px 20px;z-index:4;box-shadow:0 -6px 0 var(--k,var(--hot));touch-action:pan-y}
+#panel h2{font-size:clamp(23px,5.4vw,32px)}
+#panel p{margin:8px 0;font-size:19px;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}.row>*{flex:1 1 130px}
+.meta{font-size:15px;color:#3d5f53}
+.tag{display:inline-block;background:var(--k,var(--leaf));color:#fff;border-radius:9px;padding:2px 10px;font-size:15px;margin-right:6px}
+.fact{font-size:clamp(19px,4.6vw,23px)!important;min-height:3.9em}
+.tv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;background:var(--deep);color:#fff;border-radius:18px;padding:14px;margin-top:12px;text-decoration:none}
+.tv svg{width:100%}.tv b{display:block;font-size:18px;line-height:1.2}.tv span{font-size:15px;color:#c9ecd9}
+#title{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7vh 20px 6vh;text-align:center;background:linear-gradient(#0c3b2e00 55%,#0c3b2ecc)}
+#title h1{font-size:clamp(48px,13vw,116px);color:var(--sun);text-shadow:0 5px 0 var(--hot),0 10px 0 var(--deep)}
+#title button{font-size:26px;min-height:76px;padding:12px 40px}
+#title p{color:#fff;margin:0 0 14px;text-shadow:0 2px 4px #0009;font-size:19px}
+#fade{position:fixed;inset:0;background:var(--deep);opacity:0;pointer-events:none;transition:opacity .35s;z-index:6}
+#fade.on{opacity:1}
+.moves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.moves button{min-height:84px;padding:6px;color:#fff;font-size:clamp(15px,4.2vw,20px);box-shadow:0 5px 0 #0005;text-shadow:0 1px 2px #0007;flex-direction:column;gap:4px}
+.moves svg{width:30px;height:30px}
+.moves .lit{filter:brightness(1.35);transform:scale(1.07);outline:5px solid var(--ink)}
+.food{display:flex;gap:16px;align-items:center}.food svg{width:104px;height:104px;flex:none;background:#d9f2e2;border-radius:20px;padding:8px}
+.dots{display:flex;gap:6px;margin-top:10px}.dots i{width:16px;height:16px;border-radius:50%;background:#d3ded8}.dots .y{background:var(--leaf)}.dots .n{background:var(--hot)}
+.book{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-top:12px}
+.book button{font-size:15px;min-height:60px;padding:8px}.book .no{background:#dfe8e3;box-shadow:0 5px 0 #b5c5bd}
+.stars{display:flex;gap:4px;align-items:center}.stars svg{width:20px;height:20px}
+@media(max-width:480px){.tv{grid-template-columns:96px minmax(0,1fr)}#panel{padding:14px 16px 16px}#where{font-size:15px}}
+@media(max-height:500px){#panel{max-height:88%}.fact{min-height:0}#panel p{margin:4px 0}.row{margin-top:8px}.moves button{min-height:56px}}
+</style></head><body>
+<canvas id="c" aria-label="3D dinosaur park"></canvas>
+<div id="top" hidden><button id="back" class="leaf">Park</button><div id="where"></div><button id="voice" class="plain">Voice on</button><button id="book" aria-label="Dino book and stars"><span class="stars"><svg viewBox="0 0 24 24"><path fill="#ff5a2b" d="M12 1l3.3 7.2 7.7.9-5.700 5.300 1.500 7.700L12 18.300 5.200 22.100l1.500-7.700L1 9.100l7.700-.9z"/></svg><span id="stars">0</span></span></button></div>
+<div id="joy" hidden aria-label="Walking stick"><i></i></div>
+<button id="act" class="hot" hidden></button>
+<div id="chips" hidden></div>
+<section id="panel" hidden aria-live="polite"></section>
+<div id="title"><div><h1>Dinosaur<br>World</h1></div><div><p id="load">Waking up the dinosaurs…</p><button id="go" class="hot" hidden>Enter the park</button></div></div>
+<div id="fade"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script>
+<script src="dinos.js"></script>
+<script src="game.js"></script>
+</body></html>
